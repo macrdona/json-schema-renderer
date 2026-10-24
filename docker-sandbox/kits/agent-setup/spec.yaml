@@ -1,0 +1,17 @@
+schemaVersion: "2"
+kind: mixin
+name: agent-setup
+displayName: Agent Setup
+description: Configuration needed for agent within the sandbox
+
+permissions:
+  network:
+    allow:
+      - registry.npmjs.org
+      
+setup:
+  install:
+    - description: Initialize codebase-memory-mcp in sandbox
+      user: "1000" #AGENT user
+      command: |
+        codebase-memory-mcp install
