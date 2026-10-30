@@ -42,6 +42,9 @@ For environment setup, see [Development Setup](docs/Development%20Setup.md).
 - Prefix library error messages with the library signature `[json-schema-renderer]`.
 - Log through `logger` service, never `console.*` directly.
 
+### Constants & Enums
+- Do not hardcode strings. Always use constants or enums to represent values. 
+
 ### Formatting
 
 Formatting is enforced by Prettier (checked in CI):
