@@ -4,12 +4,6 @@ Angular library for rendering forms from JSON Schema definitions.
 
 This README describes the standards the library follows. They are based on the structure, tooling, and testing setup of the JSON-Schema-Forms repository.
 
-- [Library Standards](#library-standards)
-- [Abstraction Through Services](#abstraction-through-services)
-- [File Structure](#file-structure)
-- [Tech Stack](#tech-stack)
-- [Testing Framework](#testing-framework)
-
 For environment setup, see [Development Setup](docs/Development%20Setup.md).
 
 ---
@@ -44,9 +38,9 @@ For environment setup, see [Development Setup](docs/Development%20Setup.md).
 
 ### Errors and Logging
 
-- Throw typed errors defined under `domain/errors/` (for example, `JsonSchemaParseError`, `SchemaValidationError`) instead of generic `Error` where a specific case exists.
-- Prefix library error messages with the library signature through `LoggerService.appendSignatureToMessage(...)` so consumers can tell library errors apart from their own.
-- Log through `LoggerService`, never `console.*` directly.
+- Throw typed errors defined under instead of generic `Error` where a specific case exists.
+- Prefix library error messages with the library signature `[json-schema-renderer]`.
+- Log through `logger` service, never `console.*` directly.
 
 ### Formatting
 
@@ -72,7 +66,7 @@ npm run format:fix
 
 ## Abstraction Through Services
 
-All logic lives in services under `domain/services/`. Components and custom elements stay thin: they read inputs, call services, and render. Consumers never touch the internal services directly; they go through a small set of **public API services** that delegate to the internal ones.
+All logic lives in services. Components and custom elements stay thin: they read inputs, call services, and render. Consumers never touch the internal services directly; they go through a small set of **public API services** that delegate to the internal ones.
 
 ### Internal services vs. public APIs
 
@@ -87,16 +81,7 @@ Internal-only operations are **not** surfaced on the API, so consumers cannot pu
 
 ### Service scoping
 
-- **Form-scoped services** use `@Injectable()` (no `providedIn`) and are listed in the `providers` array of the root form component. Each rendered form gets its own instances, so multiple forms on one page never share state.
-
-  ```ts
-  @Component({
-    selector: 'json-schema-form',
-    providers: [...],
-  })
-  export class JsonSchemaForm {}
-  ```
-
+- **Scoped services** use `@Injectable()` (no `providedIn`) and are listed in the `providers` array of the root component. Each root component gets its own instances, so multiple forms/views on one page never share state.
 - **Stateless or app-wide services** use `@Injectable({ providedIn: 'root' })`.
 
 ---
