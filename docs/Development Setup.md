@@ -47,5 +47,9 @@ First step is to go to the root of the repository to create the sandbox from
 2. Ask the agent to access the repository
 	- The cloned repository is available in the same directory as host's directory.
 
-3. Pull the sandbox branches
-	- Run `git fetch sandbox-<sandbox-name>` on your host machine and explicitly merge or check out the agents branches.
+3. Create branch to track sandbox branch
+	- Run `git fetch sandbox-<sandbox-name>` to fetch sandbox avilable branches.
+	- Run `git switch -c <local-branch> sandbox-<sandbox-name>/<sandbox-branch>` on your host machine, which creates a new branch tracking changes to the sandbox branch. When doing a `git pull` it should pull the changes of the sandbox branch. Check the upstream with `git branch -vv`.
+	- To push to remote, run `git push origin <local-branch>`. Don’t use `-u`; it would change the upstream to origin, and git pull would stop pulling from the sandbox.
+
+	> NOTE: The sandbox must be running for git fetch and git pull to work.
