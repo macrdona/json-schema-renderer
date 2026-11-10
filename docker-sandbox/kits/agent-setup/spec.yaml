@@ -1,17 +1,23 @@
-schemaVersion: "2"
+schemaVersion: "3"
 kind: mixin
-name: agent-setup
 displayName: Agent Setup
 description: Configuration needed for agent within the sandbox
 
-permissions:
-  network:
-    allow:
-      - registry.npmjs.org
-      
-setup:
-  install:
-    - description: Initialize codebase-memory-mcp in sandbox
-      user: "1000" #AGENT user
-      command: |
-        codebase-memory-mcp install
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      install:              # open only while the install hook runs
+        allow:
+          - registry.npmjs.org
+          - cdn.playwright.dev
+      runtime:              # what the agent can reach afterwards
+        allow:
+          - registry.npmjs.org
+          - cdn.playwright.dev
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - description: Initialize codebase-memory-mcp in sandbox
+          user: "1000"      # agent user
+          command: codebase-memory-mcp install

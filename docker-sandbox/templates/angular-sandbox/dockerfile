@@ -4,10 +4,12 @@
 FROM docker/sandbox-templates:shell-docker
 
 ARG NVM_VERSION=v0.40.4
-# Not named NODE_VERSION: nvm's install.sh treats that variable as
+# It is not named "NODE_VERSION" as nvm's install.sh treats that variable as
 # "also install this Node", which it then does with the wrong npm prefix.
 ARG NODE_MAJOR=24
 ARG ANGULAR_CLI_VERSION=22.2.0
+ARG PLAYWRIGHT_VERSION=1.64
+ARG PLAYWRIGHT_BROWSERS=chromium
 
 # bash so nvm.sh can be sourced (replaces the `bash -c '...'` wrappers)
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
@@ -15,7 +17,7 @@ SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 USER agent
 ENV NVM_DIR=/home/agent/.nvm
 
-# --- from nvm-node: install nvm ---------------------------------------------
+# --- INSTALL Nvm ---------------------------------------------
 # Install nvm only. Unsetting NODE_VERSION stops the installer from installing
 # Node itself; unsetting NPM_CONFIG_PREFIX stops its global-modules check from
 # failing on the base image's missing npm-global/lib directory.
@@ -24,7 +26,7 @@ RUN unset NODE_VERSION NPM_CONFIG_PREFIX \
  && METHOD=script PROFILE=/dev/null bash /tmp/nvm-install.sh \
  && rm /tmp/nvm-install.sh
 
-# --- from nvm-node + angular-cli: Node and the Angular CLI -------------------
+# --- INSTALL Node and the Angular CLI -------------------
 # The base image sets NPM_CONFIG_PREFIX for its own Node; nvm refuses to
 # activate a version while it is set, and npm -g would target the wrong Node.
 RUN unset NPM_CONFIG_PREFIX \
@@ -36,18 +38,27 @@ RUN unset NPM_CONFIG_PREFIX \
  && npm cache clean --force \
  && node -v && npm -v && NG_CLI_ANALYTICS=false ng version
 
-# --- from codebase-memory: binary + auto-index config -----------------------
+# --- INSTALL codebase-memory: binary + auto-index config -----------------------
 # Installs to ~/.local/bin; config lands in ~/.config, both baked into the image.
 RUN curl -fsSL https://raw.githubusercontent.com/DeusData/codebase-memory-mcp/main/install.sh -o /tmp/cmm-install.sh \
  && bash /tmp/cmm-install.sh --skip-config \
  && rm -f /tmp/cmm-install.sh \
  && /home/agent/.local/bin/codebase-memory-mcp config set auto_index true
 
-# --- from nvm-node + angular-cli: expose binaries for non-bash contexts ------
+# --- EXPOSE binaries for non-bash contexts ------
 USER root
 RUN NODE_BIN="$(ls -d /home/agent/.nvm/versions/node/v${NODE_MAJOR}.*/bin | tail -n1)" \
  && ln -sf "$NODE_BIN"/node "$NODE_BIN"/npm "$NODE_BIN"/npx "$NODE_BIN"/ng /usr/local/bin/ \
  && node -v && npm -v
+
+# --- INSTALL Playwright OS libraries ---------------------------------------
+# install-deps runs apt-get, so it needs root and can't be done by the agent
+# inside the sandbox. npx fetches Playwright only for this step; the agent
+# installs the playwright package and browsers into the project at runtime.
+RUN unset NPM_CONFIG_PREFIX \
+ && npx --yes "playwright@~${PLAYWRIGHT_VERSION}.0" install-deps ${PLAYWRIGHT_BROWSERS} \
+ && npm cache clean --force \
+ && rm -rf /var/lib/apt/lists/*
 
 # --- shell wiring (was setup.install in the nvm-node and codebase-memory kits) --
 # /etc/sandbox-persistent.sh is sourced by every bash shell in the sandbox.

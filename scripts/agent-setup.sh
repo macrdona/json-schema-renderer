@@ -20,7 +20,7 @@ sbx template load "$TAR_FILE"
 sbx template ls
 
 ## Create sandbox from template
-sbx create --clone --name jsf shell "$REPO_ROOT" \
+sbx create --clone --name jsr shell "$REPO_ROOT" \
 --template "ngsbx:jsr-1.0.0" \
 --kit "$KIT_DIR"
 
