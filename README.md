@@ -8,6 +8,14 @@ For environment setup, see [Development Setup](docs/Development%20Setup.md).
 
 ---
 
+## Branches & Commits
+
+All branches must be named `feature/STR-<story-number>` or `bugfix/STR-<story-number>`, depdending on the type of story. 
+
+Commits must be written in the following format `"STR-<story-number> - <brief description>"`
+
+---
+
 ## Domain Definitions
 - **Form** - is an angular reactive form that hold the data state of a form, keeps track of data changes, as well as client-side data validation. 
 - **View** - is a read-only render, which renders similarly to forms but there is not data change tracking or data validation. 

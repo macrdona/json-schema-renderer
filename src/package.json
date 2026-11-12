@@ -1,0 +1,45 @@
+{
+  "name": "json-schema-renderer",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve json-schema-renderer-demo",
+    "build": "npm run build:core && npm run build:kit && npm run build:demo",
+    "build:core": "ng build json-schema-renderer-core",
+    "build:kit": "ng build json-schema-renderer-kit",
+    "build:demo": "ng build json-schema-renderer-demo",
+    "watch": "ng build json-schema-renderer-core --watch --configuration development",
+    "test": "npm run test:all",
+    "test:core": "ng test json-schema-renderer-core --watch=false",
+    "test:kit": "ng test json-schema-renderer-kit --watch=false",
+    "test:all": "npm run test:core && npm run test:kit",
+    "test:core:coverage": "ng test json-schema-renderer-core --configuration=coverage --watch=false",
+    "test:kit:coverage": "ng test json-schema-renderer-kit --configuration=coverage --watch=false",
+    "test:coverage": "npm run test:core:coverage && npm run test:kit:coverage",
+    "format:check": "prettier --check .",
+    "format:fix": "prettier --write ."
+  },
+  "private": true,
+  "packageManager": "npm@11.19.1",
+  "dependencies": {
+    "@angular/common": "^22.2.0",
+    "@angular/compiler": "^22.2.0",
+    "@angular/core": "^22.2.0",
+    "@angular/forms": "^22.2.0",
+    "@angular/platform-browser": "^22.2.0",
+    "@angular/router": "^22.2.0",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.2.6",
+    "@angular/cli": "^22.2.0",
+    "@angular/compiler-cli": "^22.2.0",
+    "@vitest/coverage-v8": "4.0.8",
+    "jsdom": "^30.0.0",
+    "ng-packagr": "^22.2.0",
+    "prettier": "^3.8.1",
+    "typescript": "~6.0.2",
+    "vitest": "4.0.8"
+  }
+}
