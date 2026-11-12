@@ -1,0 +1,290 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "http://view-model-schema.macrdona/draft-01/schema#",
+  "title": "View Model Schema (Version 1)",
+  "definitions": {
+    "propertyId": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z][A-Za-z0-9_-]*)*$"
+    },
+    "primitiveValue": {
+      "oneOf": [
+        {
+          "type": ["boolean", "integer", "null", "number", "string"],
+          "maxLength": 250
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": ["boolean", "integer", "null", "number", "string"],
+            "maxLength": 250
+          }
+        }
+      ]
+    },
+    "condition": {
+      "definitions": {
+        "simpleCondition": {
+          "type": "object",
+          "required": ["propertyId", "operator", "value"],
+          "properties": {
+            "propertyId": {
+              "$ref": "#/definitions/propertyId"
+            },
+            "operator": {
+              "enum": ["eq", "ne", "gt", "gte", "lt", "lte", "rgx", "in", "nin"]
+            },
+            "value": {
+              "$ref": "#/definitions/primitiveValue"
+            }
+          },
+          "additionalProperties": false
+        },
+        "compoundCondition": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["allOf"],
+              "properties": {
+                "allOf": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "$ref": "#/definitions/condition"
+                  }
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "required": ["anyOf"],
+              "properties": {
+                "anyOf": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "$ref": "#/definitions/condition"
+                  }
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "required": ["not"],
+              "properties": {
+                "not": {
+                  "$ref": "#/definitions/condition"
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "required": ["const"],
+              "properties": {
+                "const": {
+                  "const": true
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "$ref": "#/definitions/condition/definitions/simpleCondition"
+        },
+        {
+          "$ref": "#/definitions/condition/definitions/compoundCondition"
+        }
+      ]
+    },
+    "trigger": {
+      "definitions": {
+        "simpleTrigger": {
+          "type": "object",
+          "required": ["event"],
+          "properties": {
+            "event": {
+              "enum": ["onInit"]
+            }
+          },
+          "additionalProperties": false
+        },
+        "continuousTrigger": {
+          "type": "object",
+          "required": ["event", "watchFields"],
+          "properties": {
+            "event": {
+              "enum": ["onChange", "always"]
+            },
+            "watchFields": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/propertyId"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "oneOf": [
+        {
+          "$ref": "#/definitions/trigger/definitions/simpleTrigger"
+        },
+        {
+          "$ref": "#/definitions/trigger/definitions/continuousTrigger"
+        }
+      ]
+    },
+    "rule": {
+      "type": "object",
+      "required": ["trigger", "condition"],
+      "properties": {
+        "trigger": {
+          "$ref": "#/definitions/trigger"
+        },
+        "condition": {
+          "$ref": "#/definitions/condition"
+        }
+      },
+      "additionalProperties": false
+    },
+    "elementChangeBinding": {
+      "type": "object",
+      "required": ["type", "change", "rule"],
+      "properties": {
+        "type": {
+          "const": "elementChange"
+        },
+        "change": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "payload": {
+          "type": "object"
+        },
+        "rule": {
+          "$ref": "#/definitions/rule"
+        }
+      },
+      "additionalProperties": false
+    },
+    "controlActionBinding": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["type", "action", "rule"],
+          "properties": {
+            "type": {
+              "const": "controlAction"
+            },
+            "action": {
+              "enum": ["clearValue", "disableControl", "enableControl"]
+            },
+            "rule": {
+              "$ref": "#/definitions/rule"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["type", "action", "payload", "rule"],
+          "properties": {
+            "type": {
+              "const": "controlAction"
+            },
+            "action": {
+              "const": "setValue"
+            },
+            "payload": {
+              "type": "object",
+              "required": ["value"],
+              "properties": {
+                "value": {
+                  "$ref": "#/definitions/primitiveValue"
+                }
+              },
+              "additionalProperties": false
+            },
+            "rule": {
+              "$ref": "#/definitions/rule"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["type", "action", "payload", "rule"],
+          "properties": {
+            "type": {
+              "const": "controlAction"
+            },
+            "action": {
+              "const": "copyValue"
+            },
+            "payload": {
+              "type": "object",
+              "required": ["controlId"],
+              "properties": {
+                "controlId": {
+                  "$ref": "#/definitions/propertyId"
+                }
+              },
+              "additionalProperties": false
+            },
+            "rule": {
+              "$ref": "#/definitions/rule"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "binding": {
+      "oneOf": [
+        {
+          "$ref": "#/definitions/elementChangeBinding"
+        },
+        {
+          "$ref": "#/definitions/controlActionBinding"
+        }
+      ]
+    },
+    "control": {
+      "type": "object",
+      "required": ["controlId", "bindings"],
+      "properties": {
+        "controlId": {
+          "$ref": "#/definitions/propertyId"
+        },
+        "bindings": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/binding"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "required": ["controls"],
+  "properties": {
+    "controls": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/control"
+      }
+    }
+  },
+  "additionalProperties": false
+}

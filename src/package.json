@@ -12,10 +12,10 @@
     "test": "npm run test:all",
     "test:core": "ng test json-schema-renderer-core --watch=false",
     "test:kit": "ng test json-schema-renderer-kit --watch=false",
-    "test:all": "npm run test:core && npm run test:kit",
+    "test:all": "npm run test:core",
     "test:core:coverage": "ng test json-schema-renderer-core --configuration=coverage --watch=false",
     "test:kit:coverage": "ng test json-schema-renderer-kit --configuration=coverage --watch=false",
-    "test:coverage": "npm run test:core:coverage && npm run test:kit:coverage",
+    "test:coverage": "npm run test:core:coverage",
     "format:check": "prettier --check .",
     "format:fix": "prettier --write ."
   },
@@ -28,6 +28,7 @@
     "@angular/forms": "^22.2.0",
     "@angular/platform-browser": "^22.2.0",
     "@angular/router": "^22.2.0",
+    "ajv": "8.20.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },

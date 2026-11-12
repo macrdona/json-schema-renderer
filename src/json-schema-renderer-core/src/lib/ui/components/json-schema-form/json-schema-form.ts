@@ -1,24 +1,26 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
-import { JsonSchema } from '../../../domain/models';
-import { FormService } from '../../../domain/services';
+import { ChangeDetectionStrategy, Component, inject, input, OnInit } from '@angular/core';
+import { FormDefinition, RenderType, SystemConfiguration } from '../../../domain/models';
+import { SchemaApi, SchemaService, SystemConfigurationService } from '../../../domain/services';
 
 @Component({
-  selector: 'jsr-json-schema-form',
-  imports: [ReactiveFormsModule],
+  selector: 'json-schema-form',
   templateUrl: './json-schema-form.html',
   styleUrl: './json-schema-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [FormService],
+  providers: [SystemConfigurationService, SchemaService, SchemaApi],
   host: {
-    class: 'jsr-json-schema-form',
+    class: 'json-schema-form',
   },
 })
-export class JsonSchemaForm {
-  readonly schema = input.required<JsonSchema>();
+export class JsonSchemaForm implements OnInit {
+  readonly formDefinition = input.required<FormDefinition>();
+  readonly systemConfiguration = input.required<Partial<SystemConfiguration>>();
 
-  private readonly formService = inject(FormService);
+  private readonly systemConfigurationService = inject(SystemConfigurationService);
+  private readonly schemaService = inject(SchemaService);
 
-  readonly form = computed(() => this.formService.buildForm(this.schema()));
-  readonly fields = computed(() => this.formService.fields(this.schema()));
+  ngOnInit(): void {
+    this.systemConfigurationService.initialize(this.systemConfiguration(), RenderType.Form);
+    this.schemaService.initialize(this.formDefinition());
+  }
 }

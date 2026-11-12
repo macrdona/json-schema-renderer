@@ -1,1 +1,0 @@
-export { JsonSchemaForm } from './components';

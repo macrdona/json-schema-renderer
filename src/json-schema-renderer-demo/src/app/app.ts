@@ -1,5 +1,12 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { JsonSchema, JsonSchemaForm, JsonSchemaType } from '@macrdona/json-schema-renderer-kit';
+import {
+  ElementType,
+  FormDefinition,
+  JsonSchemaForm,
+  JsonSchemaType,
+  LogLevel,
+  SystemConfiguration,
+} from '@macrdona/json-schema-renderer-core';
 
 @Component({
   selector: 'app-root',
@@ -9,12 +16,30 @@ import { JsonSchema, JsonSchemaForm, JsonSchemaType } from '@macrdona/json-schem
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class App {
-  protected readonly schema: JsonSchema = {
-    type: JsonSchemaType.Object,
-    title: 'Demo',
-    properties: {
-      name: { type: JsonSchemaType.String, title: 'Name' },
+  protected readonly formDefinition: FormDefinition = {
+    jsonSchema: {
+      type: JsonSchemaType.Object,
+      title: 'Demo',
+      properties: {
+        name: { type: JsonSchemaType.String, title: 'Name' },
+      },
+      required: ['name'],
     },
-    required: ['name'],
+    uiSchema: {
+      elementType: ElementType.Layout,
+      layoutSelector: 'vertical-layout',
+      elements: [
+        {
+          elementType: ElementType.Control,
+          controlId: 'name',
+          controlSelector: 'text-input',
+        },
+      ],
+    },
+  };
+
+  protected readonly systemConfiguration: Partial<SystemConfiguration> = {
+    languageCode: 'en',
+    logLevel: LogLevel.Warn,
   };
 }
