@@ -28,4 +28,10 @@ export type {
   ViewModelSchema,
   ViewModelTrigger,
 } from './models';
-export { SchemaApi, SchemaService, SchemaUtils, SystemConfigurationService } from './services';
+export {
+  LoggerService,
+  SchemaApi,
+  SchemaService,
+  SchemaUtils,
+  SystemConfigurationService,
+} from './services';
