@@ -18,7 +18,7 @@ export class SchemaApi {
     let current = rootSchema;
 
     for (const segment of segments) {
-      current = this.dereference(rootSchema, current);
+      current = this.schemaUtils.resolveSchema(rootSchema, current);
       const properties = current.properties;
       if (properties === undefined || properties[segment] === undefined) {
         throw new JsonSchemaRendererError(`Unable to find property schema for "${propertyId}".`);
@@ -27,14 +27,6 @@ export class SchemaApi {
       current = properties[segment]!;
     }
 
-    return this.dereference(rootSchema, current);
-  }
-
-  private dereference(rootSchema: JsonSchema, schema: JsonSchema): JsonSchema {
-    if (schema.$ref === undefined) {
-      return schema;
-    }
-
-    return this.schemaUtils.resolveRef(rootSchema, schema.$ref);
+    return structuredClone(this.schemaUtils.resolveSchema(rootSchema, current));
   }
 }

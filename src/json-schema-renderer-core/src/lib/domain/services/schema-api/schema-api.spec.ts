@@ -33,6 +33,7 @@ describe('SchemaApiTests', () => {
     } as unknown as Mocked<SchemaService>;
     schemaUtils = {
       resolveRef: vi.fn(),
+      resolveSchema: vi.fn(),
       getPropertyType: vi.fn(),
       parseValue: vi.fn(),
     } as unknown as Mocked<SchemaUtils>;
@@ -53,7 +54,7 @@ describe('SchemaApiTests', () => {
     it('should delegate to SchemaService', () => {
       schemaService.getDataSchema.mockReturnValue(dataSchema);
 
-      expect(service.getDataSchema()).toBe(dataSchema);
+      expect(service.getDataSchema()).toEqual(dataSchema);
       expect(schemaService.getDataSchema).toHaveBeenCalledOnce();
     });
   });
@@ -61,16 +62,36 @@ describe('SchemaApiTests', () => {
   describe('getPropertySchema', () => {
     it('should return a nested property schema and resolve refs', () => {
       schemaService.getDataSchema.mockReturnValue(dataSchema);
-      schemaUtils.resolveRef.mockReturnValue({ type: JsonSchemaType.String });
+      schemaUtils.resolveSchema
+        .mockReturnValueOnce(dataSchema)
+        .mockReturnValueOnce({
+          type: JsonSchemaType.Object,
+          properties: {
+            firstName: { $ref: '#/definitions/name' },
+          },
+        })
+        .mockReturnValueOnce({ type: JsonSchemaType.String });
 
       const result = service.getPropertySchema('personalInfo.firstName');
 
-      expect(schemaUtils.resolveRef).toHaveBeenCalledWith(dataSchema, '#/definitions/name');
+      expect(schemaUtils.resolveSchema).toHaveBeenCalled();
       expect(result).toEqual({ type: JsonSchemaType.String });
+    });
+
+    it('should return a defensive copy of the resolved property schema', () => {
+      schemaService.getDataSchema.mockReturnValue(dataSchema);
+      const resolved = { type: JsonSchemaType.String, title: 'Name' };
+      schemaUtils.resolveSchema.mockReturnValueOnce(dataSchema).mockReturnValueOnce(resolved);
+
+      const result = service.getPropertySchema('personalInfo');
+      result.title = 'Changed';
+
+      expect(resolved.title).toBe('Name');
     });
 
     it('should throw when a property path is missing', () => {
       schemaService.getDataSchema.mockReturnValue(dataSchema);
+      schemaUtils.resolveSchema.mockReturnValue(dataSchema);
 
       expect(() => service.getPropertySchema('missing.path')).toThrow(JsonSchemaRendererError);
     });

@@ -73,6 +73,51 @@ describe('SchemaUtilsTests', () => {
     });
   });
 
+  describe('resolveSchema', () => {
+    it('should follow chained definition refs to a terminal schema', () => {
+      const schema: JsonSchema = {
+        type: JsonSchemaType.Object,
+        definitions: {
+          name: { type: JsonSchemaType.String },
+          alias: { $ref: '#/definitions/name' },
+          person: {
+            type: JsonSchemaType.Object,
+            properties: {
+              firstName: { $ref: '#/definitions/alias' },
+            },
+          },
+        },
+        properties: {
+          person: { $ref: '#/definitions/person' },
+        },
+      };
+
+      expect(service.resolveSchema(schema, { $ref: '#/definitions/alias' })).toEqual({
+        type: JsonSchemaType.String,
+      });
+      expect(service.resolveSchema(schema, { $ref: '#/definitions/person' })).toEqual({
+        type: JsonSchemaType.Object,
+        properties: {
+          firstName: { $ref: '#/definitions/alias' },
+        },
+      });
+    });
+
+    it('should throw when a circular ref chain is detected', () => {
+      const schema: JsonSchema = {
+        type: JsonSchemaType.Object,
+        definitions: {
+          a: { $ref: '#/definitions/b' },
+          b: { $ref: '#/definitions/a' },
+        },
+      };
+
+      expect(() => service.resolveSchema(schema, { $ref: '#/definitions/a' })).toThrow(
+        JsonSchemaRendererError,
+      );
+    });
+  });
+
   describe('getPropertyType', () => {
     it('should return a single string type', () => {
       expect(service.getPropertyType({ type: JsonSchemaType.String })).toBe(JsonSchemaType.String);

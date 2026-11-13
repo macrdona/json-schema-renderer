@@ -48,6 +48,49 @@ describe('SchemaServiceTests', () => {
       expect(service.getDataSchema()).toEqual(validDefinition.jsonSchema);
     });
 
+    it('should accept boolean subschemas such as additionalProperties false', () => {
+      service.initialize({
+        ...validDefinition,
+        jsonSchema: {
+          type: JsonSchemaType.Object,
+          additionalProperties: false,
+          properties: {
+            firstName: { type: JsonSchemaType.String },
+          },
+        },
+      });
+
+      expect(service.getDataSchema()).toEqual({
+        type: JsonSchemaType.Object,
+        additionalProperties: false,
+        properties: {
+          firstName: { type: JsonSchemaType.String },
+        },
+      });
+    });
+
+    it('should store an owned copy of the data schema', () => {
+      const jsonSchema = {
+        type: JsonSchemaType.Object,
+        properties: {
+          firstName: { type: JsonSchemaType.String as string },
+        },
+      };
+      service.initialize({
+        ...validDefinition,
+        jsonSchema: jsonSchema as FormDefinition['jsonSchema'],
+      });
+
+      jsonSchema.properties.firstName.type = JsonSchemaType.Number;
+
+      expect(service.getDataSchema()).toEqual({
+        type: JsonSchemaType.Object,
+        properties: {
+          firstName: { type: JsonSchemaType.String },
+        },
+      });
+    });
+
     it('should accept optional supplemental and view model schemas', () => {
       service.initialize({
         ...validDefinition,
@@ -114,6 +157,18 @@ describe('SchemaServiceTests', () => {
   describe('getDataSchema', () => {
     it('should throw when schemas are not initialized', () => {
       expect(() => service.getDataSchema()).toThrow(JsonSchemaRendererError);
+    });
+
+    it('should return a defensive copy', () => {
+      service.initialize(validDefinition);
+
+      const first = service.getDataSchema();
+      const second = service.getDataSchema();
+
+      first.properties!['firstName'] = { type: JsonSchemaType.Number };
+
+      expect(second).toEqual(validDefinition.jsonSchema);
+      expect(service.getDataSchema()).toEqual(validDefinition.jsonSchema);
     });
   });
 });

@@ -61,7 +61,7 @@ export class SchemaService {
       );
     }
 
-    this.dataSchema = definition.jsonSchema;
+    this.dataSchema = structuredClone(definition.jsonSchema);
   }
 
   getDataSchema(): JsonSchema {
@@ -69,7 +69,7 @@ export class SchemaService {
       throw new JsonSchemaRendererError('Schemas have not been initialized.');
     }
 
-    return this.dataSchema;
+    return structuredClone(this.dataSchema);
   }
 
   private createAjv(): Ajv {

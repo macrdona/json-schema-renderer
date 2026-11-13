@@ -27,12 +27,28 @@ export class SchemaUtils {
         throw new JsonSchemaRendererError(`Unable to resolve $ref: ${ref}`);
       }
 
-      const definition = current.definitions?.[definitionName];
+      const definition: JsonSchema | undefined = current.definitions?.[definitionName];
       if (definition === undefined) {
         throw new JsonSchemaRendererError(`Unable to resolve $ref: ${ref}`);
       }
 
       current = definition;
+    }
+
+    return current;
+  }
+
+  resolveSchema(rootSchema: JsonSchema, schema: JsonSchema): JsonSchema {
+    let current = schema;
+    const visitedRefs = new Set<string>();
+
+    while (current.$ref !== undefined) {
+      if (visitedRefs.has(current.$ref)) {
+        throw new JsonSchemaRendererError(`Circular $ref detected: ${current.$ref}`);
+      }
+
+      visitedRefs.add(current.$ref);
+      current = this.resolveRef(rootSchema, current.$ref);
     }
 
     return current;
@@ -149,13 +165,12 @@ export class SchemaUtils {
       throw new JsonSchemaRendererError('Array schema items must be a single primitive schema.');
     }
 
-    const itemSchema: JsonSchema = items;
-    const itemType = this.getPropertyType(itemSchema);
+    const itemType = this.getPropertyType(items);
     if (itemType === JsonSchemaType.Object || itemType === JsonSchemaType.Jsonb) {
       throw new JsonSchemaRendererError('Array items type must be primitive.');
     }
 
-    return value.map((entry) => this.parseValue(itemSchema, entry));
+    return value.map((entry) => this.parseValue(items, entry));
   }
 
   private parseObject(schema: JsonSchema, value: unknown): Record<string, unknown> {
