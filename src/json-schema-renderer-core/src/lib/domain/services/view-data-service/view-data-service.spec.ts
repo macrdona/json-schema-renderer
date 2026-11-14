@@ -1,0 +1,110 @@
+import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ElementType, JsonSchema, JsonSchemaRendererError, JsonSchemaType } from '../../models';
+import { SchemaService } from '../schema-service/schema-service';
+import { SystemConfigurationService } from '../system-configuration-service/system-configuration-service';
+import { ViewDataService } from './view-data-service';
+
+describe('ViewDataServiceTests', () => {
+  let service: ViewDataService;
+
+  const schema: JsonSchema = {
+    type: JsonSchemaType.Object,
+    properties: {
+      name: { type: JsonSchemaType.String },
+      details: {
+        type: JsonSchemaType.Object,
+        properties: {
+          city: { type: JsonSchemaType.String },
+        },
+      },
+      summary: {
+        type: JsonSchemaType.Array,
+        items: {
+          type: JsonSchemaType.Object,
+          properties: {
+            amount: { type: JsonSchemaType.Number },
+          },
+        },
+      },
+    },
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      schemas: [NO_ERRORS_SCHEMA],
+      providers: [ViewDataService, SystemConfigurationService],
+    }).compileComponents();
+
+    const schemaService = TestBed.inject(SchemaService);
+    const systemConfigurationService = TestBed.inject(SystemConfigurationService);
+    schemaService.initialize(systemConfigurationService.getInstanceId(), {
+      jsonSchema: schema,
+      uiSchema: {
+        elementType: ElementType.Layout,
+        layoutSelector: 'column-layout',
+        elements: [],
+      },
+    });
+    service = TestBed.inject(ViewDataService);
+  });
+
+  describe('initialize', () => {
+    it('should parse view data from the data schema', () => {
+      service.initialize({
+        name: 'Ada',
+        details: { city: 'London' },
+        summary: [{ amount: '12.5' }],
+        ignored: true,
+      });
+
+      expect(service.getValue('name')).toBe('Ada');
+      expect(service.getValue('details')).toEqual({ city: 'London' });
+      expect(service.getValue('summary')).toEqual([{ amount: 12.5 }]);
+      expect(service.getValue('ignored')).toBeUndefined();
+    });
+
+    it('should store an empty object when view data is not provided', () => {
+      service.initialize(undefined);
+
+      expect(service.getValue('name')).toBeUndefined();
+    });
+
+    it('should throw when a value cannot be parsed', () => {
+      expect(() => service.initialize({ summary: [{ amount: 'bad' }] })).toThrow(
+        new JsonSchemaRendererError('Unable to parse value as number.'),
+      );
+      expect(service.getValue('summary')).toBeUndefined();
+    });
+
+    it('should throw when view data is not an object', () => {
+      expect(() => service.initialize([] as unknown as Record<string, unknown>)).toThrow(
+        new JsonSchemaRendererError('Unable to parse value as object.'),
+      );
+    });
+  });
+
+  describe('getValue', () => {
+    it('should return a cloned value for a property id', () => {
+      service.initialize({ details: { city: 'London' }, summary: [{ amount: 2 }] });
+
+      const details = service.getValue('details') as { city: string };
+      details.city = 'Paris';
+
+      expect(service.getValue('details.city')).toBe('London');
+      expect(service.getValue('missing')).toBeUndefined();
+    });
+
+    it('should return undefined when the service has not been initialized', () => {
+      expect(service.getValue('name')).toBeUndefined();
+    });
+
+    it('should throw when the property id does not match the property id pattern', () => {
+      service.initialize({ summary: [{ amount: 2 }] });
+
+      expect(() => service.getValue('summary.0.amount')).toThrow(
+        new JsonSchemaRendererError('Property id "summary.0.amount" is invalid.'),
+      );
+    });
+  });
+});

@@ -15,7 +15,10 @@ import {
   LoggerService,
   SchemaApi,
   SchemaService,
+  SupplementalDataService,
   SystemConfigurationService,
+  ViewDataApi,
+  ViewDataService,
 } from '../../../domain/services';
 import { JsonSchemaView } from './json-schema-view';
 
@@ -24,6 +27,8 @@ describe('JsonSchemaViewTests', () => {
   let fixture: ComponentFixture<JsonSchemaView>;
   let systemConfigurationService: Mocked<SystemConfigurationService>;
   let schemaService: Mocked<SchemaService>;
+  let supplementalDataService: Mocked<SupplementalDataService>;
+  let viewDataService: Mocked<ViewDataService>;
   let controlReadyService: Mocked<ControlReadyService>;
   let logger: Mocked<LoggerService>;
 
@@ -64,6 +69,14 @@ describe('JsonSchemaViewTests', () => {
       clear: vi.fn(),
       validateElementOptions: vi.fn(),
     } as unknown as Mocked<SchemaService>;
+    supplementalDataService = {
+      initialize: vi.fn(),
+      getValue: vi.fn(),
+    } as unknown as Mocked<SupplementalDataService>;
+    viewDataService = {
+      initialize: vi.fn(),
+      getValue: vi.fn(),
+    } as unknown as Mocked<ViewDataService>;
     controlReadyService = {
       initialize: vi.fn(),
       markReady: vi.fn(),
@@ -89,6 +102,9 @@ describe('JsonSchemaViewTests', () => {
             { provide: SchemaApi, useValue: {} },
             { provide: LoggerService, useValue: logger },
             { provide: ControlReadyService, useValue: controlReadyService },
+            { provide: SupplementalDataService, useValue: supplementalDataService },
+            { provide: ViewDataService, useValue: viewDataService },
+            { provide: ViewDataApi, useValue: {} },
           ],
         },
       })
@@ -108,10 +124,23 @@ describe('JsonSchemaViewTests', () => {
         RenderType.View,
       );
       expect(schemaService.initialize).toHaveBeenCalledWith(instanceId, viewDefinition);
+      expect(supplementalDataService.initialize).toHaveBeenCalledWith(undefined, undefined);
+      expect(viewDataService.initialize).toHaveBeenCalledWith(undefined);
       expect(controlReadyService.initialize).toHaveBeenCalledWith(viewDefinition.uiSchema);
+      expect(schemaService.initialize.mock.invocationCallOrder[0]).toBeLessThan(
+        supplementalDataService.initialize.mock.invocationCallOrder[0]!,
+      );
+      expect(supplementalDataService.initialize.mock.invocationCallOrder[0]).toBeLessThan(
+        viewDataService.initialize.mock.invocationCallOrder[0]!,
+      );
+      expect(viewDataService.initialize.mock.invocationCallOrder[0]).toBeLessThan(
+        controlReadyService.initialize.mock.invocationCallOrder[0]!,
+      );
       expect(logger.debug).toHaveBeenNthCalledWith(1, 'Configuration validated.');
       expect(logger.debug).toHaveBeenNthCalledWith(2, 'Schemas validated.');
-      expect(logger.debug).toHaveBeenNthCalledWith(3, 'View initialization completed.');
+      expect(logger.debug).toHaveBeenNthCalledWith(3, 'Supplemental data parsed.');
+      expect(logger.debug).toHaveBeenNthCalledWith(4, 'View data parsed.');
+      expect(logger.debug).toHaveBeenNthCalledWith(5, 'View initialization completed.');
       expect(component).toBeTruthy();
     });
   });

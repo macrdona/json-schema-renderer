@@ -20,7 +20,23 @@ const systemConfiguration: Partial<SystemConfiguration> = {
 
 const jsonSchema = {
   type: JsonSchemaType.Object,
-  properties: { field: { type: JsonSchemaType.String } },
+  properties: {
+    field: { type: JsonSchemaType.String },
+    name: { type: JsonSchemaType.String },
+    agree: { type: JsonSchemaType.Boolean },
+    plan: { type: JsonSchemaType.String },
+    topics: { type: JsonSchemaType.Array, items: { type: JsonSchemaType.String } },
+    country: { type: JsonSchemaType.String },
+    items: {
+      type: JsonSchemaType.Array,
+      items: {
+        type: JsonSchemaType.Object,
+        properties: {
+          item: { type: JsonSchemaType.String },
+        },
+      },
+    },
+  },
 } as const;
 
 function column(elements: UiSchema[]): UiSchema {
