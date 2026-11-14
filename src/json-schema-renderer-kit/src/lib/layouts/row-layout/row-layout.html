@@ -1,0 +1,7 @@
+<div class="jsr-row-layout row" [class]="gutterClass()">
+  @for (element of uiElement().elements; track $index) {
+    <div class="col-12 col-md">
+      <ui-element-map [uiElement]="element" />
+    </div>
+  }
+</div>
