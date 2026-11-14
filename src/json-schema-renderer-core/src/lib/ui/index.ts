@@ -1,1 +1,1 @@
-export { JsonSchemaForm } from './components';
+export { JsonSchemaForm, JsonSchemaView } from './components';

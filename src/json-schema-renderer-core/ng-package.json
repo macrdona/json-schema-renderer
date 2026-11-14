@@ -3,5 +3,6 @@
   "dest": "../dist/json-schema-renderer-core",
   "lib": {
     "entryFile": "src/public-api.ts"
-  }
+  },
+  "allowedNonPeerDependencies": ["ajv"]
 }

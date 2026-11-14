@@ -145,7 +145,8 @@
                 "input": "json-schema-renderer-demo/public"
               }
             ],
-            "styles": ["json-schema-renderer-demo/src/styles.scss"]
+            "styles": ["json-schema-renderer-demo/src/styles.scss"],
+            "allowedCommonJsDependencies": ["ajv"]
           },
           "configurations": {
             "production": {

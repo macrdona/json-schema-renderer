@@ -1,0 +1,95 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "http://ui-schema.macrdona/draft-01/schema#",
+  "title": "UI Schema (Version 1)",
+  "definitions": {
+    "element": {
+      "oneOf": [
+        {
+          "$ref": "#/definitions/layout"
+        },
+        {
+          "$ref": "#/definitions/control"
+        },
+        {
+          "$ref": "#/definitions/content"
+        }
+      ]
+    },
+    "layout": {
+      "type": "object",
+      "required": ["elementType", "layoutSelector", "elements"],
+      "properties": {
+        "elementType": {
+          "const": "layout"
+        },
+        "layoutSelector": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+          "maxLength": 50,
+          "description": "Selector of the layout component registered via CUSTOM_LAYOUTS. Must be lowercase and may only use hyphens as separators."
+        },
+        "elements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/element"
+          }
+        },
+        "options": {
+          "type": "object",
+          "description": "Arbitrary key-value pairs passed through to the layout component as inputs.",
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "control": {
+      "type": "object",
+      "required": ["elementType", "controlId", "controlSelector"],
+      "properties": {
+        "elementType": {
+          "const": "control"
+        },
+        "controlId": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z][A-Za-z0-9_-]*)*$",
+          "description": "Dot-separated path to a property of a primitive type as defined by the JSON Schema."
+        },
+        "controlSelector": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+          "maxLength": 50,
+          "description": "Selector of the control component registered via CUSTOM_FORM_CONTROLS in a form or CUSTOM_VIEW_CONTROLS in a view. Must be lowercase and may only use hyphens as separators."
+        },
+        "options": {
+          "type": "object",
+          "description": "Arbitrary key-value pairs passed through to the control component as inputs.",
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "content": {
+      "type": "object",
+      "required": ["elementType", "contentSelector"],
+      "properties": {
+        "elementType": {
+          "const": "content"
+        },
+        "contentSelector": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+          "maxLength": 50,
+          "description": "Selector of the content component registered via CUSTOM_CONTENTS. Must be lowercase and may only use hyphens as separators."
+        },
+        "options": {
+          "type": "object",
+          "description": "Arbitrary key-value pairs passed through to the content component as inputs.",
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "$ref": "#/definitions/element"
+}

@@ -1,28 +1,71 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { FormBuilder, FormControl } from '@angular/forms';
 import { type Mocked, vi } from 'vitest';
-import { JsonSchema, JsonSchemaType } from '../../../domain/models';
-import { FormService } from '../../../domain/services';
+import { LogLevel } from '../../../domain/constants';
+import {
+  ElementType,
+  FormDefinition,
+  JsonSchemaType,
+  RenderType,
+  SystemConfiguration,
+} from '../../../domain/models';
+import {
+  LoggerService,
+  SchemaApi,
+  SchemaService,
+  SystemConfigurationService,
+} from '../../../domain/services';
 import { JsonSchemaForm } from './json-schema-form';
 
 describe('JsonSchemaFormTests', () => {
   let component: JsonSchemaForm;
   let fixture: ComponentFixture<JsonSchemaForm>;
-  let formService: Mocked<FormService>;
+  let systemConfigurationService: Mocked<SystemConfigurationService>;
+  let schemaService: Mocked<SchemaService>;
+  let logger: Mocked<LoggerService>;
 
-  const schema: JsonSchema = {
-    type: JsonSchemaType.Object,
-    properties: {},
+  const instanceId = 'instance-1';
+
+  const formDefinition: FormDefinition = {
+    jsonSchema: {
+      type: JsonSchemaType.Object,
+      properties: {
+        name: { type: JsonSchemaType.String },
+      },
+    },
+    uiSchema: {
+      elementType: ElementType.Layout,
+      layoutSelector: 'vertical-layout',
+      elements: [],
+    },
+  };
+
+  const systemConfiguration: Partial<SystemConfiguration> = {
+    languageCode: 'en',
+    logLevel: LogLevel.Warn,
   };
 
   beforeEach(async () => {
-    formService = {
-      buildForm: vi.fn(),
-      fields: vi.fn(),
-    } as unknown as Mocked<FormService>;
-    formService.buildForm.mockReturnValue(new FormBuilder().group({}));
-    formService.fields.mockReturnValue([]);
+    systemConfigurationService = {
+      initialize: vi.fn(),
+      getInstanceId: vi.fn().mockReturnValue(instanceId),
+      getLogLevel: vi.fn(),
+      getLanguageCode: vi.fn(),
+      getEnableFormDataValidation: vi.fn(),
+      getEnableFormDataCleanup: vi.fn(),
+      getRenderType: vi.fn(),
+    } as unknown as Mocked<SystemConfigurationService>;
+    schemaService = {
+      initialize: vi.fn(),
+      getDataSchema: vi.fn(),
+      clear: vi.fn(),
+    } as unknown as Mocked<SchemaService>;
+    logger = {
+      error: vi.fn(),
+      warn: vi.fn(),
+      debug: vi.fn(),
+      trace: vi.fn(),
+    } as unknown as Mocked<LoggerService>;
 
     await TestBed.configureTestingModule({
       imports: [JsonSchemaForm],
@@ -30,63 +73,42 @@ describe('JsonSchemaFormTests', () => {
     })
       .overrideComponent(JsonSchemaForm, {
         set: {
-          providers: [{ provide: FormService, useValue: formService }],
+          providers: [
+            { provide: SystemConfigurationService, useValue: systemConfigurationService },
+            { provide: SchemaService, useValue: schemaService },
+            { provide: SchemaApi, useValue: {} },
+            { provide: LoggerService, useValue: logger },
+          ],
         },
       })
       .compileComponents();
 
     fixture = TestBed.createComponent(JsonSchemaForm);
     component = fixture.componentInstance;
-    fixture.componentRef.setInput('schema', schema);
+    fixture.componentRef.setInput('formDefinition', formDefinition);
+    fixture.componentRef.setInput('systemConfiguration', systemConfiguration);
     fixture.detectChanges();
   });
 
-  describe('form', () => {
-    it('should delegate form creation to FormService', () => {
-      const nextSchema: JsonSchema = {
-        type: JsonSchemaType.Object,
-        properties: {
-          name: { type: JsonSchemaType.String, title: 'Name' },
-        },
-      };
-      const form = new FormBuilder().group({
-        name: new FormControl(''),
-      });
-      formService.buildForm.mockReturnValue(form);
-      formService.fields.mockReturnValue([{ name: 'name', label: 'Name' }]);
-
-      fixture.componentRef.setInput('schema', nextSchema);
-      fixture.detectChanges();
-
-      expect(formService.buildForm).toHaveBeenCalledWith(nextSchema);
-      expect(component.form()).toBe(form);
+  describe('ngOnInit', () => {
+    it('should initialize configuration and schemas for a form render', () => {
+      expect(systemConfigurationService.initialize).toHaveBeenCalledWith(
+        systemConfiguration,
+        RenderType.Form,
+      );
+      expect(schemaService.initialize).toHaveBeenCalledWith(instanceId, formDefinition);
+      expect(logger.debug).toHaveBeenNthCalledWith(1, 'Configuration validated.');
+      expect(logger.debug).toHaveBeenNthCalledWith(2, 'Schemas validated.');
+      expect(logger.debug).toHaveBeenNthCalledWith(3, 'Form initialization completed.');
+      expect(component).toBeTruthy();
     });
   });
 
-  describe('fields', () => {
-    it('should render a label and input for each field', () => {
-      const nextSchema: JsonSchema = {
-        type: JsonSchemaType.Object,
-        properties: {
-          name: { type: JsonSchemaType.String, title: 'Name' },
-        },
-      };
-      const form = new FormBuilder().group({
-        name: new FormControl(''),
-      });
-      formService.buildForm.mockReturnValue(form);
-      formService.fields.mockReturnValue([{ name: 'name', label: 'Name' }]);
+  describe('ngOnDestroy', () => {
+    it('should clear the cached schema for the instance id', () => {
+      fixture.destroy();
 
-      fixture.componentRef.setInput('schema', nextSchema);
-      fixture.detectChanges();
-
-      const label: HTMLLabelElement | null = fixture.nativeElement.querySelector('label');
-      const input: HTMLInputElement | null = fixture.nativeElement.querySelector('input');
-
-      expect(formService.fields).toHaveBeenCalledWith(nextSchema);
-      expect(label?.textContent).toBe('Name');
-      expect(label?.htmlFor).toBe('name');
-      expect(input?.id).toBe('name');
+      expect(schemaService.clear).toHaveBeenCalledWith(instanceId);
     });
   });
 });
