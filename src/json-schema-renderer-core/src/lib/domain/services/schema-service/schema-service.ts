@@ -73,6 +73,10 @@ export class SchemaService {
     return structuredClone(dataSchema);
   }
 
+  clear(instanceId: string): void {
+    this.dataSchemas.delete(instanceId);
+  }
+
   private createAjv(): Ajv {
     return new Ajv({
       allErrors: true,

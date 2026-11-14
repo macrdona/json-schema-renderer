@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, input, OnInit } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  input,
+  OnDestroy,
+  OnInit,
+} from '@angular/core';
 import { FormDefinition, RenderType, SystemConfiguration } from '../../../domain/models';
 import {
   LoggerService,
@@ -17,7 +24,7 @@ import {
     class: 'json-schema-form',
   },
 })
-export class JsonSchemaForm implements OnInit {
+export class JsonSchemaForm implements OnInit, OnDestroy {
   readonly formDefinition = input.required<FormDefinition>();
   readonly systemConfiguration = input.required<Partial<SystemConfiguration>>();
 
@@ -36,5 +43,9 @@ export class JsonSchemaForm implements OnInit {
     this.logger.debug('Schemas validated.');
 
     this.logger.debug('Form initialization completed.');
+  }
+
+  ngOnDestroy(): void {
+    this.schemaService.clear(this.systemConfigurationService.getInstanceId());
   }
 }

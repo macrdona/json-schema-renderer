@@ -58,6 +58,7 @@ describe('JsonSchemaFormTests', () => {
     schemaService = {
       initialize: vi.fn(),
       getDataSchema: vi.fn(),
+      clear: vi.fn(),
     } as unknown as Mocked<SchemaService>;
     logger = {
       error: vi.fn(),
@@ -100,6 +101,14 @@ describe('JsonSchemaFormTests', () => {
       expect(logger.debug).toHaveBeenNthCalledWith(2, 'Schemas validated.');
       expect(logger.debug).toHaveBeenNthCalledWith(3, 'Form initialization completed.');
       expect(component).toBeTruthy();
+    });
+  });
+
+  describe('ngOnDestroy', () => {
+    it('should clear the cached schema for the instance id', () => {
+      fixture.destroy();
+
+      expect(schemaService.clear).toHaveBeenCalledWith(instanceId);
     });
   });
 });

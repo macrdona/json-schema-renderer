@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, input, OnInit } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  input,
+  OnDestroy,
+  OnInit,
+} from '@angular/core';
 import { RenderType, SystemConfiguration, ViewDefinition } from '../../../domain/models';
 import {
   LoggerService,
@@ -17,7 +24,7 @@ import {
     class: 'json-schema-view',
   },
 })
-export class JsonSchemaView implements OnInit {
+export class JsonSchemaView implements OnInit, OnDestroy {
   readonly viewDefinition = input.required<ViewDefinition>();
   readonly systemConfiguration = input.required<Partial<SystemConfiguration>>();
 
@@ -36,5 +43,9 @@ export class JsonSchemaView implements OnInit {
     this.logger.debug('Schemas validated.');
 
     this.logger.debug('View initialization completed.');
+  }
+
+  ngOnDestroy(): void {
+    this.schemaService.clear(this.systemConfigurationService.getInstanceId());
   }
 }

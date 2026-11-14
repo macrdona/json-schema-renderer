@@ -194,4 +194,25 @@ describe('SchemaServiceTests', () => {
       expect(service.getDataSchema(instanceId)).toEqual(validDefinition.jsonSchema);
     });
   });
+
+  describe('clear', () => {
+    it('should remove the cached schema for the instance id', () => {
+      service.initialize(instanceId, validDefinition);
+
+      service.clear(instanceId);
+
+      expect(() => service.getDataSchema(instanceId)).toThrow(JsonSchemaRendererError);
+    });
+
+    it('should not affect other instance ids', () => {
+      const otherInstanceId = 'instance-2';
+      service.initialize(instanceId, validDefinition);
+      service.initialize(otherInstanceId, validDefinition);
+
+      service.clear(instanceId);
+
+      expect(() => service.getDataSchema(instanceId)).toThrow(JsonSchemaRendererError);
+      expect(service.getDataSchema(otherInstanceId)).toEqual(validDefinition.jsonSchema);
+    });
+  });
 });
