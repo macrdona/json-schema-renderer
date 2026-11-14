@@ -1,5 +1,6 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import Ajv, { type ValidateFunction } from 'ajv';
+import { SchemaUtils } from '../schema-utils/schema-utils';
 import {
   FormDefinition,
   JsonSchema,
@@ -28,9 +29,19 @@ const SchemaMetaId = {
 } as const;
 
 const ROOT_INSTANCE_PATH = '(root)';
+const PropertyPathSeparator = '.';
+const UninitializedMessage = 'Schemas have not been initialized.';
+const ValidatorCompileMessage = 'Failed to compile schema validators.';
+const InvalidPropertyIdMessage = (propertyId: string): string =>
+  `Property id "${propertyId}" is invalid.`;
+const MissingPropertySchemaMessage = (propertyId: string): string =>
+  `Unable to find property schema for "${propertyId}".`;
+const RootObjectTypeMessage = (schemaName: string): string =>
+  `${schemaName} ${ROOT_INSTANCE_PATH} must have type "object"`;
 
 @Injectable({ providedIn: 'root' })
 export class SchemaService {
+  private readonly schemaUtils = inject(SchemaUtils);
   private readonly dataSchemas = new Map<string, JsonSchema>();
   private readonly optionValidators = new Map<string, ValidateFunction>();
   private readonly ajv = this.createAjv();
@@ -68,10 +79,31 @@ export class SchemaService {
   getDataSchema(instanceId: string): JsonSchema {
     const dataSchema = this.dataSchemas.get(instanceId);
     if (dataSchema === undefined) {
-      throw new JsonSchemaRendererError('Schemas have not been initialized.');
+      throw new JsonSchemaRendererError(UninitializedMessage);
     }
 
     return structuredClone(dataSchema);
+  }
+
+  getPropertySchema(instanceId: string, propertyId: string): JsonSchema {
+    if (!this.schemaUtils.isValidPropertyId(propertyId)) {
+      throw new JsonSchemaRendererError(InvalidPropertyIdMessage(propertyId));
+    }
+    const rootSchema = this.getDataSchema(instanceId);
+    const segments = propertyId.split(PropertyPathSeparator);
+    let current = rootSchema;
+
+    for (const segment of segments) {
+      current = this.schemaUtils.resolveSchema(rootSchema, current);
+      const properties = current.properties;
+      if (properties === undefined || properties[segment] === undefined) {
+        throw new JsonSchemaRendererError(MissingPropertySchemaMessage(propertyId));
+      }
+
+      current = properties[segment]!;
+    }
+
+    return structuredClone(this.schemaUtils.resolveSchema(rootSchema, current));
   }
 
   clear(instanceId: string): void {
@@ -112,7 +144,7 @@ export class SchemaService {
     const viewModelSchema = this.ajv.getSchema(SchemaMetaId.ViewModelSchema);
 
     if (!jsonSchema || !uiSchema || !viewModelSchema) {
-      throw new JsonSchemaRendererError('Failed to compile schema validators.');
+      throw new JsonSchemaRendererError(ValidatorCompileMessage);
     }
 
     return { jsonSchema, uiSchema, viewModelSchema };
@@ -129,9 +161,7 @@ export class SchemaService {
 
   private assertRootObjectType(schemaName: SchemaName, schema: JsonSchema): void {
     if (schema.type !== JsonSchemaType.Object) {
-      throw new JsonSchemaRendererError(
-        `${schemaName} ${ROOT_INSTANCE_PATH} must have type "object"`,
-      );
+      throw new JsonSchemaRendererError(RootObjectTypeMessage(schemaName));
     }
   }
 }

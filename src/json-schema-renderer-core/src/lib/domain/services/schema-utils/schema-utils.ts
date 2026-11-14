@@ -5,17 +5,37 @@ const TRUE_STRING = 'true';
 const FALSE_STRING = 'false';
 const DEFINITIONS_SEGMENT = 'definitions';
 const LOCAL_REF_PREFIX = '#/';
+const PropertyIdPattern = /^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)*$/;
+const UnsupportedRefMessage = (ref: string): string =>
+  `Only local definition $ref lookups are supported: ${ref}`;
+const UnresolvedRefMessage = (ref: string): string => `Unable to resolve $ref: ${ref}`;
+const CircularRefMessage = (ref: string): string => `Circular $ref detected: ${ref}`;
+const UnsupportedPropertyTypeMessage = (type: string): string =>
+  `Unsupported property type: ${type}`;
+const MissingPropertyTypeMessage = 'Property schema is missing a type.';
+const SingleNonNullTypeMessage = 'Property type must resolve to a single non-null type.';
+const NullPropertyTypeMessage = 'Property type cannot be null.';
+const NullParseMessage = 'Unable to parse null for a non-nullable schema.';
+const StringParseMessage = 'Unable to parse value as string.';
+const NumberParseMessage = 'Unable to parse value as number.';
+const IntegerParseMessage = 'Unable to parse value as integer.';
+const BooleanParseMessage = 'Unable to parse value as boolean.';
+const ArrayParseMessage = 'Unable to parse value as array.';
+const ArrayItemsMessage = 'Array schema items must be a single primitive schema.';
+const PrimitiveArrayItemsMessage = 'Array items type must be primitive.';
+const ObjectParseMessage = 'Unable to parse value as object.';
+const JsonbParseMessage = 'Unable to parse value as jsonb.';
 
 @Injectable({ providedIn: 'root' })
 export class SchemaUtils {
   resolveRef(schema: JsonSchema, ref: string): JsonSchema {
     if (!ref.startsWith(LOCAL_REF_PREFIX)) {
-      throw new JsonSchemaRendererError(`Only local definition $ref lookups are supported: ${ref}`);
+      throw new JsonSchemaRendererError(UnsupportedRefMessage(ref));
     }
 
     const segments = ref.slice(LOCAL_REF_PREFIX.length).split('/');
     if (segments.length === 0 || segments.length % 2 !== 0) {
-      throw new JsonSchemaRendererError(`Unable to resolve $ref: ${ref}`);
+      throw new JsonSchemaRendererError(UnresolvedRefMessage(ref));
     }
 
     let current = schema;
@@ -24,12 +44,12 @@ export class SchemaUtils {
       const definitionName = this.decodePointerSegment(segments[index + 1]!);
 
       if (keyword !== DEFINITIONS_SEGMENT || definitionName.length === 0) {
-        throw new JsonSchemaRendererError(`Unable to resolve $ref: ${ref}`);
+        throw new JsonSchemaRendererError(UnresolvedRefMessage(ref));
       }
 
       const definition: JsonSchema | undefined = current.definitions?.[definitionName];
       if (definition === undefined) {
-        throw new JsonSchemaRendererError(`Unable to resolve $ref: ${ref}`);
+        throw new JsonSchemaRendererError(UnresolvedRefMessage(ref));
       }
 
       current = definition;
@@ -44,7 +64,7 @@ export class SchemaUtils {
 
     while (current.$ref !== undefined) {
       if (visitedRefs.has(current.$ref)) {
-        throw new JsonSchemaRendererError(`Circular $ref detected: ${current.$ref}`);
+        throw new JsonSchemaRendererError(CircularRefMessage(current.$ref));
       }
 
       visitedRefs.add(current.$ref);
@@ -58,27 +78,31 @@ export class SchemaUtils {
     const type = schema.type;
 
     if (type === undefined) {
-      throw new JsonSchemaRendererError('Property schema is missing a type.');
+      throw new JsonSchemaRendererError(MissingPropertyTypeMessage);
     }
 
     if (Array.isArray(type)) {
       const nonNullTypes = type.filter((entry) => entry !== JsonSchemaType.Null);
       if (nonNullTypes.length !== 1) {
-        throw new JsonSchemaRendererError('Property type must resolve to a single non-null type.');
+        throw new JsonSchemaRendererError(SingleNonNullTypeMessage);
       }
 
       return nonNullTypes[0]!;
     }
 
     if (type === JsonSchemaType.Null) {
-      throw new JsonSchemaRendererError('Property type cannot be null.');
+      throw new JsonSchemaRendererError(NullPropertyTypeMessage);
     }
 
     return type;
   }
 
-  parseValue(schema: JsonSchema, value: unknown): unknown {
-    return this.parseResolvedValue(schema, schema, value);
+  parseValue(rootSchema: JsonSchema, schema: JsonSchema, value: unknown): unknown {
+    return this.parseResolvedValue(rootSchema, schema, value);
+  }
+
+  isValidPropertyId(propertyId: string): boolean {
+    return PropertyIdPattern.test(propertyId);
   }
 
   private parseResolvedValue(rootSchema: JsonSchema, schema: JsonSchema, value: unknown): unknown {
@@ -89,7 +113,7 @@ export class SchemaUtils {
         return null;
       }
 
-      throw new JsonSchemaRendererError('Unable to parse null for a non-nullable schema.');
+      throw new JsonSchemaRendererError(NullParseMessage);
     }
 
     const type = this.getPropertyType(resolved);
@@ -110,7 +134,7 @@ export class SchemaUtils {
       case JsonSchemaType.Jsonb:
         return this.parseJsonb(value);
       default:
-        throw new JsonSchemaRendererError(`Unsupported property type: ${String(type)}`);
+        throw new JsonSchemaRendererError(UnsupportedPropertyTypeMessage(String(type)));
     }
   }
 
@@ -136,7 +160,7 @@ export class SchemaUtils {
       return String(value);
     }
 
-    throw new JsonSchemaRendererError('Unable to parse value as string.');
+    throw new JsonSchemaRendererError(StringParseMessage);
   }
 
   private parseNumber(value: unknown): number {
@@ -151,13 +175,13 @@ export class SchemaUtils {
       }
     }
 
-    throw new JsonSchemaRendererError('Unable to parse value as number.');
+    throw new JsonSchemaRendererError(NumberParseMessage);
   }
 
   private parseInteger(value: unknown): number {
     const parsed = this.parseNumber(value);
     if (!Number.isInteger(parsed)) {
-      throw new JsonSchemaRendererError('Unable to parse value as integer.');
+      throw new JsonSchemaRendererError(IntegerParseMessage);
     }
 
     return parsed;
@@ -179,23 +203,23 @@ export class SchemaUtils {
       }
     }
 
-    throw new JsonSchemaRendererError('Unable to parse value as boolean.');
+    throw new JsonSchemaRendererError(BooleanParseMessage);
   }
 
   private parseArray(rootSchema: JsonSchema, schema: JsonSchema, value: unknown): unknown[] {
     if (!Array.isArray(value)) {
-      throw new JsonSchemaRendererError('Unable to parse value as array.');
+      throw new JsonSchemaRendererError(ArrayParseMessage);
     }
 
     const items = schema.items;
     if (items === undefined || Array.isArray(items)) {
-      throw new JsonSchemaRendererError('Array schema items must be a single primitive schema.');
+      throw new JsonSchemaRendererError(ArrayItemsMessage);
     }
 
     const resolvedItems = this.resolveSchema(rootSchema, items);
     const itemType = this.getPropertyType(resolvedItems);
     if (itemType === JsonSchemaType.Object || itemType === JsonSchemaType.Jsonb) {
-      throw new JsonSchemaRendererError('Array items type must be primitive.');
+      throw new JsonSchemaRendererError(PrimitiveArrayItemsMessage);
     }
 
     return value.map((entry) => this.parseResolvedValue(rootSchema, resolvedItems, entry));
@@ -207,7 +231,7 @@ export class SchemaUtils {
     value: unknown,
   ): Record<string, unknown> {
     if (!this.isPlainObject(value)) {
-      throw new JsonSchemaRendererError('Unable to parse value as object.');
+      throw new JsonSchemaRendererError(ObjectParseMessage);
     }
 
     const properties = schema.properties ?? {};
@@ -224,7 +248,7 @@ export class SchemaUtils {
 
   private parseJsonb(value: unknown): Record<string, unknown> {
     if (!this.isPlainObject(value)) {
-      throw new JsonSchemaRendererError('Unable to parse value as jsonb.');
+      throw new JsonSchemaRendererError(JsonbParseMessage);
     }
 
     return value;

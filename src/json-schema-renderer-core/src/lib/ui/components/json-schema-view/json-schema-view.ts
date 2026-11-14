@@ -16,7 +16,10 @@ import {
   LoggerService,
   SchemaApi,
   SchemaService,
+  SupplementalDataService,
   SystemConfigurationService,
+  ViewDataApi,
+  ViewDataService,
 } from '../../../domain/services';
 import { UiElementMap } from '../ui-element-map/ui-element-map';
 
@@ -25,7 +28,15 @@ import { UiElementMap } from '../ui-element-map/ui-element-map';
   templateUrl: './json-schema-view.html',
   styleUrl: './json-schema-view.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [SystemConfigurationService, LoggerService, SchemaApi, ControlReadyService],
+  providers: [
+    SystemConfigurationService,
+    LoggerService,
+    SchemaApi,
+    ControlReadyService,
+    SupplementalDataService,
+    ViewDataService,
+    ViewDataApi,
+  ],
   imports: [UiElementMap],
   host: {
     class: 'json-schema-view',
@@ -34,12 +45,16 @@ import { UiElementMap } from '../ui-element-map/ui-element-map';
 export class JsonSchemaView implements OnInit, OnDestroy {
   readonly viewDefinition = input.required<ViewDefinition>();
   readonly systemConfiguration = input.required<Partial<SystemConfiguration>>();
+  readonly supplementalData = input<Record<string, unknown> | null>();
+  readonly viewData = input<Record<string, unknown> | null>();
   readonly viewReady = output<void>();
 
   protected readonly isInitialized = signal(false);
 
   private readonly systemConfigurationService = inject(SystemConfigurationService);
   private readonly schemaService = inject(SchemaService);
+  private readonly supplementalDataService = inject(SupplementalDataService);
+  private readonly viewDataService = inject(ViewDataService);
   private readonly controlReadyService = inject(ControlReadyService);
   private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
@@ -53,6 +68,15 @@ export class JsonSchemaView implements OnInit, OnDestroy {
       this.viewDefinition(),
     );
     this.logger.debug('Schemas validated.');
+
+    this.supplementalDataService.initialize(
+      this.viewDefinition().supplementalDataSchema,
+      this.supplementalData(),
+    );
+    this.logger.debug('Supplemental data parsed.');
+
+    this.viewDataService.initialize(this.viewData());
+    this.logger.debug('View data parsed.');
 
     this.controlReadyService.initialize(this.viewDefinition().uiSchema);
     this.controlReadyService
