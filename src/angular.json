@@ -145,7 +145,11 @@
                 "input": "json-schema-renderer-demo/public"
               }
             ],
-            "styles": ["json-schema-renderer-demo/src/styles.scss"],
+            "styles": [
+              "json-schema-renderer-demo/src/styles.scss",
+              "../design-system/theme/tokens.css",
+              "../design-system/theme/bootstrap-theme.css"
+            ],
             "allowedCommonJsDependencies": ["ajv"]
           },
           "configurations": {
@@ -153,8 +157,8 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "500kB",
-                  "maximumError": "1MB"
+                  "maximumWarning": "1MB",
+                  "maximumError": "1.5MB"
                 },
                 {
                   "type": "anyComponentStyle",
@@ -162,7 +166,12 @@
                   "maximumError": "8kB"
                 }
               ],
-              "outputHashing": "all"
+              "outputHashing": "all",
+              "optimization": {
+                "scripts": true,
+                "styles": true,
+                "fonts": false
+              }
             },
             "development": {
               "optimization": false,

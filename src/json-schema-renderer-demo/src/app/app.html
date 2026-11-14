@@ -1,4 +1,11 @@
-<main>
-  <h1>JSON Schema Renderer</h1>
-  <json-schema-form [formDefinition]="formDefinition" [systemConfiguration]="systemConfiguration" />
+<main class="container py-4">
+  <h1 class="h3 mb-3">JSON Schema Renderer</h1>
+  <p class="small text-body-secondary" role="status" data-testid="ready-state">
+    Form state: {{ isReady() ? 'ready' : 'loading' }}
+  </p>
+  <json-schema-form
+    [formDefinition]="formDefinition"
+    [systemConfiguration]="systemConfiguration"
+    (formReady)="onReady()"
+  />
 </main>

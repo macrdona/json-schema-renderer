@@ -1,0 +1,124 @@
+import { inject, Injectable, InjectionToken, Injector } from '@angular/core';
+import { JsonSchemaRendererError } from '../../../domain/models';
+import {
+  CUSTOM_CONTENTS_TOKENS,
+  CUSTOM_FORM_CONTROLS_TOKENS,
+  CUSTOM_LAYOUTS_TOKENS,
+  CUSTOM_VIEW_CONTROLS_TOKENS,
+  CustomContentToken,
+  CustomFormControlToken,
+  CustomLayoutToken,
+  CustomViewControlToken,
+} from '../../tokens';
+
+@Injectable({ providedIn: 'root' })
+export class ElementRegistryService {
+  private readonly injector = inject(Injector);
+
+  private layoutMap: Map<string, CustomLayoutToken> | null = null;
+  private contentMap: Map<string, CustomContentToken> | null = null;
+  private formControlMap: Map<string, CustomFormControlToken> | null = null;
+  private viewControlMap: Map<string, CustomViewControlToken> | null = null;
+
+  getLayout(selector: string): CustomLayoutToken {
+    return this.resolve(
+      selector,
+      () => this.layoutMap,
+      (map) => {
+        this.layoutMap = map;
+      },
+      CUSTOM_LAYOUTS_TOKENS,
+      (component) => component.layoutSelector,
+      'layout',
+    );
+  }
+
+  getContent(selector: string): CustomContentToken {
+    return this.resolve(
+      selector,
+      () => this.contentMap,
+      (map) => {
+        this.contentMap = map;
+      },
+      CUSTOM_CONTENTS_TOKENS,
+      (component) => component.contentSelector,
+      'content',
+    );
+  }
+
+  getFormControl(selector: string): CustomFormControlToken {
+    return this.resolve(
+      selector,
+      () => this.formControlMap,
+      (map) => {
+        this.formControlMap = map;
+      },
+      CUSTOM_FORM_CONTROLS_TOKENS,
+      (component) => component.controlSelector,
+      'form control',
+    );
+  }
+
+  getViewControl(selector: string): CustomViewControlToken {
+    return this.resolve(
+      selector,
+      () => this.viewControlMap,
+      (map) => {
+        this.viewControlMap = map;
+      },
+      CUSTOM_VIEW_CONTROLS_TOKENS,
+      (component) => component.controlSelector,
+      'view control',
+    );
+  }
+
+  private resolve<T>(
+    selector: string,
+    getMap: () => Map<string, T> | null,
+    setMap: (map: Map<string, T>) => void,
+    token: InjectionToken<T>,
+    getSelector: (component: T) => string,
+    kind: string,
+  ): T {
+    const existing = getMap()?.get(selector);
+    if (existing !== undefined) {
+      return existing;
+    }
+
+    setMap(this.buildMap(this.readTokens(token), getSelector, kind));
+
+    const refreshed = getMap()?.get(selector);
+    if (refreshed === undefined) {
+      throw new JsonSchemaRendererError(
+        `Unable to resolve ${kind} component for selector "${selector}".`,
+      );
+    }
+
+    return refreshed;
+  }
+
+  private readTokens<T>(token: InjectionToken<T>): readonly T[] {
+    return (this.injector.get(token, null, { optional: true }) as T[] | null) ?? [];
+  }
+
+  private buildMap<T>(
+    components: readonly T[],
+    getSelector: (component: T) => string,
+    kind: string,
+  ): Map<string, T> {
+    const map = new Map<string, T>();
+
+    for (const component of components) {
+      const selector = getSelector(component);
+      if (map.has(selector)) {
+        throw new JsonSchemaRendererError(
+          `Duplicate ${kind} registration for selector "${selector}".`,
+        );
+      }
+
+      map.set(selector, component);
+    }
+
+    return map;
+  }
+}

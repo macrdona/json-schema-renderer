@@ -32,6 +32,7 @@ const ROOT_INSTANCE_PATH = '(root)';
 @Injectable({ providedIn: 'root' })
 export class SchemaService {
   private readonly dataSchemas = new Map<string, JsonSchema>();
+  private readonly optionValidators = new Map<string, ValidateFunction>();
   private readonly ajv = this.createAjv();
   private readonly validators = this.compileValidators();
 
@@ -77,6 +78,17 @@ export class SchemaService {
     this.dataSchemas.delete(instanceId);
   }
 
+  validateElementOptions(selector: string, optionsSchema: JsonSchema, options: unknown): void {
+    let validate = this.optionValidators.get(selector);
+    if (validate === undefined) {
+      this.validateSchema(`optionsSchema(${selector})`, optionsSchema, this.validators.jsonSchema);
+      validate = this.ajv.compile(optionsSchema);
+      this.optionValidators.set(selector, validate);
+    }
+
+    this.validateSchema(`options(${selector})`, options, validate);
+  }
+
   private createAjv(): Ajv {
     return new Ajv({
       allErrors: true,
@@ -106,11 +118,7 @@ export class SchemaService {
     return { jsonSchema, uiSchema, viewModelSchema };
   }
 
-  private validateSchema(
-    schemaName: SchemaName,
-    schema: unknown,
-    validate: ValidateFunction,
-  ): void {
+  private validateSchema(schemaName: string, schema: unknown, validate: ValidateFunction): void {
     const valid = validate(schema);
     if (valid) {
       return;
