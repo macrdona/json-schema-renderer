@@ -9,7 +9,12 @@ import {
   RenderType,
   SystemConfiguration,
 } from '../../../domain/models';
-import { LoggerService, SchemaService, SystemConfigurationService } from '../../../domain/services';
+import {
+  LoggerService,
+  SchemaApi,
+  SchemaService,
+  SystemConfigurationService,
+} from '../../../domain/services';
 import { JsonSchemaForm } from './json-schema-form';
 
 describe('JsonSchemaFormTests', () => {
@@ -18,6 +23,8 @@ describe('JsonSchemaFormTests', () => {
   let systemConfigurationService: Mocked<SystemConfigurationService>;
   let schemaService: Mocked<SchemaService>;
   let logger: Mocked<LoggerService>;
+
+  const instanceId = 'instance-1';
 
   const formDefinition: FormDefinition = {
     jsonSchema: {
@@ -41,6 +48,7 @@ describe('JsonSchemaFormTests', () => {
   beforeEach(async () => {
     systemConfigurationService = {
       initialize: vi.fn(),
+      getInstanceId: vi.fn().mockReturnValue(instanceId),
       getLogLevel: vi.fn(),
       getLanguageCode: vi.fn(),
       getEnableFormDataValidation: vi.fn(),
@@ -67,6 +75,7 @@ describe('JsonSchemaFormTests', () => {
           providers: [
             { provide: SystemConfigurationService, useValue: systemConfigurationService },
             { provide: SchemaService, useValue: schemaService },
+            { provide: SchemaApi, useValue: {} },
             { provide: LoggerService, useValue: logger },
           ],
         },
@@ -86,7 +95,7 @@ describe('JsonSchemaFormTests', () => {
         systemConfiguration,
         RenderType.Form,
       );
-      expect(schemaService.initialize).toHaveBeenCalledWith(formDefinition);
+      expect(schemaService.initialize).toHaveBeenCalledWith(instanceId, formDefinition);
       expect(logger.debug).toHaveBeenNthCalledWith(1, 'Configuration validated.');
       expect(logger.debug).toHaveBeenNthCalledWith(2, 'Schemas validated.');
       expect(logger.debug).toHaveBeenNthCalledWith(3, 'Form initialization completed.');

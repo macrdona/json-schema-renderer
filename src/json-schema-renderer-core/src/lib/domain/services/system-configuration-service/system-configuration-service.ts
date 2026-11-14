@@ -10,6 +10,7 @@ const LOG_LEVEL_VALUES = new Set<string>(Object.values(LogLevel));
 
 @Injectable()
 export class SystemConfigurationService {
+  private readonly instanceId = crypto.randomUUID();
   private configuration: SystemConfiguration | null = null;
   private renderType: RenderType | null = null;
 
@@ -18,6 +19,10 @@ export class SystemConfigurationService {
     this.validate(resolved);
     this.configuration = resolved;
     this.renderType = renderType;
+  }
+
+  getInstanceId(): string {
+    return this.instanceId;
   }
 
   getLogLevel(): LogLevel {

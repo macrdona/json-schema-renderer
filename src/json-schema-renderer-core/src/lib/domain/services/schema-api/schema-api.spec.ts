@@ -4,12 +4,16 @@ import { type Mocked, vi } from 'vitest';
 import { JsonSchema, JsonSchemaRendererError, JsonSchemaType } from '../../models';
 import { SchemaService } from '../schema-service/schema-service';
 import { SchemaUtils } from '../schema-utils/schema-utils';
+import { SystemConfigurationService } from '../system-configuration-service/system-configuration-service';
 import { SchemaApi } from './schema-api';
 
 describe('SchemaApiTests', () => {
   let service: SchemaApi;
   let schemaService: Mocked<SchemaService>;
   let schemaUtils: Mocked<SchemaUtils>;
+  let systemConfigurationService: Mocked<SystemConfigurationService>;
+
+  const instanceId = 'instance-1';
 
   const dataSchema: JsonSchema = {
     type: JsonSchemaType.Object,
@@ -29,7 +33,6 @@ describe('SchemaApiTests', () => {
   beforeEach(async () => {
     schemaService = {
       getDataSchema: vi.fn(),
-      initialize: vi.fn(),
     } as unknown as Mocked<SchemaService>;
     schemaUtils = {
       resolveRef: vi.fn(),
@@ -37,6 +40,9 @@ describe('SchemaApiTests', () => {
       getPropertyType: vi.fn(),
       parseValue: vi.fn(),
     } as unknown as Mocked<SchemaUtils>;
+    systemConfigurationService = {
+      getInstanceId: vi.fn().mockReturnValue(instanceId),
+    } as unknown as Mocked<SystemConfigurationService>;
 
     await TestBed.configureTestingModule({
       schemas: [NO_ERRORS_SCHEMA],
@@ -44,6 +50,7 @@ describe('SchemaApiTests', () => {
         SchemaApi,
         { provide: SchemaService, useValue: schemaService },
         { provide: SchemaUtils, useValue: schemaUtils },
+        { provide: SystemConfigurationService, useValue: systemConfigurationService },
       ],
     }).compileComponents();
 
@@ -51,17 +58,21 @@ describe('SchemaApiTests', () => {
   });
 
   describe('getDataSchema', () => {
-    it('should delegate to SchemaService', () => {
+    it('should delegate to SchemaService using the instance id', () => {
       schemaService.getDataSchema.mockReturnValue(dataSchema);
 
       expect(service.getDataSchema()).toEqual(dataSchema);
-      expect(schemaService.getDataSchema).toHaveBeenCalledOnce();
+      expect(systemConfigurationService.getInstanceId).toHaveBeenCalledOnce();
+      expect(schemaService.getDataSchema).toHaveBeenCalledWith(instanceId);
     });
   });
 
   describe('getPropertySchema', () => {
-    it('should return a nested property schema and resolve refs', () => {
+    beforeEach(() => {
       schemaService.getDataSchema.mockReturnValue(dataSchema);
+    });
+
+    it('should return a nested property schema and resolve refs', () => {
       schemaUtils.resolveSchema
         .mockReturnValueOnce(dataSchema)
         .mockReturnValueOnce({
@@ -79,7 +90,6 @@ describe('SchemaApiTests', () => {
     });
 
     it('should return a defensive copy of the resolved property schema', () => {
-      schemaService.getDataSchema.mockReturnValue(dataSchema);
       const resolved = { type: JsonSchemaType.String, title: 'Name' };
       schemaUtils.resolveSchema.mockReturnValueOnce(dataSchema).mockReturnValueOnce(resolved);
 
@@ -90,7 +100,6 @@ describe('SchemaApiTests', () => {
     });
 
     it('should throw when a property path is missing', () => {
-      schemaService.getDataSchema.mockReturnValue(dataSchema);
       schemaUtils.resolveSchema.mockReturnValue(dataSchema);
 
       expect(() => service.getPropertySchema('missing.path')).toThrow(JsonSchemaRendererError);

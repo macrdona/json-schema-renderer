@@ -16,6 +16,18 @@ describe('SystemConfigurationServiceTests', () => {
     service = TestBed.inject(SystemConfigurationService);
   });
 
+  describe('getInstanceId', () => {
+    it('should return a stable uuid for the service instance', () => {
+      const first = service.getInstanceId();
+      const second = service.getInstanceId();
+
+      expect(first).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+      );
+      expect(second).toBe(first);
+    });
+  });
+
   describe('initialize', () => {
     it('should apply defaults for missing optional values', () => {
       service.initialize({ languageCode: 'en' }, RenderType.Form);

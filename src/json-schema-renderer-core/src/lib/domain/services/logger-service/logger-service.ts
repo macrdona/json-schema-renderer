@@ -14,30 +14,32 @@ const LOG_LEVEL_PRIORITY: Record<LogLevel, number> = {
 @Injectable()
 export class LoggerService {
   private readonly systemConfigurationService = inject(SystemConfigurationService);
-  private readonly correlationId = crypto.randomUUID();
 
-  error(message: string): void {
-    this.log(LogLevel.Error, message);
+  error(message: string, correlationId?: string): void {
+    this.log(LogLevel.Error, message, correlationId);
   }
 
-  warn(message: string): void {
-    this.log(LogLevel.Warn, message);
+  warn(message: string, correlationId?: string): void {
+    this.log(LogLevel.Warn, message, correlationId);
   }
 
-  debug(message: string): void {
-    this.log(LogLevel.Debug, message);
+  debug(message: string, correlationId?: string): void {
+    this.log(LogLevel.Debug, message, correlationId);
   }
 
-  trace(message: string): void {
-    this.log(LogLevel.Trace, message);
+  trace(message: string, correlationId?: string): void {
+    this.log(LogLevel.Trace, message, correlationId);
   }
 
-  private log(level: LogLevel, message: string): void {
+  private log(level: LogLevel, message: string, correlationId?: string): void {
     if (!this.shouldLog(level)) {
       return;
     }
 
-    const formattedMessage = `${LIBRARY_LOG_PREFIX} [${this.correlationId}] ${message}`;
+    const formattedMessage =
+      correlationId === undefined
+        ? `${LIBRARY_LOG_PREFIX} ${message}`
+        : `${LIBRARY_LOG_PREFIX} [${correlationId}] ${message}`;
 
     switch (level) {
       case LogLevel.Error:

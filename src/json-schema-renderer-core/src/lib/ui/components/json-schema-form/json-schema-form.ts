@@ -12,7 +12,7 @@ import {
   templateUrl: './json-schema-form.html',
   styleUrl: './json-schema-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [SystemConfigurationService, LoggerService, SchemaService, SchemaApi],
+  providers: [SystemConfigurationService, LoggerService, SchemaApi],
   host: {
     class: 'json-schema-form',
   },
@@ -29,7 +29,10 @@ export class JsonSchemaForm implements OnInit {
     this.systemConfigurationService.initialize(this.systemConfiguration(), RenderType.Form);
     this.logger.debug('Configuration validated.');
 
-    this.schemaService.initialize(this.formDefinition());
+    this.schemaService.initialize(
+      this.systemConfigurationService.getInstanceId(),
+      this.formDefinition(),
+    );
     this.logger.debug('Schemas validated.');
 
     this.logger.debug('Form initialization completed.');

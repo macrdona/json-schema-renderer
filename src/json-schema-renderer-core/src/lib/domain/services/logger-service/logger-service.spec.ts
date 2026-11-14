@@ -48,7 +48,16 @@ describe('LoggerServiceTests', () => {
       service.error('boom');
 
       expect(errorSpy).toHaveBeenCalledOnce();
-      expect(errorSpy.mock.calls[0]![0]).toMatch(/^\[json-schema-renderer\] \[[0-9a-f-]+\] boom$/);
+      expect(errorSpy.mock.calls[0]![0]).toBe('[json-schema-renderer] boom');
+    });
+
+    it('should include a correlation id when provided', () => {
+      systemConfigurationService.getLogLevel.mockReturnValue(LogLevel.Error);
+
+      service.error('boom', 'corr-1');
+
+      expect(errorSpy).toHaveBeenCalledOnce();
+      expect(errorSpy.mock.calls[0]![0]).toBe('[json-schema-renderer] [corr-1] boom');
     });
   });
 
@@ -59,9 +68,16 @@ describe('LoggerServiceTests', () => {
       service.warn('careful');
 
       expect(warnSpy).toHaveBeenCalledOnce();
-      expect(warnSpy.mock.calls[0]![0]).toMatch(
-        /^\[json-schema-renderer\] \[[0-9a-f-]+\] careful$/,
-      );
+      expect(warnSpy.mock.calls[0]![0]).toBe('[json-schema-renderer] careful');
+    });
+
+    it('should include a correlation id when provided', () => {
+      systemConfigurationService.getLogLevel.mockReturnValue(LogLevel.Warn);
+
+      service.warn('careful', 'corr-2');
+
+      expect(warnSpy).toHaveBeenCalledOnce();
+      expect(warnSpy.mock.calls[0]![0]).toBe('[json-schema-renderer] [corr-2] careful');
     });
 
     it('should not write a warning when only errors are enabled', () => {
@@ -80,9 +96,16 @@ describe('LoggerServiceTests', () => {
       service.debug('details');
 
       expect(infoSpy).toHaveBeenCalledOnce();
-      expect(infoSpy.mock.calls[0]![0]).toMatch(
-        /^\[json-schema-renderer\] \[[0-9a-f-]+\] details$/,
-      );
+      expect(infoSpy.mock.calls[0]![0]).toBe('[json-schema-renderer] details');
+    });
+
+    it('should include a correlation id when provided', () => {
+      systemConfigurationService.getLogLevel.mockReturnValue(LogLevel.Debug);
+
+      service.debug('details', 'corr-3');
+
+      expect(infoSpy).toHaveBeenCalledOnce();
+      expect(infoSpy.mock.calls[0]![0]).toBe('[json-schema-renderer] [corr-3] details');
     });
 
     it('should not write debug output at warn level', () => {
@@ -101,9 +124,16 @@ describe('LoggerServiceTests', () => {
       service.trace('fine-grained');
 
       expect(debugSpy).toHaveBeenCalledOnce();
-      expect(debugSpy.mock.calls[0]![0]).toMatch(
-        /^\[json-schema-renderer\] \[[0-9a-f-]+\] fine-grained$/,
-      );
+      expect(debugSpy.mock.calls[0]![0]).toBe('[json-schema-renderer] fine-grained');
+    });
+
+    it('should include a correlation id when provided', () => {
+      systemConfigurationService.getLogLevel.mockReturnValue(LogLevel.Trace);
+
+      service.trace('fine-grained', 'corr-4');
+
+      expect(debugSpy).toHaveBeenCalledOnce();
+      expect(debugSpy.mock.calls[0]![0]).toBe('[json-schema-renderer] [corr-4] fine-grained');
     });
 
     it('should not write trace output at debug level', () => {

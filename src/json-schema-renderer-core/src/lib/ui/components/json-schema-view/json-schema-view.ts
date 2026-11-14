@@ -12,7 +12,7 @@ import {
   templateUrl: './json-schema-view.html',
   styleUrl: './json-schema-view.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [SystemConfigurationService, LoggerService, SchemaService, SchemaApi],
+  providers: [SystemConfigurationService, LoggerService, SchemaApi],
   host: {
     class: 'json-schema-view',
   },
@@ -29,7 +29,10 @@ export class JsonSchemaView implements OnInit {
     this.systemConfigurationService.initialize(this.systemConfiguration(), RenderType.View);
     this.logger.debug('Configuration validated.');
 
-    this.schemaService.initialize(this.viewDefinition());
+    this.schemaService.initialize(
+      this.systemConfigurationService.getInstanceId(),
+      this.viewDefinition(),
+    );
     this.logger.debug('Schemas validated.');
 
     this.logger.debug('View initialization completed.');

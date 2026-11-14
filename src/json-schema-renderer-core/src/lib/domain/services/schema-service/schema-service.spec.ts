@@ -12,6 +12,8 @@ import { SchemaService } from './schema-service';
 describe('SchemaServiceTests', () => {
   let service: SchemaService;
 
+  const instanceId = 'instance-1';
+
   const validDefinition: FormDefinition = {
     jsonSchema: {
       type: JsonSchemaType.Object,
@@ -35,7 +37,6 @@ describe('SchemaServiceTests', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       schemas: [NO_ERRORS_SCHEMA],
-      providers: [SchemaService],
     }).compileComponents();
 
     service = TestBed.inject(SchemaService);
@@ -43,13 +44,13 @@ describe('SchemaServiceTests', () => {
 
   describe('initialize', () => {
     it('should accept a valid form definition', () => {
-      service.initialize(validDefinition);
+      service.initialize(instanceId, validDefinition);
 
-      expect(service.getDataSchema()).toEqual(validDefinition.jsonSchema);
+      expect(service.getDataSchema(instanceId)).toEqual(validDefinition.jsonSchema);
     });
 
     it('should accept boolean subschemas such as additionalProperties false', () => {
-      service.initialize({
+      service.initialize(instanceId, {
         ...validDefinition,
         jsonSchema: {
           type: JsonSchemaType.Object,
@@ -60,7 +61,7 @@ describe('SchemaServiceTests', () => {
         },
       });
 
-      expect(service.getDataSchema()).toEqual({
+      expect(service.getDataSchema(instanceId)).toEqual({
         type: JsonSchemaType.Object,
         additionalProperties: false,
         properties: {
@@ -69,21 +70,21 @@ describe('SchemaServiceTests', () => {
       });
     });
 
-    it('should store an owned copy of the data schema', () => {
+    it('should store an owned copy of the data schema per instance id', () => {
       const jsonSchema = {
         type: JsonSchemaType.Object,
         properties: {
           firstName: { type: JsonSchemaType.String as string },
         },
       };
-      service.initialize({
+      service.initialize(instanceId, {
         ...validDefinition,
         jsonSchema: jsonSchema as FormDefinition['jsonSchema'],
       });
 
       jsonSchema.properties.firstName.type = JsonSchemaType.Number;
 
-      expect(service.getDataSchema()).toEqual({
+      expect(service.getDataSchema(instanceId)).toEqual({
         type: JsonSchemaType.Object,
         properties: {
           firstName: { type: JsonSchemaType.String },
@@ -91,8 +92,30 @@ describe('SchemaServiceTests', () => {
       });
     });
 
+    it('should cache schemas independently per instance id', () => {
+      const otherInstanceId = 'instance-2';
+      service.initialize(instanceId, validDefinition);
+      service.initialize(otherInstanceId, {
+        ...validDefinition,
+        jsonSchema: {
+          type: JsonSchemaType.Object,
+          properties: {
+            lastName: { type: JsonSchemaType.String },
+          },
+        },
+      });
+
+      expect(service.getDataSchema(instanceId)).toEqual(validDefinition.jsonSchema);
+      expect(service.getDataSchema(otherInstanceId)).toEqual({
+        type: JsonSchemaType.Object,
+        properties: {
+          lastName: { type: JsonSchemaType.String },
+        },
+      });
+    });
+
     it('should accept optional supplemental and view model schemas', () => {
-      service.initialize({
+      service.initialize(instanceId, {
         ...validDefinition,
         supplementalDataSchema: {
           type: JsonSchemaType.Object,
@@ -119,12 +142,12 @@ describe('SchemaServiceTests', () => {
         },
       });
 
-      expect(service.getDataSchema()).toEqual(validDefinition.jsonSchema);
+      expect(service.getDataSchema(instanceId)).toEqual(validDefinition.jsonSchema);
     });
 
     it('should reject an invalid ui schema', () => {
       expect(() =>
-        service.initialize({
+        service.initialize(instanceId, {
           ...validDefinition,
           uiSchema: {
             elementType: ElementType.Control,
@@ -137,7 +160,7 @@ describe('SchemaServiceTests', () => {
 
     it('should reject a data schema whose root type is not object', () => {
       expect(() =>
-        service.initialize({
+        service.initialize(instanceId, {
           ...validDefinition,
           jsonSchema: { type: JsonSchemaType.String },
         }),
@@ -146,7 +169,7 @@ describe('SchemaServiceTests', () => {
 
     it('should reject a supplemental schema whose root type is not object', () => {
       expect(() =>
-        service.initialize({
+        service.initialize(instanceId, {
           ...validDefinition,
           supplementalDataSchema: { type: JsonSchemaType.String },
         }),
@@ -155,20 +178,20 @@ describe('SchemaServiceTests', () => {
   });
 
   describe('getDataSchema', () => {
-    it('should throw when schemas are not initialized', () => {
-      expect(() => service.getDataSchema()).toThrow(JsonSchemaRendererError);
+    it('should throw when schemas are not initialized for the instance id', () => {
+      expect(() => service.getDataSchema(instanceId)).toThrow(JsonSchemaRendererError);
     });
 
     it('should return a defensive copy', () => {
-      service.initialize(validDefinition);
+      service.initialize(instanceId, validDefinition);
 
-      const first = service.getDataSchema();
-      const second = service.getDataSchema();
+      const first = service.getDataSchema(instanceId);
+      const second = service.getDataSchema(instanceId);
 
       first.properties!['firstName'] = { type: JsonSchemaType.Number };
 
       expect(second).toEqual(validDefinition.jsonSchema);
-      expect(service.getDataSchema()).toEqual(validDefinition.jsonSchema);
+      expect(service.getDataSchema(instanceId)).toEqual(validDefinition.jsonSchema);
     });
   });
 });

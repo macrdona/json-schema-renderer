@@ -262,5 +262,77 @@ describe('SchemaUtilsTests', () => {
         JsonSchemaRendererError,
       );
     });
+
+    test.each([
+      { type: [JsonSchemaType.String, JsonSchemaType.Null] as const },
+      { type: [JsonSchemaType.Number, JsonSchemaType.Null] as const },
+      { type: [JsonSchemaType.Integer, JsonSchemaType.Null] as const },
+      { type: [JsonSchemaType.Boolean, JsonSchemaType.Null] as const },
+    ])('should preserve null for nullable $type schemas', ({ type }) => {
+      expect(service.parseValue({ type: [...type] }, null)).toBeNull();
+    });
+
+    it('should preserve null for nullable object schemas', () => {
+      expect(
+        service.parseValue(
+          {
+            type: [JsonSchemaType.Object, JsonSchemaType.Null],
+            properties: {
+              name: { type: JsonSchemaType.String },
+            },
+          },
+          null,
+        ),
+      ).toBeNull();
+    });
+
+    it('should preserve null for nullable array item values', () => {
+      expect(
+        service.parseValue(
+          {
+            type: JsonSchemaType.Array,
+            items: { type: [JsonSchemaType.String, JsonSchemaType.Null] },
+          },
+          ['a', null, 'b'],
+        ),
+      ).toEqual(['a', null, 'b']);
+    });
+
+    it('should reject null for non-nullable schemas', () => {
+      expect(() => service.parseValue({ type: JsonSchemaType.String }, null)).toThrow(
+        JsonSchemaRendererError,
+      );
+    });
+
+    it('should resolve property $refs when parsing objects', () => {
+      const schema: JsonSchema = {
+        type: JsonSchemaType.Object,
+        definitions: {
+          age: { type: JsonSchemaType.Integer },
+        },
+        properties: {
+          age: { $ref: '#/definitions/age' },
+        },
+      };
+
+      expect(service.parseValue(schema, { age: '9' })).toEqual({ age: 9 });
+    });
+
+    it('should resolve array item $refs when parsing arrays', () => {
+      const schema: JsonSchema = {
+        type: JsonSchemaType.Object,
+        definitions: {
+          score: { type: JsonSchemaType.Number },
+        },
+        properties: {
+          scores: {
+            type: JsonSchemaType.Array,
+            items: { $ref: '#/definitions/score' },
+          },
+        },
+      };
+
+      expect(service.parseValue(schema, { scores: ['1.5', 2] })).toEqual({ scores: [1.5, 2] });
+    });
   });
 });

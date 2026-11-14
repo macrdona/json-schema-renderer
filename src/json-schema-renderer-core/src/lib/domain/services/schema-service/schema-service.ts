@@ -29,13 +29,13 @@ const SchemaMetaId = {
 
 const ROOT_INSTANCE_PATH = '(root)';
 
-@Injectable()
+@Injectable({ providedIn: 'root' })
 export class SchemaService {
-  private dataSchema: JsonSchema | null = null;
+  private readonly dataSchemas = new Map<string, JsonSchema>();
   private readonly ajv = this.createAjv();
   private readonly validators = this.compileValidators();
 
-  initialize(definition: FormDefinition | ViewDefinition): void {
+  initialize(instanceId: string, definition: FormDefinition | ViewDefinition): void {
     this.validateSchema(SchemaName.JsonSchema, definition.jsonSchema, this.validators.jsonSchema);
     this.assertRootObjectType(SchemaName.JsonSchema, definition.jsonSchema);
 
@@ -61,15 +61,16 @@ export class SchemaService {
       );
     }
 
-    this.dataSchema = structuredClone(definition.jsonSchema);
+    this.dataSchemas.set(instanceId, structuredClone(definition.jsonSchema));
   }
 
-  getDataSchema(): JsonSchema {
-    if (this.dataSchema === null) {
+  getDataSchema(instanceId: string): JsonSchema {
+    const dataSchema = this.dataSchemas.get(instanceId);
+    if (dataSchema === undefined) {
       throw new JsonSchemaRendererError('Schemas have not been initialized.');
     }
 
-    return structuredClone(this.dataSchema);
+    return structuredClone(dataSchema);
   }
 
   private createAjv(): Ajv {

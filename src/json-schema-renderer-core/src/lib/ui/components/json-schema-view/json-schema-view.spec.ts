@@ -9,7 +9,12 @@ import {
   SystemConfiguration,
   ViewDefinition,
 } from '../../../domain/models';
-import { LoggerService, SchemaService, SystemConfigurationService } from '../../../domain/services';
+import {
+  LoggerService,
+  SchemaApi,
+  SchemaService,
+  SystemConfigurationService,
+} from '../../../domain/services';
 import { JsonSchemaView } from './json-schema-view';
 
 describe('JsonSchemaViewTests', () => {
@@ -18,6 +23,8 @@ describe('JsonSchemaViewTests', () => {
   let systemConfigurationService: Mocked<SystemConfigurationService>;
   let schemaService: Mocked<SchemaService>;
   let logger: Mocked<LoggerService>;
+
+  const instanceId = 'instance-1';
 
   const viewDefinition: ViewDefinition = {
     jsonSchema: {
@@ -41,6 +48,7 @@ describe('JsonSchemaViewTests', () => {
   beforeEach(async () => {
     systemConfigurationService = {
       initialize: vi.fn(),
+      getInstanceId: vi.fn().mockReturnValue(instanceId),
       getLogLevel: vi.fn(),
       getLanguageCode: vi.fn(),
       getEnableFormDataValidation: vi.fn(),
@@ -67,6 +75,7 @@ describe('JsonSchemaViewTests', () => {
           providers: [
             { provide: SystemConfigurationService, useValue: systemConfigurationService },
             { provide: SchemaService, useValue: schemaService },
+            { provide: SchemaApi, useValue: {} },
             { provide: LoggerService, useValue: logger },
           ],
         },
@@ -86,7 +95,7 @@ describe('JsonSchemaViewTests', () => {
         systemConfiguration,
         RenderType.View,
       );
-      expect(schemaService.initialize).toHaveBeenCalledWith(viewDefinition);
+      expect(schemaService.initialize).toHaveBeenCalledWith(instanceId, viewDefinition);
       expect(logger.debug).toHaveBeenNthCalledWith(1, 'Configuration validated.');
       expect(logger.debug).toHaveBeenNthCalledWith(2, 'Schemas validated.');
       expect(logger.debug).toHaveBeenNthCalledWith(3, 'View initialization completed.');
