@@ -21,9 +21,7 @@ describe('SystemConfigurationServiceTests', () => {
       const first = service.getInstanceId();
       const second = service.getInstanceId();
 
-      expect(first).toMatch(
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
-      );
+      expect(first).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
       expect(second).toBe(first);
     });
   });
