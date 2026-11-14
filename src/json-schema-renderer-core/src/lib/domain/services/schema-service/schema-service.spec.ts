@@ -215,4 +215,50 @@ describe('SchemaServiceTests', () => {
       expect(service.getDataSchema(otherInstanceId)).toEqual(validDefinition.jsonSchema);
     });
   });
+
+  describe('validateElementOptions', () => {
+    it('should accept options that match the component schema', () => {
+      expect(() =>
+        service.validateElementOptions(
+          'text-input',
+          {
+            type: JsonSchemaType.Object,
+            properties: {
+              label: { type: JsonSchemaType.String },
+            },
+            additionalProperties: false,
+          },
+          { label: 'Name' },
+        ),
+      ).not.toThrow();
+    });
+
+    it('should reject an options schema that is not a valid json schema', () => {
+      expect(() =>
+        service.validateElementOptions(
+          'text-input',
+          {
+            type: 'not-a-type',
+          } as never,
+          { label: 'Name' },
+        ),
+      ).toThrow(SchemaValidationError);
+    });
+
+    it('should cache the validator by selector and reject invalid options', () => {
+      const optionsSchema = {
+        type: JsonSchemaType.Object,
+        properties: {
+          label: { type: JsonSchemaType.String },
+        },
+        additionalProperties: false,
+      };
+
+      service.validateElementOptions('text-input', optionsSchema, { label: 'Name' });
+
+      expect(() =>
+        service.validateElementOptions('text-input', optionsSchema, { label: 1 }),
+      ).toThrow(SchemaValidationError);
+    });
+  });
 });

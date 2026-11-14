@@ -1,0 +1,70 @@
+<div class="table-card mb-3">
+  <div class="table-responsive">
+    <table class="table table-edit">
+      <caption>
+        {{
+          caption()
+        }}
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Item</th>
+          <th scope="col" class="text-end" style="width: 9.5rem">Qty</th>
+          <th scope="col" style="width: 4rem"><span class="visually-hidden">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.id) {
+          <tr>
+            <td>
+              <label class="visually-hidden" [attr.for]="tableId() + '-item-' + row.id">Item</label>
+              <input
+                [id]="tableId() + '-item-' + row.id"
+                class="form-control"
+                type="text"
+                [attr.value]="row.item"
+              />
+            </td>
+            <td>
+              <label class="visually-hidden" [attr.for]="tableId() + '-qty-' + row.id">
+                Quantity
+              </label>
+              <input
+                [id]="tableId() + '-qty-' + row.id"
+                class="form-control text-end"
+                type="number"
+                min="1"
+                [attr.value]="row.quantity"
+              />
+            </td>
+            <td class="text-end">
+              <button
+                type="button"
+                class="btn btn-outline-danger btn-sm btn-icon"
+                aria-label="Remove row"
+                title="Remove row"
+                (click)="removeRow(row.id)"
+              >
+                <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M4 6h12M8 6V4h4v2m-6 0 .6 10h6.8L14 6M8.5 9v4m3-4v4" />
+                </svg>
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+      <tbody class="table-add">
+        <tr>
+          <td colspan="3">
+            <button type="button" class="btn btn-add-row" (click)="addRow()">
+              <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M10 4.5v11M4.5 10h11" />
+              </svg>
+              Add row
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

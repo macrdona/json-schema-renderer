@@ -29,6 +29,7 @@ export type {
   ViewModelTrigger,
 } from './models';
 export {
+  ControlReadyService,
   LoggerService,
   SchemaApi,
   SchemaService,

@@ -1,0 +1,22 @@
+<svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+  @switch (kind()) {
+    @case (StatusKind.Warning) {
+      <path d="M10 2.75 18 16.5H2Z" />
+      <path d="M10 7.75v3.75" />
+      <circle cx="10" cy="14" r=".9" fill="currentColor" stroke="none" />
+    }
+    @case (StatusKind.Success) {
+      <circle cx="10" cy="10" r="8" />
+      <path d="m6.5 10.25 2.5 2.5 4.5-5" />
+    }
+    @case (StatusKind.Error) {
+      <circle cx="10" cy="10" r="8" />
+      <path d="m7.25 7.25 5.5 5.5m0-5.5-5.5 5.5" />
+    }
+    @default {
+      <circle cx="10" cy="10" r="8" />
+      <path d="M10 9v5" />
+      <circle cx="10" cy="6.25" r=".9" fill="currentColor" stroke="none" />
+    }
+  }
+</svg>

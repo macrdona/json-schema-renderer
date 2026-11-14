@@ -5,7 +5,11 @@ node_modules
 package-lock.json
 tmp
 out-tsc
+test-results
+playwright-report
+blob-report
 design-system
 docker-sandbox
 docs
 README.md
+CLAUDE.md

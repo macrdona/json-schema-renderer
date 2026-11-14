@@ -1,0 +1,27 @@
+<div class="table-card mb-3">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <caption>
+        {{
+          caption()
+        }}
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Item</th>
+          <th scope="col">Description</th>
+          <th scope="col" class="text-end">Qty</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows; track row.name) {
+          <tr>
+            <th scope="row">{{ row.name }}</th>
+            <td>{{ row.description }}</td>
+            <td class="text-end">{{ row.quantity }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

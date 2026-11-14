@@ -1,0 +1,15 @@
+<div
+  class="alert d-flex align-items-start gap-2"
+  [class]="'alert-' + variant()"
+  [attr.role]="role()"
+>
+  <jsr-status-glyph class="alert-icon" [kind]="glyph()" />
+  <div class="alert-body">
+    @if (title()) {
+      <div class="alert-heading">{{ title() }}</div>
+    }
+    @if (message()) {
+      <p class="mb-0">{{ message() }}</p>
+    }
+  </div>
+</div>

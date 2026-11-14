@@ -1,0 +1,149 @@
+:host {
+  display: block;
+}
+
+.field-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  overflow: hidden;
+}
+
+.field-card .card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--border);
+  padding: 0.875rem 1.25rem;
+}
+
+.field-card .card-header .h5 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.field-card .card-body {
+  padding: 1.25rem;
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 1.5rem;
+  row-gap: 1.25rem;
+  margin: 0;
+}
+
+.field-grid.field-cols-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.field-grid.field-cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.field-grid.field-cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.field-grid > div {
+  min-width: 0;
+}
+
+.field-grid .field-span-2 {
+  grid-column: span 2;
+}
+
+.field-grid .field-span-all {
+  grid-column: 1 / -1;
+}
+
+.field-grid dt,
+.field-rows dt {
+  margin: 0 0 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.field-grid dd,
+.field-rows dd {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.field-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.field-rows > div {
+  display: grid;
+  grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.field-rows > div:first-child {
+  padding-top: 0;
+}
+
+.field-rows > div:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.field-rows dt {
+  margin: 0;
+}
+
+.field-section {
+  padding-top: 1.5rem;
+  margin-top: 1.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.field-section:first-child {
+  padding-top: 0;
+  margin-top: 0;
+  border-top: 0;
+}
+
+.field-section-title {
+  margin: 0 0 1rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+@media (max-width: 767.98px) {
+  .field-grid.field-cols-3,
+  .field-grid.field-cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 575.98px) {
+  .field-grid,
+  .field-grid.field-cols-3,
+  .field-grid.field-cols-4 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .field-grid .field-span-2,
+  .field-grid .field-span-all {
+    grid-column: 1 / -1;
+  }
+
+  .field-rows > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+}

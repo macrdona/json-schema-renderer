@@ -1,5 +1,6 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
 import { LogLevel } from '../../../domain/constants';
 import {
@@ -10,6 +11,7 @@ import {
   ViewDefinition,
 } from '../../../domain/models';
 import {
+  ControlReadyService,
   LoggerService,
   SchemaApi,
   SchemaService,
@@ -22,6 +24,7 @@ describe('JsonSchemaViewTests', () => {
   let fixture: ComponentFixture<JsonSchemaView>;
   let systemConfigurationService: Mocked<SystemConfigurationService>;
   let schemaService: Mocked<SchemaService>;
+  let controlReadyService: Mocked<ControlReadyService>;
   let logger: Mocked<LoggerService>;
 
   const instanceId = 'instance-1';
@@ -35,7 +38,7 @@ describe('JsonSchemaViewTests', () => {
     },
     uiSchema: {
       elementType: ElementType.Layout,
-      layoutSelector: 'vertical-layout',
+      layoutSelector: 'column-layout',
       elements: [],
     },
   };
@@ -59,7 +62,13 @@ describe('JsonSchemaViewTests', () => {
       initialize: vi.fn(),
       getDataSchema: vi.fn(),
       clear: vi.fn(),
+      validateElementOptions: vi.fn(),
     } as unknown as Mocked<SchemaService>;
+    controlReadyService = {
+      initialize: vi.fn(),
+      markReady: vi.fn(),
+      whenAllReady: vi.fn().mockReturnValue(of(undefined)),
+    } as unknown as Mocked<ControlReadyService>;
     logger = {
       error: vi.fn(),
       warn: vi.fn(),
@@ -73,11 +82,13 @@ describe('JsonSchemaViewTests', () => {
     })
       .overrideComponent(JsonSchemaView, {
         set: {
+          template: '',
           providers: [
             { provide: SystemConfigurationService, useValue: systemConfigurationService },
             { provide: SchemaService, useValue: schemaService },
             { provide: SchemaApi, useValue: {} },
             { provide: LoggerService, useValue: logger },
+            { provide: ControlReadyService, useValue: controlReadyService },
           ],
         },
       })
@@ -91,12 +102,13 @@ describe('JsonSchemaViewTests', () => {
   });
 
   describe('ngOnInit', () => {
-    it('should initialize configuration and schemas for a view render', () => {
+    it('should initialize configuration, schemas, and ready tracking for a view render', () => {
       expect(systemConfigurationService.initialize).toHaveBeenCalledWith(
         systemConfiguration,
         RenderType.View,
       );
       expect(schemaService.initialize).toHaveBeenCalledWith(instanceId, viewDefinition);
+      expect(controlReadyService.initialize).toHaveBeenCalledWith(viewDefinition.uiSchema);
       expect(logger.debug).toHaveBeenNthCalledWith(1, 'Configuration validated.');
       expect(logger.debug).toHaveBeenNthCalledWith(2, 'Schemas validated.');
       expect(logger.debug).toHaveBeenNthCalledWith(3, 'View initialization completed.');

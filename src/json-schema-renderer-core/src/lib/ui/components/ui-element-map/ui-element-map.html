@@ -1,0 +1,11 @@
+@switch (uiElement().elementType) {
+  @case (ElementType.Layout) {
+    <ui-layout-map [uiElement]="layoutElement()" />
+  }
+  @case (ElementType.Control) {
+    <ui-control-map [uiElement]="controlElement()" />
+  }
+  @case (ElementType.Content) {
+    <ui-content-map [uiElement]="contentElement()" />
+  }
+}
