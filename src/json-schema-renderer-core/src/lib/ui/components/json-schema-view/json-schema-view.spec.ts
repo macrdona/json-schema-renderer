@@ -11,6 +11,7 @@ import {
   ViewDefinition,
 } from '../../../domain/models';
 import {
+  BindingEvaluationService,
   ControlReadyService,
   LoggerService,
   SchemaApi,
@@ -30,6 +31,7 @@ describe('JsonSchemaViewTests', () => {
   let supplementalDataService: Mocked<SupplementalDataService>;
   let viewDataService: Mocked<ViewDataService>;
   let controlReadyService: Mocked<ControlReadyService>;
+  let bindingEvaluationService: Mocked<BindingEvaluationService>;
   let logger: Mocked<LoggerService>;
 
   const instanceId = 'instance-1';
@@ -82,6 +84,10 @@ describe('JsonSchemaViewTests', () => {
       markReady: vi.fn(),
       whenAllReady: vi.fn().mockReturnValue(of(undefined)),
     } as unknown as Mocked<ControlReadyService>;
+    bindingEvaluationService = {
+      register: vi.fn(),
+      start: vi.fn(),
+    } as unknown as Mocked<BindingEvaluationService>;
     logger = {
       error: vi.fn(),
       warn: vi.fn(),
@@ -105,6 +111,7 @@ describe('JsonSchemaViewTests', () => {
             { provide: SupplementalDataService, useValue: supplementalDataService },
             { provide: ViewDataService, useValue: viewDataService },
             { provide: ViewDataApi, useValue: {} },
+            { provide: BindingEvaluationService, useValue: bindingEvaluationService },
           ],
         },
       })
@@ -126,7 +133,9 @@ describe('JsonSchemaViewTests', () => {
       expect(schemaService.initialize).toHaveBeenCalledWith(instanceId, viewDefinition);
       expect(supplementalDataService.initialize).toHaveBeenCalledWith(undefined, undefined);
       expect(viewDataService.initialize).toHaveBeenCalledWith(undefined);
+      expect(bindingEvaluationService.register).toHaveBeenCalledWith(undefined);
       expect(controlReadyService.initialize).toHaveBeenCalledWith(viewDefinition.uiSchema);
+      expect(bindingEvaluationService.start).toHaveBeenCalledOnce();
       expect(schemaService.initialize.mock.invocationCallOrder[0]).toBeLessThan(
         supplementalDataService.initialize.mock.invocationCallOrder[0]!,
       );
@@ -134,13 +143,18 @@ describe('JsonSchemaViewTests', () => {
         viewDataService.initialize.mock.invocationCallOrder[0]!,
       );
       expect(viewDataService.initialize.mock.invocationCallOrder[0]).toBeLessThan(
+        bindingEvaluationService.register.mock.invocationCallOrder[0]!,
+      );
+      expect(bindingEvaluationService.register.mock.invocationCallOrder[0]).toBeLessThan(
         controlReadyService.initialize.mock.invocationCallOrder[0]!,
       );
       expect(logger.debug).toHaveBeenNthCalledWith(1, 'Configuration validated.');
       expect(logger.debug).toHaveBeenNthCalledWith(2, 'Schemas validated.');
       expect(logger.debug).toHaveBeenNthCalledWith(3, 'Supplemental data parsed.');
       expect(logger.debug).toHaveBeenNthCalledWith(4, 'View data parsed.');
-      expect(logger.debug).toHaveBeenNthCalledWith(5, 'View initialization completed.');
+      expect(logger.debug).toHaveBeenNthCalledWith(5, 'View model bindings registered.');
+      expect(logger.debug).toHaveBeenNthCalledWith(6, 'View model bindings started.');
+      expect(logger.debug).toHaveBeenNthCalledWith(7, 'View initialization completed.');
       expect(component).toBeTruthy();
     });
   });

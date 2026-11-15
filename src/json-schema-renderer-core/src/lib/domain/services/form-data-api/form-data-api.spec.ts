@@ -15,6 +15,8 @@ describe('FormDataApiTests', () => {
   beforeEach(async () => {
     formService = {
       hasControl: vi.fn(),
+      isFormControl: vi.fn(),
+      isFormArrayOfControls: vi.fn(),
       getValue: vi.fn(),
       getError: vi.fn(),
       valueChanges: vi.fn(),
@@ -43,6 +45,24 @@ describe('FormDataApiTests', () => {
 
       expect(service.hasControl('name')).toBe(true);
       expect(formService.hasControl).toHaveBeenCalledWith('name');
+    });
+  });
+
+  describe('isFormControl', () => {
+    it('should delegate to FormService', () => {
+      formService.isFormControl.mockReturnValue(true);
+
+      expect(service.isFormControl('name')).toBe(true);
+      expect(formService.isFormControl).toHaveBeenCalledWith('name');
+    });
+  });
+
+  describe('isFormArrayOfControls', () => {
+    it('should delegate to FormService', () => {
+      formService.isFormArrayOfControls.mockReturnValue(true);
+
+      expect(service.isFormArrayOfControls('tags')).toBe(true);
+      expect(formService.isFormArrayOfControls).toHaveBeenCalledWith('tags');
     });
   });
 

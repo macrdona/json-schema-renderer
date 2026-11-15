@@ -11,6 +11,7 @@ import {
   SystemConfiguration,
 } from '../../../domain/models';
 import {
+  BindingEvaluationService,
   ControlReadyService,
   FormDataApi,
   FormService,
@@ -30,6 +31,7 @@ describe('JsonSchemaFormTests', () => {
   let supplementalDataService: Mocked<SupplementalDataService>;
   let formService: Mocked<FormService>;
   let controlReadyService: Mocked<ControlReadyService>;
+  let bindingEvaluationService: Mocked<BindingEvaluationService>;
   let logger: Mocked<LoggerService>;
 
   const instanceId = 'instance-1';
@@ -94,6 +96,10 @@ describe('JsonSchemaFormTests', () => {
       markReady: vi.fn(),
       whenAllReady: vi.fn().mockReturnValue(of(undefined)),
     } as unknown as Mocked<ControlReadyService>;
+    bindingEvaluationService = {
+      register: vi.fn(),
+      start: vi.fn(),
+    } as unknown as Mocked<BindingEvaluationService>;
     logger = {
       error: vi.fn(),
       warn: vi.fn(),
@@ -117,6 +123,7 @@ describe('JsonSchemaFormTests', () => {
             { provide: SupplementalDataService, useValue: supplementalDataService },
             { provide: FormService, useValue: formService },
             { provide: FormDataApi, useValue: {} },
+            { provide: BindingEvaluationService, useValue: bindingEvaluationService },
           ],
         },
       })
@@ -138,7 +145,9 @@ describe('JsonSchemaFormTests', () => {
       expect(schemaService.initialize).toHaveBeenCalledWith(instanceId, formDefinition);
       expect(supplementalDataService.initialize).toHaveBeenCalledWith(undefined, undefined);
       expect(formService.initialize).toHaveBeenCalledWith(undefined);
+      expect(bindingEvaluationService.register).toHaveBeenCalledWith(undefined);
       expect(controlReadyService.initialize).toHaveBeenCalledWith(formDefinition.uiSchema);
+      expect(bindingEvaluationService.start).toHaveBeenCalledOnce();
       expect(schemaService.initialize.mock.invocationCallOrder[0]).toBeLessThan(
         supplementalDataService.initialize.mock.invocationCallOrder[0]!,
       );
@@ -146,13 +155,18 @@ describe('JsonSchemaFormTests', () => {
         formService.initialize.mock.invocationCallOrder[0]!,
       );
       expect(formService.initialize.mock.invocationCallOrder[0]).toBeLessThan(
+        bindingEvaluationService.register.mock.invocationCallOrder[0]!,
+      );
+      expect(bindingEvaluationService.register.mock.invocationCallOrder[0]).toBeLessThan(
         controlReadyService.initialize.mock.invocationCallOrder[0]!,
       );
       expect(logger.debug).toHaveBeenNthCalledWith(1, 'Configuration validated.');
       expect(logger.debug).toHaveBeenNthCalledWith(2, 'Schemas validated.');
       expect(logger.debug).toHaveBeenNthCalledWith(3, 'Supplemental data parsed.');
       expect(logger.debug).toHaveBeenNthCalledWith(4, 'Form data parsed.');
-      expect(logger.debug).toHaveBeenNthCalledWith(5, 'Form initialization completed.');
+      expect(logger.debug).toHaveBeenNthCalledWith(5, 'View model bindings registered.');
+      expect(logger.debug).toHaveBeenNthCalledWith(6, 'View model bindings started.');
+      expect(logger.debug).toHaveBeenNthCalledWith(7, 'Form initialization completed.');
       expect(component).toBeTruthy();
     });
   });
