@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import {
   AbstractCustomFormControl,
   JsonSchema,
@@ -10,6 +11,7 @@ const DEFAULT_CHOICES: readonly string[] = ['Option 1', 'Option 2'];
 
 @Component({
   selector: 'jsr-dropdown',
+  imports: [ReactiveFormsModule],
   templateUrl: './dropdown.html',
   styleUrl: './dropdown.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,5 +42,8 @@ export class Dropdown extends AbstractCustomFormControl {
   );
   protected readonly choices = computed(() =>
     readStringArray(this.uiElement().options, 'choices', DEFAULT_CHOICES),
+  );
+  protected readonly control = computed(
+    () => this.formDataApi.getForm().get(this.uiElement().controlId) as FormControl,
   );
 }

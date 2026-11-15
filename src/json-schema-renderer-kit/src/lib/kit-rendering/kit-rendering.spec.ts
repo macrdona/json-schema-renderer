@@ -7,6 +7,7 @@ import {
   JsonSchemaType,
   JsonSchemaView,
   LogLevel,
+  SchemaValidationError,
   SystemConfiguration,
   UiSchema,
   ViewDefinition,
@@ -33,11 +34,28 @@ const jsonSchema = {
         type: JsonSchemaType.Object,
         properties: {
           item: { type: JsonSchemaType.String },
+          quantity: { type: JsonSchemaType.Integer },
         },
       },
     },
   },
 } as const;
+
+const sampleTableData = {
+  items: [
+    { item: 'Option 1', quantity: 2 },
+    { item: 'Option 2', quantity: 1 },
+  ],
+};
+
+const partialFormData = {
+  name: 'Ada',
+  agree: true,
+  plan: 'Option 1',
+  topics: ['Option 2'],
+  country: 'Option 1',
+  items: [{ item: 'Notebook', quantity: 3 }],
+};
 
 function column(elements: UiSchema[]): UiSchema {
   return { elementType: ElementType.Layout, layoutSelector: 'column-layout', elements };
@@ -63,6 +81,7 @@ function control(
 })
 class FormHost {
   definition!: FormDefinition;
+  formData: Record<string, unknown> | null = null;
   readonly configuration = systemConfiguration;
   readyCount = 0;
 }
@@ -84,9 +103,13 @@ describe('KitRenderingTests', () => {
     TestBed.configureTestingModule({ providers: [...provideJsonSchemaRendererKit()] });
   });
 
-  function renderForm(uiSchema: UiSchema): ComponentFixture<FormHost> {
+  function renderForm(
+    uiSchema: UiSchema,
+    formData: Record<string, unknown> | null = null,
+  ): ComponentFixture<FormHost> {
     const fixture = TestBed.createComponent(FormHost);
     fixture.componentInstance.definition = { jsonSchema, uiSchema };
+    fixture.componentInstance.formData = formData;
     fixture.detectChanges();
     return fixture;
   }
@@ -143,6 +166,7 @@ describe('KitRenderingTests', () => {
         control('dropdown', 'country'),
         control('editable-table', 'items'),
       ]),
+      sampleTableData,
     );
 
     const root = element(fixture);
@@ -155,8 +179,63 @@ describe('KitRenderingTests', () => {
     expect(fixture.componentInstance.readyCount).toBe(1);
   });
 
+  it('renders empty form controls when form data is absent', () => {
+    const fixture = renderForm(
+      column([
+        control('text-input', 'name', { label: 'Name' }),
+        control('checkbox', 'agree', { label: 'Agree' }),
+        control('editable-table', 'items'),
+      ]),
+    );
+
+    const root = element(fixture);
+    expect(root.querySelector<HTMLInputElement>('#name')?.value).toBe('');
+    expect(root.querySelector<HTMLInputElement>('#agree')?.checked).toBe(false);
+    expect(root.querySelectorAll('table.table-edit tbody:not(.table-add) tr').length).toBe(0);
+  });
+
+  it('fails to load the form when the form definition is invalid', () => {
+    const fixture = TestBed.createComponent(FormHost);
+    fixture.componentInstance.definition = {
+      jsonSchema,
+      uiSchema: {
+        elementType: ElementType.Control,
+        controlId: 'bad id',
+        controlSelector: 'text-input',
+      },
+    };
+
+    expect(() => fixture.detectChanges()).toThrow(SchemaValidationError);
+    expect(fixture.componentInstance.readyCount).toBe(0);
+    expect(element(fixture).querySelector('input.form-control')).toBeNull();
+  });
+
+  it('binds partial form data into form controls', () => {
+    const fixture = renderForm(
+      column([
+        control('text-input', 'name', { label: 'Name' }),
+        control('checkbox', 'agree', { label: 'Agree' }),
+        control('radio-group', 'plan'),
+        control('checkbox-group', 'topics'),
+        control('dropdown', 'country'),
+        control('editable-table', 'items'),
+      ]),
+      partialFormData,
+    );
+
+    const root = element(fixture);
+    expect(root.querySelector<HTMLInputElement>('#name')?.value).toBe('Ada');
+    expect(root.querySelector<HTMLInputElement>('#agree')?.checked).toBe(true);
+    expect(root.querySelector<HTMLInputElement>('#plan-0')?.checked).toBe(true);
+    expect(root.querySelector<HTMLInputElement>('#topics-1')?.checked).toBe(true);
+    const country = root.querySelector<HTMLSelectElement>('#country');
+    expect(country?.options[country.selectedIndex]?.textContent).toBe('Option 1');
+    expect(root.querySelectorAll('table.table-edit tbody:not(.table-add) tr').length).toBe(1);
+    expect(root.querySelector<HTMLInputElement>('#items-item-0')?.value).toBe('Notebook');
+  });
+
   it('adds and removes editable table rows', () => {
-    const fixture = renderForm(column([control('editable-table', 'items')]));
+    const fixture = renderForm(column([control('editable-table', 'items')]), sampleTableData);
     const root = element(fixture);
 
     root.querySelector<HTMLButtonElement>('.btn-add-row')?.click();

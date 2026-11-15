@@ -1,6 +1,27 @@
-<main class="container py-4">
+<div class="container py-4">
   <header class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
-    <h1 class="h3 mb-0">JSON Schema Renderer</h1>
+    <div>
+      <a class="h3 mb-0 text-decoration-none text-body" [routerLink]="DemoRoutePath.Landing">
+        {{ DemoPageTitle.App }}
+      </a>
+      <nav class="mt-2" aria-label="Demo pages">
+        <ul class="nav gap-2 flex-wrap">
+          @for (item of navItems; track item.path) {
+            <li class="nav-item">
+              <a
+                class="nav-link px-2 py-1"
+                [routerLink]="item.path"
+                routerLinkActive="active"
+                [routerLinkActiveOptions]="{ exact: item.path === DemoRoutePath.Landing }"
+              >
+                {{ item.label }}
+              </a>
+            </li>
+          }
+        </ul>
+      </nav>
+    </div>
+
     <div class="btn-group" role="group" aria-label="Color theme">
       <button
         type="button"
@@ -10,7 +31,7 @@
         [attr.aria-pressed]="theme() === Theme.Light"
         (click)="setTheme(Theme.Light)"
       >
-        Light
+        {{ ThemeLabel.Light }}
       </button>
       <button
         type="button"
@@ -20,30 +41,12 @@
         [attr.aria-pressed]="theme() === Theme.Dark"
         (click)="setTheme(Theme.Dark)"
       >
-        Dark
+        {{ ThemeLabel.Dark }}
       </button>
     </div>
   </header>
 
-  <section class="mb-5">
-    <p class="small text-body-secondary" role="status" data-testid="ready-state">
-      Form state: {{ isFormReady() ? 'ready' : 'loading' }}
-    </p>
-    <json-schema-form
-      [formDefinition]="formDefinition"
-      [systemConfiguration]="systemConfiguration"
-      (formReady)="onFormReady()"
-    />
-  </section>
-
-  <section>
-    <p class="small text-body-secondary" role="status" data-testid="view-ready-state">
-      View state: {{ isViewReady() ? 'ready' : 'loading' }}
-    </p>
-    <json-schema-view
-      [viewDefinition]="viewDefinition"
-      [systemConfiguration]="systemConfiguration"
-      (viewReady)="onViewReady()"
-    />
-  </section>
-</main>
+  <main>
+    <router-outlet />
+  </main>
+</div>

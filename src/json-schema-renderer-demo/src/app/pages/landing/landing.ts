@@ -1,0 +1,32 @@
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { DemoNavLabel, DemoPageTitle, DemoRoutePath } from '../../constants';
+
+@Component({
+  selector: 'app-landing',
+  imports: [RouterLink],
+  templateUrl: './landing.html',
+  styleUrl: './landing.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class LandingPage {
+  protected readonly DemoPageTitle = DemoPageTitle;
+  protected readonly DemoRoutePath = DemoRoutePath;
+  protected readonly cards = [
+    {
+      title: DemoNavLabel.ViewFormToggle,
+      description: 'Switch three independent sections between view and form with Edit.',
+      path: DemoRoutePath.ViewFormToggle,
+    },
+    {
+      title: DemoNavLabel.EmptyForm,
+      description: 'A nested layout with every edit control and no starting data.',
+      path: DemoRoutePath.EmptyForm,
+    },
+    {
+      title: DemoNavLabel.PartialForm,
+      description: 'The same complex form with only some fields prefilled.',
+      path: DemoRoutePath.PartialForm,
+    },
+  ] as const;
+}

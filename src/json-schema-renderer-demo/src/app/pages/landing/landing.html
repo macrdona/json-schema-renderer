@@ -1,0 +1,17 @@
+<section class="landing" aria-labelledby="landing-heading">
+  <h1 id="landing-heading" class="h3 mb-2">{{ DemoPageTitle.Landing }}</h1>
+  <p class="text-body-secondary mb-4">
+    Pick a showcase to exercise the renderer kit in different data states.
+  </p>
+
+  <ul class="list-unstyled landing__grid">
+    @for (card of cards; track card.path) {
+      <li>
+        <a class="landing__card" [routerLink]="card.path">
+          <h2 class="h5 mb-2">{{ card.title }}</h2>
+          <p class="mb-0 text-body-secondary">{{ card.description }}</p>
+        </a>
+      </li>
+    }
+  </ul>
+</section>

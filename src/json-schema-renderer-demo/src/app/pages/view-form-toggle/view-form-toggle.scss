@@ -1,0 +1,14 @@
+.toggle-sections {
+  display: grid;
+  gap: 2rem;
+}
+
+.toggle-section {
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--bs-border-color);
+
+  &:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+}

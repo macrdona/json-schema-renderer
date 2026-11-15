@@ -1,0 +1,55 @@
+<section aria-labelledby="toggle-heading">
+  <h1 id="toggle-heading" class="h3 mb-2">{{ DemoPageTitle.ViewFormToggle }}</h1>
+  <p class="text-body-secondary mb-4">
+    Three sections on one page. Use Edit to switch each one into a form, then Done to return to
+    view.
+  </p>
+
+  <div class="toggle-sections">
+    @for (section of sections; track section.id) {
+      <article class="toggle-section" [attr.data-testid]="'section-' + section.id">
+        <header class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+          <h2 class="h4 mb-0">{{ section.title }}</h2>
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-primary"
+            [attr.data-testid]="'toggle-' + section.id"
+            (click)="toggleSection(section)"
+          >
+            {{ actionLabel(section) }}
+          </button>
+        </header>
+
+        <p
+          class="small text-body-secondary"
+          role="status"
+          [attr.data-testid]="'mode-' + section.id"
+        >
+          Mode: {{ modeFor(section) }}
+        </p>
+        <p
+          class="small text-body-secondary"
+          role="status"
+          [attr.data-testid]="'ready-' + section.id"
+        >
+          State: {{ isReady(section) ? ReadyStateLabel.Ready : ReadyStateLabel.Loading }}
+        </p>
+
+        @if (isEditing(section)) {
+          <json-schema-form
+            [formDefinition]="section.formDefinition"
+            [systemConfiguration]="systemConfiguration"
+            [formData]="section.formData"
+            (formReady)="onFormReady(section)"
+          />
+        } @else {
+          <json-schema-view
+            [viewDefinition]="section.viewDefinition"
+            [systemConfiguration]="systemConfiguration"
+            (viewReady)="onViewReady(section)"
+          />
+        }
+      </article>
+    }
+  </div>
+</section>

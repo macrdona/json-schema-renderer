@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import {
   AbstractCustomFormControl,
   JsonSchema,
@@ -8,6 +9,7 @@ import { readOptionalString, readString } from '../../shared';
 
 @Component({
   selector: 'jsr-checkbox',
+  imports: [ReactiveFormsModule],
   templateUrl: './checkbox.html',
   styleUrl: './checkbox.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -30,5 +32,8 @@ export class Checkbox extends AbstractCustomFormControl {
   );
   protected readonly helpText = computed(() =>
     readOptionalString(this.uiElement().options, 'helpText'),
+  );
+  protected readonly control = computed(
+    () => this.formDataApi.getForm().get(this.uiElement().controlId) as FormControl,
   );
 }

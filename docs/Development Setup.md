@@ -66,3 +66,30 @@ First step is to go to the root of the repository to create the sandbox from
 		- Reset branch `git reset --hard FETCH_HEAD`
 	3. From local:
 		- Fetch sandbox changes `git fetch sandbox-<sandbox-name>`
+
+## Accessing the Demo App from a Sandbox
+
+When the Angular demo is served inside a sandbox, publish the port from the host:
+
+```bash
+sbx ports <sandbox-name> --publish 4200:4200/tcp
+```
+
+Start the demo in the sandbox (bind all interfaces and allow non-local Host headers):
+
+```bash
+cd src
+npm run start -- --host 0.0.0.0 --port 4200 --allowed-hosts true
+```
+
+### Localhost vs 127.0.0.1
+
+Port publishing is **IPv4 only** by default (`tcp4`). Cursor’s internal browser often resolves `localhost` to IPv6 (`::1`), which does not reach the published port.
+
+Use the IPv4 loopback address instead:
+
+```text
+http://127.0.0.1:4200/
+```
+
+`http://localhost:4200/` may fail in the internal browser even when the same app loads in an external browser.

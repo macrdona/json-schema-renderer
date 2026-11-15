@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { FormArray, FormControl } from '@angular/forms';
 import {
   AbstractCustomFormControl,
   JsonSchema,
@@ -26,6 +27,8 @@ export class CheckboxGroup extends AbstractCustomFormControl {
     },
   };
 
+  private readonly revision = signal(0);
+
   protected readonly groupId = computed(() => this.uiElement().controlId);
   protected readonly helpId = computed(() => `${this.groupId()}-help`);
   protected readonly label = computed(() =>
@@ -37,4 +40,37 @@ export class CheckboxGroup extends AbstractCustomFormControl {
   protected readonly choices = computed(() =>
     readStringArray(this.uiElement().options, 'choices', DEFAULT_CHOICES),
   );
+  protected readonly selected = computed(() => {
+    this.revision();
+    return this.formArray()
+      .controls.filter((control): control is FormControl => control instanceof FormControl)
+      .map((control) => control.value)
+      .filter((value): value is string => typeof value === 'string');
+  });
+
+  protected isSelected(choice: string): boolean {
+    return this.selected().includes(choice);
+  }
+
+  protected onChange(choice: string, event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    const array = this.formArray();
+
+    if (checked) {
+      if (!this.isSelected(choice)) {
+        this.formDataApi.addArrayValue(this.uiElement().controlId, choice);
+      }
+    } else {
+      const index = array.controls.findIndex((control) => control.value === choice);
+      if (index >= 0) {
+        this.formDataApi.removeArrayValue(this.uiElement().controlId, index);
+      }
+    }
+
+    this.revision.update((value) => value + 1);
+  }
+
+  private formArray(): FormArray {
+    return this.formDataApi.getForm().get(this.uiElement().controlId) as FormArray;
+  }
 }

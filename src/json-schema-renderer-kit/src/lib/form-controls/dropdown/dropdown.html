@@ -3,11 +3,12 @@
   <select
     [id]="selectId()"
     class="form-select"
+    [formControl]="control()"
     [attr.aria-describedby]="helpText() ? helpId() : null"
   >
-    <option value="" selected disabled>{{ placeholder() }}</option>
+    <option [ngValue]="null" disabled>{{ placeholder() }}</option>
     @for (choice of choices(); track $index) {
-      <option [value]="choice">{{ choice }}</option>
+      <option [ngValue]="choice">{{ choice }}</option>
     }
   </select>
   @if (helpText()) {

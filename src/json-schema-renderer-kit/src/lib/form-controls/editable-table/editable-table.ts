@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { FormArray, ReactiveFormsModule } from '@angular/forms';
 import {
   AbstractCustomFormControl,
   JsonSchema,
@@ -6,14 +7,19 @@ import {
 } from '@macrdona/json-schema-renderer-core';
 import { readString } from '../../shared';
 
-interface EditableRow {
-  readonly id: number;
-  readonly item: string;
-  readonly quantity: number;
-}
+const ItemProperty = {
+  Item: 'item',
+  Quantity: 'quantity',
+} as const;
+
+const EmptyRow = {
+  [ItemProperty.Item]: '',
+  [ItemProperty.Quantity]: 1,
+} as const;
 
 @Component({
   selector: 'jsr-editable-table',
+  imports: [ReactiveFormsModule],
   templateUrl: './editable-table.html',
   styleUrl: './editable-table.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,24 +34,31 @@ export class EditableTable extends AbstractCustomFormControl {
     },
   };
 
-  protected readonly rows = signal<readonly EditableRow[]>([
-    { id: 1, item: 'Option 1', quantity: 2 },
-    { id: 2, item: 'Option 2', quantity: 1 },
-  ]);
+  private readonly revision = signal(0);
+
+  protected readonly ItemProperty = ItemProperty;
 
   protected readonly tableId = computed(() => this.uiElement().controlId);
   protected readonly caption = computed(() =>
     readString(this.uiElement().options, 'caption', 'Sample rows. Edit any cell.'),
   );
-
-  private nextRowId = 3;
+  protected readonly form = computed(() => this.formDataApi.getForm());
+  protected readonly rows = computed(() => {
+    this.revision();
+    return this.formArray().controls;
+  });
 
   protected addRow(): void {
-    const id = this.nextRowId++;
-    this.rows.update((rows) => [...rows, { id, item: '', quantity: 1 }]);
+    this.formDataApi.addArrayValue(this.uiElement().controlId, { ...EmptyRow });
+    this.revision.update((value) => value + 1);
   }
 
-  protected removeRow(id: number): void {
-    this.rows.update((rows) => rows.filter((row) => row.id !== id));
+  protected removeRow(index: number): void {
+    this.formDataApi.removeArrayValue(this.uiElement().controlId, index);
+    this.revision.update((value) => value + 1);
+  }
+
+  private formArray(): FormArray {
+    return this.formDataApi.getForm().get(this.uiElement().controlId) as FormArray;
   }
 }

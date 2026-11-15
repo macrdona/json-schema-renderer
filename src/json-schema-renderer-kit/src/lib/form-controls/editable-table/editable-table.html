@@ -1,6 +1,6 @@
-<div class="table-card mb-3">
+<div class="table-card mb-3" [formGroup]="form()">
   <div class="table-responsive">
-    <table class="table table-edit">
+    <table class="table table-edit" [formArrayName]="tableId()">
       <caption>
         {{
           caption()
@@ -14,27 +14,27 @@
         </tr>
       </thead>
       <tbody>
-        @for (row of rows(); track row.id) {
-          <tr>
+        @for (row of rows(); track $index) {
+          <tr [formGroupName]="$index">
             <td>
-              <label class="visually-hidden" [attr.for]="tableId() + '-item-' + row.id">Item</label>
+              <label class="visually-hidden" [attr.for]="tableId() + '-item-' + $index">Item</label>
               <input
-                [id]="tableId() + '-item-' + row.id"
+                [id]="tableId() + '-item-' + $index"
                 class="form-control"
                 type="text"
-                [attr.value]="row.item"
+                [formControlName]="ItemProperty.Item"
               />
             </td>
             <td>
-              <label class="visually-hidden" [attr.for]="tableId() + '-qty-' + row.id">
+              <label class="visually-hidden" [attr.for]="tableId() + '-qty-' + $index">
                 Quantity
               </label>
               <input
-                [id]="tableId() + '-qty-' + row.id"
+                [id]="tableId() + '-qty-' + $index"
                 class="form-control text-end"
                 type="number"
                 min="1"
-                [attr.value]="row.quantity"
+                [formControlName]="ItemProperty.Quantity"
               />
             </td>
             <td class="text-end">
@@ -43,7 +43,7 @@
                 class="btn btn-outline-danger btn-sm btn-icon"
                 aria-label="Remove row"
                 title="Remove row"
-                (click)="removeRow(row.id)"
+                (click)="removeRow($index)"
               >
                 <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
                   <path d="M4 6h12M8 6V4h4v2m-6 0 .6 10h6.8L14 6M8.5 9v4m3-4v4" />

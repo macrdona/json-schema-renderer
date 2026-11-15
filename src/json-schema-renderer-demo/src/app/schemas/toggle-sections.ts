@@ -1,0 +1,254 @@
+import {
+  ElementType,
+  FormDefinition,
+  JsonSchemaType,
+  ViewDefinition,
+} from '@macrdona/json-schema-renderer-core';
+import { ToggleSectionId, ToggleSectionTitle } from '../constants';
+
+const PreferenceChoice = {
+  Email: 'Email',
+  Sms: 'SMS',
+  Push: 'Push',
+} as const;
+
+export interface ToggleSectionFixture {
+  readonly id: (typeof ToggleSectionId)[keyof typeof ToggleSectionId];
+  readonly title: string;
+  readonly viewDefinition: ViewDefinition;
+  readonly formDefinition: FormDefinition;
+  readonly formData: Record<string, unknown>;
+}
+
+export const toggleSections: readonly ToggleSectionFixture[] = [
+  {
+    id: ToggleSectionId.Profile,
+    title: ToggleSectionTitle.Profile,
+    viewDefinition: {
+      jsonSchema: {
+        type: JsonSchemaType.Object,
+        properties: {
+          details: { type: JsonSchemaType.Object },
+        },
+      },
+      uiSchema: {
+        elementType: ElementType.Layout,
+        layoutSelector: 'column-layout',
+        elements: [
+          {
+            elementType: ElementType.Content,
+            contentSelector: 'paragraph',
+            options: { text: 'Read-only profile fields for the account owner.' },
+          },
+          {
+            elementType: ElementType.Control,
+            controlId: 'details',
+            controlSelector: 'read-only-card',
+            options: {
+              title: ToggleSectionTitle.Profile,
+              layout: 'columns',
+              columns: 2,
+            },
+          },
+        ],
+      },
+    },
+    formDefinition: {
+      jsonSchema: {
+        type: JsonSchemaType.Object,
+        properties: {
+          firstName: { type: JsonSchemaType.String },
+          lastName: { type: JsonSchemaType.String },
+          email: { type: JsonSchemaType.String },
+        },
+      },
+      uiSchema: {
+        elementType: ElementType.Layout,
+        layoutSelector: 'column-layout',
+        elements: [
+          {
+            elementType: ElementType.Layout,
+            layoutSelector: 'row-layout',
+            elements: [
+              {
+                elementType: ElementType.Control,
+                controlId: 'firstName',
+                controlSelector: 'text-input',
+                options: { label: 'First name' },
+              },
+              {
+                elementType: ElementType.Control,
+                controlId: 'lastName',
+                controlSelector: 'text-input',
+                options: { label: 'Last name' },
+              },
+            ],
+          },
+          {
+            elementType: ElementType.Control,
+            controlId: 'email',
+            controlSelector: 'text-input',
+            options: { label: 'Email address' },
+          },
+        ],
+      },
+    },
+    formData: {
+      firstName: 'Priya',
+      lastName: 'Raman',
+      email: 'priya@example.com',
+    },
+  },
+  {
+    id: ToggleSectionId.Preferences,
+    title: ToggleSectionTitle.Preferences,
+    viewDefinition: {
+      jsonSchema: {
+        type: JsonSchemaType.Object,
+        properties: {
+          detailsRows: { type: JsonSchemaType.Object },
+        },
+      },
+      uiSchema: {
+        elementType: ElementType.Layout,
+        layoutSelector: 'column-layout',
+        elements: [
+          {
+            elementType: ElementType.Content,
+            contentSelector: 'paragraph',
+            options: { text: 'Notification preferences shown as a field card.' },
+          },
+          {
+            elementType: ElementType.Control,
+            controlId: 'detailsRows',
+            controlSelector: 'read-only-card',
+            options: {
+              title: ToggleSectionTitle.Preferences,
+              layout: 'rows',
+            },
+          },
+        ],
+      },
+    },
+    formDefinition: {
+      jsonSchema: {
+        type: JsonSchemaType.Object,
+        properties: {
+          channel: { type: JsonSchemaType.String },
+          topics: { type: JsonSchemaType.Array, items: { type: JsonSchemaType.String } },
+          digest: { type: JsonSchemaType.Boolean },
+        },
+      },
+      uiSchema: {
+        elementType: ElementType.Layout,
+        layoutSelector: 'column-layout',
+        elements: [
+          {
+            elementType: ElementType.Control,
+            controlId: 'channel',
+            controlSelector: 'radio-group',
+            options: {
+              label: 'Preferred channel',
+              choices: Object.values(PreferenceChoice),
+            },
+          },
+          {
+            elementType: ElementType.Control,
+            controlId: 'topics',
+            controlSelector: 'checkbox-group',
+            options: {
+              label: 'Topics',
+              choices: ['Product updates', 'Billing', 'Security'],
+            },
+          },
+          {
+            elementType: ElementType.Control,
+            controlId: 'digest',
+            controlSelector: 'checkbox',
+            options: { label: 'Send a weekly digest' },
+          },
+        ],
+      },
+    },
+    formData: {
+      channel: PreferenceChoice.Email,
+      topics: ['Product updates', 'Security'],
+      digest: true,
+    },
+  },
+  {
+    id: ToggleSectionId.LineItems,
+    title: ToggleSectionTitle.LineItems,
+    viewDefinition: {
+      jsonSchema: {
+        type: JsonSchemaType.Object,
+        properties: {
+          summary: { type: JsonSchemaType.Array, items: { type: JsonSchemaType.Object } },
+        },
+      },
+      uiSchema: {
+        elementType: ElementType.Layout,
+        layoutSelector: 'column-layout',
+        elements: [
+          {
+            elementType: ElementType.Content,
+            contentSelector: 'paragraph',
+            options: { text: 'Read-only summary of current line items.' },
+          },
+          {
+            elementType: ElementType.Control,
+            controlId: 'summary',
+            controlSelector: 'read-only-table',
+            options: { caption: 'Current line items' },
+          },
+        ],
+      },
+    },
+    formDefinition: {
+      jsonSchema: {
+        type: JsonSchemaType.Object,
+        properties: {
+          country: { type: JsonSchemaType.String },
+          items: {
+            type: JsonSchemaType.Array,
+            items: {
+              type: JsonSchemaType.Object,
+              properties: {
+                item: { type: JsonSchemaType.String },
+                quantity: { type: JsonSchemaType.Integer },
+              },
+            },
+          },
+        },
+      },
+      uiSchema: {
+        elementType: ElementType.Layout,
+        layoutSelector: 'column-layout',
+        elements: [
+          {
+            elementType: ElementType.Control,
+            controlId: 'country',
+            controlSelector: 'dropdown',
+            options: {
+              label: 'Ship to country',
+              choices: ['United States', 'Canada', 'United Kingdom'],
+            },
+          },
+          {
+            elementType: ElementType.Control,
+            controlId: 'items',
+            controlSelector: 'editable-table',
+            options: { caption: 'Editable line items for this order.' },
+          },
+        ],
+      },
+    },
+    formData: {
+      country: 'Canada',
+      items: [
+        { item: 'Starter kit', quantity: 2 },
+        { item: 'Support hours', quantity: 5 },
+      ],
+    },
+  },
+];
