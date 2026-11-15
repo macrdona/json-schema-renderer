@@ -50,25 +50,27 @@ describe('SchemaUtilsTests', () => {
 
     it('should reject non-definition refs', () => {
       expect(() => service.resolveRef(schema, '#/properties/firstName')).toThrow(
-        JsonSchemaRendererError,
+        new JsonSchemaRendererError('Unable to resolve $ref: #/properties/firstName'),
       );
     });
 
     it('should reject network refs', () => {
       expect(() => service.resolveRef(schema, 'https://example.com/schema.json')).toThrow(
-        JsonSchemaRendererError,
+        new JsonSchemaRendererError(
+          'Only local definition $ref lookups are supported: https://example.com/schema.json',
+        ),
       );
     });
 
     it('should reject missing definitions', () => {
       expect(() => service.resolveRef(schema, '#/definitions/missing')).toThrow(
-        JsonSchemaRendererError,
+        new JsonSchemaRendererError('Unable to resolve $ref: #/definitions/missing'),
       );
     });
 
     it('should reject refs that leave the definitions path', () => {
       expect(() => service.resolveRef(schema, '#/definitions/name/type')).toThrow(
-        JsonSchemaRendererError,
+        new JsonSchemaRendererError('Unable to resolve $ref: #/definitions/name/type'),
       );
     });
   });
@@ -113,7 +115,7 @@ describe('SchemaUtilsTests', () => {
       };
 
       expect(() => service.resolveSchema(schema, { $ref: '#/definitions/a' })).toThrow(
-        JsonSchemaRendererError,
+        new JsonSchemaRendererError('Circular $ref detected: #/definitions/a'),
       );
     });
   });
@@ -130,19 +132,33 @@ describe('SchemaUtilsTests', () => {
     });
 
     it('should throw when type is missing', () => {
-      expect(() => service.getPropertyType({})).toThrow(JsonSchemaRendererError);
+      expect(() => service.getPropertyType({})).toThrow(
+        new JsonSchemaRendererError('Property schema is missing a type.'),
+      );
     });
 
     it('should throw when type is null', () => {
       expect(() => service.getPropertyType({ type: JsonSchemaType.Null })).toThrow(
-        JsonSchemaRendererError,
+        new JsonSchemaRendererError('Property type cannot be null.'),
       );
     });
 
     it('should throw when multiple non-null types remain', () => {
       expect(() =>
         service.getPropertyType({ type: [JsonSchemaType.String, JsonSchemaType.Number] }),
-      ).toThrow(JsonSchemaRendererError);
+      ).toThrow(
+        new JsonSchemaRendererError('Property type must resolve to a single non-null type.'),
+      );
+    });
+  });
+
+  describe('isValidPropertyId', () => {
+    it('should accept a dotted property id', () => {
+      expect(service.isValidPropertyId('personalInfo.firstName')).toBe(true);
+    });
+
+    it('should reject a property id that does not match the property id pattern', () => {
+      expect(service.isValidPropertyId('orders.0.total')).toBe(false);
     });
   });
 
@@ -152,12 +168,16 @@ describe('SchemaUtilsTests', () => {
       { value: 12, expected: '12' },
       { value: true, expected: 'true' },
     ])('should parse string from $value', ({ value, expected }) => {
-      expect(service.parseValue({ type: JsonSchemaType.String }, value)).toBe(expected);
+      const schema: JsonSchema = { type: JsonSchemaType.String };
+
+      expect(service.parseValue(schema, schema, value)).toBe(expected);
     });
 
     it('should reject object values for string', () => {
-      expect(() => service.parseValue({ type: JsonSchemaType.String }, {})).toThrow(
-        JsonSchemaRendererError,
+      const schema: JsonSchema = { type: JsonSchemaType.String };
+
+      expect(() => service.parseValue(schema, schema, {})).toThrow(
+        new JsonSchemaRendererError('Unable to parse value as string.'),
       );
     });
 
@@ -165,22 +185,30 @@ describe('SchemaUtilsTests', () => {
       { value: 3.5, expected: 3.5 },
       { value: '4.2', expected: 4.2 },
     ])('should parse number from $value', ({ value, expected }) => {
-      expect(service.parseValue({ type: JsonSchemaType.Number }, value)).toBe(expected);
+      const schema: JsonSchema = { type: JsonSchemaType.Number };
+
+      expect(service.parseValue(schema, schema, value)).toBe(expected);
     });
 
     it('should reject non-numeric strings for number', () => {
-      expect(() => service.parseValue({ type: JsonSchemaType.Number }, 'abc')).toThrow(
-        JsonSchemaRendererError,
+      const schema: JsonSchema = { type: JsonSchemaType.Number };
+
+      expect(() => service.parseValue(schema, schema, 'abc')).toThrow(
+        new JsonSchemaRendererError('Unable to parse value as number.'),
       );
     });
 
     it('should parse integers', () => {
-      expect(service.parseValue({ type: JsonSchemaType.Integer }, '7')).toBe(7);
+      const schema: JsonSchema = { type: JsonSchemaType.Integer };
+
+      expect(service.parseValue(schema, schema, '7')).toBe(7);
     });
 
     it('should reject non-integer numbers', () => {
-      expect(() => service.parseValue({ type: JsonSchemaType.Integer }, 1.5)).toThrow(
-        JsonSchemaRendererError,
+      const schema: JsonSchema = { type: JsonSchemaType.Integer };
+
+      expect(() => service.parseValue(schema, schema, 1.5)).toThrow(
+        new JsonSchemaRendererError('Unable to parse value as integer.'),
       );
     });
 
@@ -190,76 +218,89 @@ describe('SchemaUtilsTests', () => {
       { value: 'TRUE', expected: true },
       { value: 'False', expected: false },
     ])('should parse boolean from $value', ({ value, expected }) => {
-      expect(service.parseValue({ type: JsonSchemaType.Boolean }, value)).toBe(expected);
+      const schema: JsonSchema = { type: JsonSchemaType.Boolean };
+
+      expect(service.parseValue(schema, schema, value)).toBe(expected);
     });
 
     it('should reject invalid boolean strings', () => {
-      expect(() => service.parseValue({ type: JsonSchemaType.Boolean }, 'yes')).toThrow(
-        JsonSchemaRendererError,
+      const schema: JsonSchema = { type: JsonSchemaType.Boolean };
+
+      expect(() => service.parseValue(schema, schema, 'yes')).toThrow(
+        new JsonSchemaRendererError('Unable to parse value as boolean.'),
       );
     });
 
     it('should parse arrays of primitives', () => {
-      expect(
-        service.parseValue({ type: JsonSchemaType.Array, items: { type: JsonSchemaType.Number } }, [
-          '1',
-          2,
-        ]),
-      ).toEqual([1, 2]);
+      const schema: JsonSchema = {
+        type: JsonSchemaType.Array,
+        items: { type: JsonSchemaType.Number },
+      };
+
+      expect(service.parseValue(schema, schema, ['1', 2])).toEqual([1, 2]);
     });
 
     it('should reject arrays without a single items schema', () => {
-      expect(() => service.parseValue({ type: JsonSchemaType.Array }, [])).toThrow(
-        JsonSchemaRendererError,
+      const schema: JsonSchema = { type: JsonSchemaType.Array };
+
+      expect(() => service.parseValue(schema, schema, [])).toThrow(
+        new JsonSchemaRendererError('Array schema items must be a single primitive schema.'),
       );
     });
 
     it('should reject arrays with object items', () => {
-      expect(() =>
-        service.parseValue({ type: JsonSchemaType.Array, items: { type: JsonSchemaType.Object } }, [
-          {},
-        ]),
-      ).toThrow(JsonSchemaRendererError);
+      const schema: JsonSchema = {
+        type: JsonSchemaType.Array,
+        items: { type: JsonSchemaType.Object },
+      };
+
+      expect(() => service.parseValue(schema, schema, [{}])).toThrow(
+        new JsonSchemaRendererError('Array items type must be primitive.'),
+      );
     });
 
     it('should reject non-array values for array', () => {
-      expect(() =>
-        service.parseValue(
-          { type: JsonSchemaType.Array, items: { type: JsonSchemaType.String } },
-          'nope',
-        ),
-      ).toThrow(JsonSchemaRendererError);
+      const schema: JsonSchema = {
+        type: JsonSchemaType.Array,
+        items: { type: JsonSchemaType.String },
+      };
+
+      expect(() => service.parseValue(schema, schema, 'nope')).toThrow(
+        new JsonSchemaRendererError('Unable to parse value as array.'),
+      );
     });
 
     it('should parse objects using declared properties', () => {
-      expect(
-        service.parseValue(
-          {
-            type: JsonSchemaType.Object,
-            properties: {
-              age: { type: JsonSchemaType.Integer },
-            },
-          },
-          { age: '9', ignored: true },
-        ),
-      ).toEqual({ age: 9 });
+      const schema: JsonSchema = {
+        type: JsonSchemaType.Object,
+        properties: {
+          age: { type: JsonSchemaType.Integer },
+        },
+      };
+
+      expect(service.parseValue(schema, schema, { age: '9', ignored: true })).toEqual({ age: 9 });
     });
 
     it('should reject non-objects for object', () => {
-      expect(() => service.parseValue({ type: JsonSchemaType.Object }, [])).toThrow(
-        JsonSchemaRendererError,
+      const schema: JsonSchema = { type: JsonSchemaType.Object };
+
+      expect(() => service.parseValue(schema, schema, [])).toThrow(
+        new JsonSchemaRendererError('Unable to parse value as object.'),
       );
     });
 
     it('should accept jsonb objects as-is', () => {
+      const schema: JsonSchema = { type: JsonSchemaType.Jsonb };
       const value = { nested: { ok: true } };
 
-      expect(service.parseValue({ type: JsonSchemaType.Jsonb }, value)).toEqual(value);
+      expect(service.parseValue(schema, schema, value)).toEqual(value);
     });
 
     it('should reject non-objects for jsonb', () => {
-      expect(() => service.parseValue({ type: JsonSchemaType.Jsonb }, 'nope')).toThrow(
-        JsonSchemaRendererError,
+      const schema: JsonSchema = { type: JsonSchemaType.Jsonb };
+
+      expect(() => service.parseValue(schema, schema, 'nope')).toThrow(
+        new JsonSchemaRendererError('Unable to parse value as jsonb.'),
       );
     });
 
@@ -269,38 +310,36 @@ describe('SchemaUtilsTests', () => {
       { type: [JsonSchemaType.Integer, JsonSchemaType.Null] as const },
       { type: [JsonSchemaType.Boolean, JsonSchemaType.Null] as const },
     ])('should preserve null for nullable $type schemas', ({ type }) => {
-      expect(service.parseValue({ type: [...type] }, null)).toBeNull();
+      const schema: JsonSchema = { type: [...type] };
+
+      expect(service.parseValue(schema, schema, null)).toBeNull();
     });
 
     it('should preserve null for nullable object schemas', () => {
-      expect(
-        service.parseValue(
-          {
-            type: [JsonSchemaType.Object, JsonSchemaType.Null],
-            properties: {
-              name: { type: JsonSchemaType.String },
-            },
-          },
-          null,
-        ),
-      ).toBeNull();
+      const schema: JsonSchema = {
+        type: [JsonSchemaType.Object, JsonSchemaType.Null],
+        properties: {
+          name: { type: JsonSchemaType.String },
+        },
+      };
+
+      expect(service.parseValue(schema, schema, null)).toBeNull();
     });
 
     it('should preserve null for nullable array item values', () => {
-      expect(
-        service.parseValue(
-          {
-            type: JsonSchemaType.Array,
-            items: { type: [JsonSchemaType.String, JsonSchemaType.Null] },
-          },
-          ['a', null, 'b'],
-        ),
-      ).toEqual(['a', null, 'b']);
+      const schema: JsonSchema = {
+        type: JsonSchemaType.Array,
+        items: { type: [JsonSchemaType.String, JsonSchemaType.Null] },
+      };
+
+      expect(service.parseValue(schema, schema, ['a', null, 'b'])).toEqual(['a', null, 'b']);
     });
 
     it('should reject null for non-nullable schemas', () => {
-      expect(() => service.parseValue({ type: JsonSchemaType.String }, null)).toThrow(
-        JsonSchemaRendererError,
+      const schema: JsonSchema = { type: JsonSchemaType.String };
+
+      expect(() => service.parseValue(schema, schema, null)).toThrow(
+        new JsonSchemaRendererError('Unable to parse null for a non-nullable schema.'),
       );
     });
 
@@ -315,7 +354,7 @@ describe('SchemaUtilsTests', () => {
         },
       };
 
-      expect(service.parseValue(schema, { age: '9' })).toEqual({ age: 9 });
+      expect(service.parseValue(schema, schema, { age: '9' })).toEqual({ age: 9 });
     });
 
     it('should resolve array item $refs when parsing arrays', () => {
@@ -332,7 +371,23 @@ describe('SchemaUtilsTests', () => {
         },
       };
 
-      expect(service.parseValue(schema, { scores: ['1.5', 2] })).toEqual({ scores: [1.5, 2] });
+      expect(service.parseValue(schema, schema, { scores: ['1.5', 2] })).toEqual({
+        scores: [1.5, 2],
+      });
+    });
+
+    it('should resolve refs against the root schema', () => {
+      const root: JsonSchema = {
+        type: JsonSchemaType.Object,
+        definitions: {
+          name: { type: JsonSchemaType.String },
+        },
+        properties: {
+          firstName: { $ref: '#/definitions/name' },
+        },
+      };
+
+      expect(service.parseValue(root, { $ref: '#/definitions/name' }, 12)).toBe('12');
     });
   });
 });

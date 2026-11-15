@@ -146,7 +146,7 @@ describe('SchemaServiceTests', () => {
     });
 
     it('should reject an invalid ui schema', () => {
-      expect(() =>
+      const action = (): void =>
         service.initialize(instanceId, {
           ...validDefinition,
           uiSchema: {
@@ -154,8 +154,24 @@ describe('SchemaServiceTests', () => {
             controlId: 'bad id',
             controlSelector: 'text-input',
           },
-        }),
-      ).toThrow(SchemaValidationError);
+        });
+
+      expect(action).toThrow(SchemaValidationError);
+      expect(action).toThrow(
+        [
+          "[json-schema-renderer] uiSchema (root) must have required property 'layoutSelector'",
+          "uiSchema (root) must have required property 'elements'",
+          'uiSchema (root) must NOT have additional properties',
+          'uiSchema (root) must NOT have additional properties',
+          'uiSchema /elementType must be equal to constant',
+          'uiSchema /controlId must match pattern "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z][A-Za-z0-9_-]*)*$"',
+          "uiSchema (root) must have required property 'contentSelector'",
+          'uiSchema (root) must NOT have additional properties',
+          'uiSchema (root) must NOT have additional properties',
+          'uiSchema /elementType must be equal to constant',
+          'uiSchema (root) must match exactly one schema in oneOf',
+        ].join('\n'),
+      );
     });
 
     it('should reject a data schema whose root type is not object', () => {
@@ -164,7 +180,7 @@ describe('SchemaServiceTests', () => {
           ...validDefinition,
           jsonSchema: { type: JsonSchemaType.String },
         }),
-      ).toThrow(JsonSchemaRendererError);
+      ).toThrow(new JsonSchemaRendererError('jsonSchema (root) must have type "object"'));
     });
 
     it('should reject a supplemental schema whose root type is not object', () => {
@@ -173,13 +189,17 @@ describe('SchemaServiceTests', () => {
           ...validDefinition,
           supplementalDataSchema: { type: JsonSchemaType.String },
         }),
-      ).toThrow(JsonSchemaRendererError);
+      ).toThrow(
+        new JsonSchemaRendererError('supplementalDataSchema (root) must have type "object"'),
+      );
     });
   });
 
   describe('getDataSchema', () => {
     it('should throw when schemas are not initialized for the instance id', () => {
-      expect(() => service.getDataSchema(instanceId)).toThrow(JsonSchemaRendererError);
+      expect(() => service.getDataSchema(instanceId)).toThrow(
+        new JsonSchemaRendererError('Schemas have not been initialized.'),
+      );
     });
 
     it('should return a defensive copy', () => {
@@ -201,7 +221,9 @@ describe('SchemaServiceTests', () => {
 
       service.clear(instanceId);
 
-      expect(() => service.getDataSchema(instanceId)).toThrow(JsonSchemaRendererError);
+      expect(() => service.getDataSchema(instanceId)).toThrow(
+        new JsonSchemaRendererError('Schemas have not been initialized.'),
+      );
     });
 
     it('should not affect other instance ids', () => {
@@ -211,7 +233,9 @@ describe('SchemaServiceTests', () => {
 
       service.clear(instanceId);
 
-      expect(() => service.getDataSchema(instanceId)).toThrow(JsonSchemaRendererError);
+      expect(() => service.getDataSchema(instanceId)).toThrow(
+        new JsonSchemaRendererError('Schemas have not been initialized.'),
+      );
       expect(service.getDataSchema(otherInstanceId)).toEqual(validDefinition.jsonSchema);
     });
   });
@@ -234,15 +258,23 @@ describe('SchemaServiceTests', () => {
     });
 
     it('should reject an options schema that is not a valid json schema', () => {
-      expect(() =>
+      const action = (): void =>
         service.validateElementOptions(
           'text-input',
           {
             type: 'not-a-type',
           } as never,
           { label: 'Name' },
-        ),
-      ).toThrow(SchemaValidationError);
+        );
+
+      expect(action).toThrow(SchemaValidationError);
+      expect(action).toThrow(
+        [
+          '[json-schema-renderer] optionsSchema(text-input) /type must be equal to one of the allowed values',
+          'optionsSchema(text-input) /type must be array',
+          'optionsSchema(text-input) /type must match a schema in anyOf',
+        ].join('\n'),
+      );
     });
 
     it('should cache the validator by selector and reject invalid options', () => {
@@ -256,9 +288,69 @@ describe('SchemaServiceTests', () => {
 
       service.validateElementOptions('text-input', optionsSchema, { label: 'Name' });
 
-      expect(() =>
-        service.validateElementOptions('text-input', optionsSchema, { label: 1 }),
-      ).toThrow(SchemaValidationError);
+      const action = (): void =>
+        service.validateElementOptions('text-input', optionsSchema, { label: 1 });
+
+      expect(action).toThrow(SchemaValidationError);
+      expect(action).toThrow('[json-schema-renderer] options(text-input) /label must be string');
+    });
+  });
+
+  describe('getPropertySchema', () => {
+    const definition: FormDefinition = {
+      jsonSchema: {
+        type: JsonSchemaType.Object,
+        definitions: {
+          name: { type: JsonSchemaType.String, title: 'Name' },
+        },
+        properties: {
+          personalInfo: {
+            type: JsonSchemaType.Object,
+            properties: {
+              firstName: { $ref: '#/definitions/name' },
+            },
+          },
+        },
+      },
+      uiSchema: {
+        elementType: ElementType.Layout,
+        layoutSelector: 'vertical-layout',
+        elements: [],
+      },
+    };
+
+    it('should return a resolved nested property schema', () => {
+      service.initialize(instanceId, definition);
+
+      expect(service.getPropertySchema(instanceId, 'personalInfo.firstName')).toEqual({
+        type: JsonSchemaType.String,
+        title: 'Name',
+      });
+    });
+
+    it('should return a defensive copy of the resolved property schema', () => {
+      service.initialize(instanceId, definition);
+
+      const result = service.getPropertySchema(instanceId, 'personalInfo.firstName');
+      result.title = 'Changed';
+
+      expect(service.getPropertySchema(instanceId, 'personalInfo.firstName').title).toBe('Name');
+    });
+
+    it('should throw when the property id does not match the property id pattern', () => {
+      service.initialize(instanceId, definition);
+
+      expect(() => service.getPropertySchema(instanceId, 'orders.0.total')).toThrow(
+        new JsonSchemaRendererError('Property id "orders.0.total" is invalid.'),
+      );
+    });
+
+    it('should throw when a property path is missing', () => {
+      service.initialize(instanceId, definition);
+
+      expect(() => service.getPropertySchema(instanceId, 'missing.path')).toThrow(
+        new JsonSchemaRendererError('Unable to find property schema for "missing.path".'),
+      );
     });
   });
 });

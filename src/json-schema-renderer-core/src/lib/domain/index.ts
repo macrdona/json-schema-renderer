@@ -30,9 +30,15 @@ export type {
 } from './models';
 export {
   ControlReadyService,
+  FormDataApi,
+  FormService,
   LoggerService,
+  ReadonlyDataProcessingService,
   SchemaApi,
   SchemaService,
   SchemaUtils,
+  SupplementalDataService,
   SystemConfigurationService,
+  ViewDataApi,
+  ViewDataService,
 } from './services';

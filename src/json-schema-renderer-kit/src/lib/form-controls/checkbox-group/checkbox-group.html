@@ -8,6 +8,8 @@
         type="checkbox"
         [attr.name]="groupId()"
         [attr.value]="choice"
+        [checked]="isSelected(choice)"
+        (change)="onChange(choice, $event)"
       />
       <label class="form-check-label" [attr.for]="groupId() + '-' + $index">{{ choice }}</label>
     </div>

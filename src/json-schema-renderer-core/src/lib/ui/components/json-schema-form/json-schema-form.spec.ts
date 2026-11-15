@@ -12,9 +12,12 @@ import {
 } from '../../../domain/models';
 import {
   ControlReadyService,
+  FormDataApi,
+  FormService,
   LoggerService,
   SchemaApi,
   SchemaService,
+  SupplementalDataService,
   SystemConfigurationService,
 } from '../../../domain/services';
 import { JsonSchemaForm } from './json-schema-form';
@@ -24,6 +27,8 @@ describe('JsonSchemaFormTests', () => {
   let fixture: ComponentFixture<JsonSchemaForm>;
   let systemConfigurationService: Mocked<SystemConfigurationService>;
   let schemaService: Mocked<SchemaService>;
+  let supplementalDataService: Mocked<SupplementalDataService>;
+  let formService: Mocked<FormService>;
   let controlReadyService: Mocked<ControlReadyService>;
   let logger: Mocked<LoggerService>;
 
@@ -64,6 +69,26 @@ describe('JsonSchemaFormTests', () => {
       clear: vi.fn(),
       validateElementOptions: vi.fn(),
     } as unknown as Mocked<SchemaService>;
+    supplementalDataService = {
+      initialize: vi.fn(),
+      getValue: vi.fn(),
+    } as unknown as Mocked<SupplementalDataService>;
+    formService = {
+      initialize: vi.fn(),
+      hasControl: vi.fn(),
+      getValue: vi.fn(),
+      getError: vi.fn(),
+      valueChanges: vi.fn(),
+      statusChanges: vi.fn(),
+      updateValue: vi.fn(),
+      clearValue: vi.fn(),
+      disable: vi.fn(),
+      enable: vi.fn(),
+      updateArrayValue: vi.fn(),
+      addArrayValue: vi.fn(),
+      removeArrayValue: vi.fn(),
+      getForm: vi.fn(),
+    } as unknown as Mocked<FormService>;
     controlReadyService = {
       initialize: vi.fn(),
       markReady: vi.fn(),
@@ -89,6 +114,9 @@ describe('JsonSchemaFormTests', () => {
             { provide: SchemaApi, useValue: {} },
             { provide: LoggerService, useValue: logger },
             { provide: ControlReadyService, useValue: controlReadyService },
+            { provide: SupplementalDataService, useValue: supplementalDataService },
+            { provide: FormService, useValue: formService },
+            { provide: FormDataApi, useValue: {} },
           ],
         },
       })
@@ -108,10 +136,23 @@ describe('JsonSchemaFormTests', () => {
         RenderType.Form,
       );
       expect(schemaService.initialize).toHaveBeenCalledWith(instanceId, formDefinition);
+      expect(supplementalDataService.initialize).toHaveBeenCalledWith(undefined, undefined);
+      expect(formService.initialize).toHaveBeenCalledWith(undefined);
       expect(controlReadyService.initialize).toHaveBeenCalledWith(formDefinition.uiSchema);
+      expect(schemaService.initialize.mock.invocationCallOrder[0]).toBeLessThan(
+        supplementalDataService.initialize.mock.invocationCallOrder[0]!,
+      );
+      expect(supplementalDataService.initialize.mock.invocationCallOrder[0]).toBeLessThan(
+        formService.initialize.mock.invocationCallOrder[0]!,
+      );
+      expect(formService.initialize.mock.invocationCallOrder[0]).toBeLessThan(
+        controlReadyService.initialize.mock.invocationCallOrder[0]!,
+      );
       expect(logger.debug).toHaveBeenNthCalledWith(1, 'Configuration validated.');
       expect(logger.debug).toHaveBeenNthCalledWith(2, 'Schemas validated.');
-      expect(logger.debug).toHaveBeenNthCalledWith(3, 'Form initialization completed.');
+      expect(logger.debug).toHaveBeenNthCalledWith(3, 'Supplemental data parsed.');
+      expect(logger.debug).toHaveBeenNthCalledWith(4, 'Form data parsed.');
+      expect(logger.debug).toHaveBeenNthCalledWith(5, 'Form initialization completed.');
       expect(component).toBeTruthy();
     });
   });

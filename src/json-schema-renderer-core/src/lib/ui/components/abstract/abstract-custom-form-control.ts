@@ -1,6 +1,9 @@
 import { AfterViewInit, Directive, effect, inject, input } from '@angular/core';
-import { ControlElement, JsonSchema } from '../../../domain/models';
-import { ControlReadyService, SchemaService } from '../../../domain/services';
+import { ControlElement, JsonSchema, JsonSchemaRendererError } from '../../../domain/models';
+import { ControlReadyService, FormDataApi, SchemaService } from '../../../domain/services';
+
+const MissingControlMessage = (controlId: string): string =>
+  `Control id "${controlId}" was not found as a form control or form array.`;
 
 @Directive()
 export abstract class AbstractCustomFormControl implements AfterViewInit {
@@ -8,8 +11,10 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
 
   abstract readonly optionsSchema: JsonSchema;
 
-  private readonly schemaService = inject(SchemaService);
+  readonly formDataApi = inject(FormDataApi);
   protected readonly controlReadyService = inject(ControlReadyService);
+
+  private readonly schemaService = inject(SchemaService);
 
   constructor() {
     effect(() => {
@@ -23,6 +28,13 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
         this.optionsSchema,
         element.options,
       );
+    });
+
+    effect(() => {
+      const controlId = this.uiElement().controlId;
+      if (!this.formDataApi.hasControl(controlId)) {
+        throw new JsonSchemaRendererError(MissingControlMessage(controlId));
+      }
     });
   }
 

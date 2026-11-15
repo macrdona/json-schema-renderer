@@ -1,0 +1,23 @@
+.landing__grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+}
+
+.landing__card {
+  display: block;
+  height: 100%;
+  padding: 1.25rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.5rem;
+  text-decoration: none;
+  color: inherit;
+  background: var(--bs-body-bg);
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--bs-primary);
+    outline: 0;
+    box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--bs-primary) 25%, transparent);
+  }
+}

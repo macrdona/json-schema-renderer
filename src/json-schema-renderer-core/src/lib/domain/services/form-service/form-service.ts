@@ -1,0 +1,356 @@
+import { inject, Injectable } from '@angular/core';
+import {
+  FormArray,
+  FormControl,
+  FormGroup,
+  type FormControlStatus,
+  type ValidationErrors,
+} from '@angular/forms';
+import { type Observable } from 'rxjs';
+import { JsonSchema, JsonSchemaRendererError, JsonSchemaType } from '../../models';
+import { SchemaService } from '../schema-service/schema-service';
+import { SchemaUtils } from '../schema-utils/schema-utils';
+import { SystemConfigurationService } from '../system-configuration-service/system-configuration-service';
+
+const ObjectParseMessage = 'Unable to parse value as object.';
+const ArrayParseMessage = 'Unable to parse value as array.';
+const ArrayItemsMessage = 'Array schema items must be a single schema.';
+const UnsupportedArrayItemsMessage = 'Array items type must be primitive or object.';
+const UninitializedMessage = 'Form data has not been initialized.';
+const AlreadyInitializedMessage = 'Form data has already been initialized.';
+const InvalidControlIdMessage = (controlId: string): string =>
+  `Control id "${controlId}" is invalid.`;
+const ArrayItemObjectDepthMessage = (propertyKey: string): string =>
+  `Array item property "${propertyKey}" exceeds the supported object depth.`;
+const ArrayItemItemsSchemaMessage = (propertyKey: string): string =>
+  `Array item property "${propertyKey}" must declare a single items schema.`;
+const ArrayItemPrimitiveMessage = (propertyKey: string): string =>
+  `Array item property "${propertyKey}" must be an array of primitive types.`;
+const ArrayIndexMessage = (controlId: string, index: number): string =>
+  `Form array "${controlId}" does not contain index ${index}.`;
+const NotFormControlMessage = (controlId: string): string =>
+  `Control id "${controlId}" is not a form control.`;
+const NotFormArrayMessage = (controlId: string): string =>
+  `Control id "${controlId}" is not a form array.`;
+const MissingControlMessage = (controlId: string): string =>
+  `Control id "${controlId}" was not found as a form control or form array.`;
+
+@Injectable()
+export class FormService {
+  private readonly schemaService = inject(SchemaService);
+  private readonly schemaUtils = inject(SchemaUtils);
+  private readonly systemConfigurationService = inject(SystemConfigurationService);
+
+  private form: FormGroup | null = null;
+
+  initialize(data: Record<string, unknown> | null | undefined): void {
+    if (this.form !== null) {
+      throw new JsonSchemaRendererError(AlreadyInitializedMessage);
+    }
+
+    const source = data ?? {};
+    if (!this.isPlainObject(source)) {
+      throw new JsonSchemaRendererError(ObjectParseMessage);
+    }
+
+    const rootSchema = this.getRootDataSchema();
+    const resolved = this.schemaUtils.resolveSchema(rootSchema, rootSchema);
+    if (this.schemaUtils.getPropertyType(resolved) !== JsonSchemaType.Object) {
+      throw new JsonSchemaRendererError(ObjectParseMessage);
+    }
+
+    this.form = this.buildGroup(rootSchema, resolved, source);
+  }
+
+  updateArrayValue(controlId: string, index: number, value: unknown): void {
+    const rootSchema = this.getRootDataSchema();
+    const array = this.getFormArray(controlId);
+    this.assertIndex(array, controlId, index);
+    const replacement = this.createArrayItem(
+      rootSchema,
+      this.arrayItemSchema(rootSchema, controlId),
+      value,
+    );
+    array.markAsDirty();
+    replacement.markAsDirty();
+    array.setControl(index, replacement);
+  }
+
+  addArrayValue(controlId: string, value: unknown): void {
+    const rootSchema = this.getRootDataSchema();
+    const array = this.getFormArray(controlId);
+    const control = this.createArrayItem(
+      rootSchema,
+      this.arrayItemSchema(rootSchema, controlId),
+      value,
+    );
+    array.markAsDirty();
+    control.markAsDirty();
+    array.push(control);
+  }
+
+  removeArrayValue(controlId: string, index: number): void {
+    const array = this.getFormArray(controlId);
+    this.assertIndex(array, controlId, index);
+    array.markAsDirty();
+    array.removeAt(index);
+  }
+
+  hasControl(controlId: string): boolean {
+    if (!this.schemaUtils.isValidPropertyId(controlId)) {
+      throw new JsonSchemaRendererError(InvalidControlIdMessage(controlId));
+    }
+    const control = this.getForm().get(controlId);
+    return control instanceof FormControl || control instanceof FormArray;
+  }
+
+  getValue(controlId: string): unknown {
+    return this.getControl(controlId).getRawValue();
+  }
+
+  getError(controlId: string): ValidationErrors | null {
+    return this.getControl(controlId).errors;
+  }
+
+  valueChanges(controlId: string): Observable<unknown> {
+    return this.getControl(controlId).valueChanges as Observable<unknown>;
+  }
+
+  statusChanges(controlId: string): Observable<FormControlStatus> {
+    return this.getControl(controlId).statusChanges;
+  }
+
+  updateValue(controlId: string, value: unknown): void {
+    const rootSchema = this.getRootDataSchema();
+    const control = this.getFormControl(controlId);
+    const parsed = this.parsePropertyValue(rootSchema, controlId, value);
+    control.markAsDirty();
+    control.setValue(parsed);
+  }
+
+  clearValue(controlId: string): void {
+    const control = this.getControl(controlId);
+    control.markAsDirty();
+    if (control instanceof FormArray) {
+      control.clear();
+      return;
+    }
+
+    control.setValue(null);
+  }
+
+  disable(controlId: string): void {
+    this.getControl(controlId).disable();
+  }
+
+  enable(controlId: string): void {
+    this.getControl(controlId).enable();
+  }
+
+  getForm(): FormGroup {
+    this.ensureInitialized();
+    return this.form as FormGroup;
+  }
+
+  private buildGroup(rootSchema: JsonSchema, schema: JsonSchema, value: unknown): FormGroup {
+    const data = this.readObjectValue(rootSchema, schema, value);
+    const controls: Record<string, FormControl | FormGroup | FormArray> = {};
+
+    for (const [key, propertySchema] of Object.entries(schema.properties ?? {})) {
+      const childValue = Object.prototype.hasOwnProperty.call(data, key) ? data[key] : undefined;
+      controls[key] = this.buildProperty(rootSchema, propertySchema, childValue);
+    }
+
+    return new FormGroup(controls);
+  }
+
+  private readObjectValue(
+    rootSchema: JsonSchema,
+    schema: JsonSchema,
+    value: unknown,
+  ): Record<string, unknown> {
+    if (value === undefined) {
+      return {};
+    }
+
+    if (value === null) {
+      this.schemaUtils.parseValue(rootSchema, schema, null);
+      return {};
+    }
+
+    if (!this.isPlainObject(value)) {
+      throw new JsonSchemaRendererError(ObjectParseMessage);
+    }
+
+    return value;
+  }
+
+  private buildArray(rootSchema: JsonSchema, schema: JsonSchema, value: unknown): FormArray {
+    const entries = this.readArrayValue(rootSchema, schema, value);
+    const itemSchema = this.resolveItemsSchema(rootSchema, schema);
+    const itemType = this.schemaUtils.getPropertyType(itemSchema);
+
+    if (itemType === JsonSchemaType.Object) {
+      this.assertArrayItemIsValid(rootSchema, itemSchema);
+    } else if (itemType === JsonSchemaType.Array || itemType === JsonSchemaType.Jsonb) {
+      throw new JsonSchemaRendererError(UnsupportedArrayItemsMessage);
+    }
+
+    return new FormArray(
+      entries.map((entry) => this.createArrayItem(rootSchema, itemSchema, entry)),
+    );
+  }
+
+  private createArrayItem(
+    rootSchema: JsonSchema,
+    itemSchema: JsonSchema,
+    value: unknown,
+  ): FormControl | FormGroup {
+    const resolved = this.schemaUtils.resolveSchema(rootSchema, itemSchema);
+    const type = this.schemaUtils.getPropertyType(resolved);
+
+    if (type === JsonSchemaType.Object) {
+      return this.buildGroup(rootSchema, resolved, value);
+    }
+
+    return new FormControl(this.schemaUtils.parseValue(rootSchema, resolved, value));
+  }
+
+  private assertArrayItemIsValid(rootSchema: JsonSchema, itemSchema: JsonSchema): void {
+    for (const [key, propertySchema] of Object.entries(itemSchema.properties ?? {})) {
+      const resolved = this.schemaUtils.resolveSchema(rootSchema, propertySchema);
+      const type = this.schemaUtils.getPropertyType(resolved);
+
+      if (type === JsonSchemaType.Object) {
+        throw new JsonSchemaRendererError(ArrayItemObjectDepthMessage(key));
+      }
+
+      if (type !== JsonSchemaType.Array) {
+        continue;
+      }
+
+      const items = resolved.items;
+      if (items === undefined || Array.isArray(items)) {
+        throw new JsonSchemaRendererError(ArrayItemItemsSchemaMessage(key));
+      }
+
+      const resolvedItems = this.schemaUtils.resolveSchema(rootSchema, items);
+      const itemType = this.schemaUtils.getPropertyType(resolvedItems);
+      if (
+        itemType === JsonSchemaType.Object ||
+        itemType === JsonSchemaType.Array ||
+        itemType === JsonSchemaType.Jsonb
+      ) {
+        throw new JsonSchemaRendererError(ArrayItemPrimitiveMessage(key));
+      }
+    }
+  }
+
+  private readArrayValue(rootSchema: JsonSchema, schema: JsonSchema, value: unknown): unknown[] {
+    if (value === undefined) {
+      return [];
+    }
+
+    if (value === null) {
+      this.schemaUtils.parseValue(rootSchema, schema, null);
+      return [];
+    }
+
+    if (!Array.isArray(value)) {
+      throw new JsonSchemaRendererError(ArrayParseMessage);
+    }
+
+    return value;
+  }
+
+  private resolveItemsSchema(rootSchema: JsonSchema, schema: JsonSchema): JsonSchema {
+    const items = schema.items;
+    if (items === undefined || Array.isArray(items)) {
+      throw new JsonSchemaRendererError(ArrayItemsMessage);
+    }
+
+    return this.schemaUtils.resolveSchema(rootSchema, items);
+  }
+
+  private arrayItemSchema(rootSchema: JsonSchema, controlId: string): JsonSchema {
+    return this.resolveItemsSchema(rootSchema, this.propertySchema(controlId));
+  }
+
+  private assertIndex(array: FormArray, controlId: string, index: number): void {
+    if (!Number.isInteger(index) || index < 0 || index >= array.length) {
+      throw new JsonSchemaRendererError(ArrayIndexMessage(controlId, index));
+    }
+  }
+
+  private buildProperty(
+    rootSchema: JsonSchema,
+    schema: JsonSchema,
+    value: unknown,
+  ): FormControl | FormGroup | FormArray {
+    const resolved = this.schemaUtils.resolveSchema(rootSchema, schema);
+    const type = this.schemaUtils.getPropertyType(resolved);
+
+    if (type === JsonSchemaType.Object) {
+      return this.buildGroup(rootSchema, resolved, value);
+    }
+
+    if (type === JsonSchemaType.Array) {
+      return this.buildArray(rootSchema, resolved, value);
+    }
+
+    const parsed =
+      value === undefined ? null : this.schemaUtils.parseValue(rootSchema, resolved, value);
+    return new FormControl(parsed);
+  }
+
+  private parsePropertyValue(rootSchema: JsonSchema, propertyId: string, value: unknown): unknown {
+    return this.schemaUtils.parseValue(rootSchema, this.propertySchema(propertyId), value);
+  }
+
+  private getControl(controlId: string): FormControl | FormArray {
+    if (!this.hasControl(controlId)) {
+      throw new JsonSchemaRendererError(MissingControlMessage(controlId));
+    }
+
+    return this.getForm().get(controlId) as FormControl | FormArray;
+  }
+
+  private getFormControl(controlId: string): FormControl {
+    const control = this.getControl(controlId);
+    if (control instanceof FormControl) {
+      return control;
+    }
+
+    throw new JsonSchemaRendererError(NotFormControlMessage(controlId));
+  }
+
+  private getFormArray(controlId: string): FormArray {
+    const control = this.getControl(controlId);
+    if (control instanceof FormArray) {
+      return control;
+    }
+
+    throw new JsonSchemaRendererError(NotFormArrayMessage(controlId));
+  }
+
+  private propertySchema(propertyId: string): JsonSchema {
+    return this.schemaService.getPropertySchema(
+      this.systemConfigurationService.getInstanceId(),
+      propertyId,
+    );
+  }
+
+  private getRootDataSchema(): JsonSchema {
+    return this.schemaService.getDataSchema(this.systemConfigurationService.getInstanceId());
+  }
+
+  private ensureInitialized(): void {
+    if (this.form === null) {
+      throw new JsonSchemaRendererError(UninitializedMessage);
+    }
+  }
+
+  private isPlainObject(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+  }
+}

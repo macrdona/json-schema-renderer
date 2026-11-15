@@ -4,7 +4,7 @@
     [id]="inputId()"
     type="text"
     class="form-control"
-    value=""
+    [formControl]="control()"
     [attr.placeholder]="placeholder() || null"
     [attr.aria-describedby]="helpText() ? helpId() : null"
   />

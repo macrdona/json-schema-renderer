@@ -3,6 +3,7 @@
     [id]="inputId()"
     class="form-check-input"
     type="checkbox"
+    [formControl]="control()"
     [attr.aria-describedby]="helpText() ? helpId() : null"
   />
   <label class="form-check-label" [attr.for]="inputId()">{{ label() }}</label>

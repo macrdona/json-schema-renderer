@@ -13,9 +13,12 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormDefinition, RenderType, SystemConfiguration } from '../../../domain/models';
 import {
   ControlReadyService,
+  FormDataApi,
+  FormService,
   LoggerService,
   SchemaApi,
   SchemaService,
+  SupplementalDataService,
   SystemConfigurationService,
 } from '../../../domain/services';
 import { UiElementMap } from '../ui-element-map/ui-element-map';
@@ -25,7 +28,15 @@ import { UiElementMap } from '../ui-element-map/ui-element-map';
   templateUrl: './json-schema-form.html',
   styleUrl: './json-schema-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [SystemConfigurationService, LoggerService, SchemaApi, ControlReadyService],
+  providers: [
+    SystemConfigurationService,
+    LoggerService,
+    SchemaApi,
+    ControlReadyService,
+    SupplementalDataService,
+    FormService,
+    FormDataApi,
+  ],
   imports: [UiElementMap],
   host: {
     class: 'json-schema-form',
@@ -34,12 +45,16 @@ import { UiElementMap } from '../ui-element-map/ui-element-map';
 export class JsonSchemaForm implements OnInit, OnDestroy {
   readonly formDefinition = input.required<FormDefinition>();
   readonly systemConfiguration = input.required<Partial<SystemConfiguration>>();
+  readonly supplementalData = input<Record<string, unknown> | null>();
+  readonly formData = input<Record<string, unknown> | null>();
   readonly formReady = output<void>();
 
   protected readonly isInitialized = signal(false);
 
   private readonly systemConfigurationService = inject(SystemConfigurationService);
   private readonly schemaService = inject(SchemaService);
+  private readonly supplementalDataService = inject(SupplementalDataService);
+  private readonly formService = inject(FormService);
   private readonly controlReadyService = inject(ControlReadyService);
   private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
@@ -53,6 +68,15 @@ export class JsonSchemaForm implements OnInit, OnDestroy {
       this.formDefinition(),
     );
     this.logger.debug('Schemas validated.');
+
+    this.supplementalDataService.initialize(
+      this.formDefinition().supplementalDataSchema,
+      this.supplementalData(),
+    );
+    this.logger.debug('Supplemental data parsed.');
+
+    this.formService.initialize(this.formData());
+    this.logger.debug('Form data parsed.');
 
     this.controlReadyService.initialize(this.formDefinition().uiSchema);
     this.controlReadyService

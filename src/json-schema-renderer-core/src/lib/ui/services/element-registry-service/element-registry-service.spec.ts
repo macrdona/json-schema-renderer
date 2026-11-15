@@ -61,7 +61,9 @@ describe('ElementRegistryServiceTests', () => {
 
       const service = TestBed.inject(ElementRegistryService);
 
-      expect(() => service.getLayout('missing')).toThrow(JsonSchemaRendererError);
+      expect(() => service.getLayout('missing')).toThrow(
+        new JsonSchemaRendererError('Unable to resolve layout component for selector "missing".'),
+      );
     });
 
     it('should throw when a layout selector is registered more than once', () => {
@@ -75,7 +77,9 @@ describe('ElementRegistryServiceTests', () => {
 
       const service = TestBed.inject(ElementRegistryService);
 
-      expect(() => service.getLayout('layout-a')).toThrow(JsonSchemaRendererError);
+      expect(() => service.getLayout('layout-a')).toThrow(
+        new JsonSchemaRendererError('Duplicate layout registration for selector "layout-a".'),
+      );
     });
 
     it('should refresh the map when a selector is missing from a stale cache', () => {
@@ -86,7 +90,9 @@ describe('ElementRegistryServiceTests', () => {
 
       const service = TestBed.inject(ElementRegistryService);
 
-      expect(() => service.getLayout('missing')).toThrow(JsonSchemaRendererError);
+      expect(() => service.getLayout('missing')).toThrow(
+        new JsonSchemaRendererError('Unable to resolve layout component for selector "missing".'),
+      );
       expect(service.getLayout('layout-a')).toBe(LayoutA as never);
     });
   });
@@ -110,7 +116,9 @@ describe('ElementRegistryServiceTests', () => {
 
       const service = TestBed.inject(ElementRegistryService);
 
-      expect(() => service.getContent('missing')).toThrow(JsonSchemaRendererError);
+      expect(() => service.getContent('missing')).toThrow(
+        new JsonSchemaRendererError('Unable to resolve content component for selector "missing".'),
+      );
     });
 
     it('should throw when a content selector is registered more than once', () => {
@@ -124,7 +132,9 @@ describe('ElementRegistryServiceTests', () => {
 
       const service = TestBed.inject(ElementRegistryService);
 
-      expect(() => service.getContent('content-a')).toThrow(JsonSchemaRendererError);
+      expect(() => service.getContent('content-a')).toThrow(
+        new JsonSchemaRendererError('Duplicate content registration for selector "content-a".'),
+      );
     });
 
     it('should refresh the map when a selector is missing from a stale cache', () => {
@@ -135,7 +145,9 @@ describe('ElementRegistryServiceTests', () => {
 
       const service = TestBed.inject(ElementRegistryService);
 
-      expect(() => service.getContent('missing')).toThrow(JsonSchemaRendererError);
+      expect(() => service.getContent('missing')).toThrow(
+        new JsonSchemaRendererError('Unable to resolve content component for selector "missing".'),
+      );
       expect(service.getContent('content-a')).toBe(ContentA as never);
     });
   });
@@ -159,7 +171,11 @@ describe('ElementRegistryServiceTests', () => {
 
       const service = TestBed.inject(ElementRegistryService);
 
-      expect(() => service.getFormControl('missing')).toThrow(JsonSchemaRendererError);
+      expect(() => service.getFormControl('missing')).toThrow(
+        new JsonSchemaRendererError(
+          'Unable to resolve form control component for selector "missing".',
+        ),
+      );
     });
 
     it('should throw when a form control selector is registered more than once', () => {
@@ -173,7 +189,11 @@ describe('ElementRegistryServiceTests', () => {
 
       const service = TestBed.inject(ElementRegistryService);
 
-      expect(() => service.getFormControl('control-a')).toThrow(JsonSchemaRendererError);
+      expect(() => service.getFormControl('control-a')).toThrow(
+        new JsonSchemaRendererError(
+          'Duplicate form control registration for selector "control-a".',
+        ),
+      );
     });
 
     it('should refresh the map when a selector is missing from a stale cache', () => {
@@ -184,7 +204,11 @@ describe('ElementRegistryServiceTests', () => {
 
       const service = TestBed.inject(ElementRegistryService);
 
-      expect(() => service.getFormControl('missing')).toThrow(JsonSchemaRendererError);
+      expect(() => service.getFormControl('missing')).toThrow(
+        new JsonSchemaRendererError(
+          'Unable to resolve form control component for selector "missing".',
+        ),
+      );
       expect(service.getFormControl('control-a')).toBe(FormControlA as never);
     });
   });
@@ -208,7 +232,11 @@ describe('ElementRegistryServiceTests', () => {
 
       const service = TestBed.inject(ElementRegistryService);
 
-      expect(() => service.getViewControl('missing')).toThrow(JsonSchemaRendererError);
+      expect(() => service.getViewControl('missing')).toThrow(
+        new JsonSchemaRendererError(
+          'Unable to resolve view control component for selector "missing".',
+        ),
+      );
     });
 
     it('should throw when a view control selector is registered more than once', () => {
@@ -222,7 +250,11 @@ describe('ElementRegistryServiceTests', () => {
 
       const service = TestBed.inject(ElementRegistryService);
 
-      expect(() => service.getViewControl('control-a')).toThrow(JsonSchemaRendererError);
+      expect(() => service.getViewControl('control-a')).toThrow(
+        new JsonSchemaRendererError(
+          'Duplicate view control registration for selector "control-a".',
+        ),
+      );
     });
 
     it('should refresh the map when a selector is missing from a stale cache', () => {
@@ -233,7 +265,11 @@ describe('ElementRegistryServiceTests', () => {
 
       const service = TestBed.inject(ElementRegistryService);
 
-      expect(() => service.getViewControl('missing')).toThrow(JsonSchemaRendererError);
+      expect(() => service.getViewControl('missing')).toThrow(
+        new JsonSchemaRendererError(
+          'Unable to resolve view control component for selector "missing".',
+        ),
+      );
       expect(service.getViewControl('control-a')).toBe(ViewControlA as never);
     });
   });

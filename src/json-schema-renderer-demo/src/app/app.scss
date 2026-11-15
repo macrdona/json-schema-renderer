@@ -1,4 +1,15 @@
 :host {
   display: block;
-  padding: 1.5rem;
+}
+
+.nav-link {
+  color: var(--bs-secondary-color);
+  border-radius: 0.375rem;
+
+  &.active,
+  &:hover,
+  &:focus-visible {
+    color: var(--bs-body-color);
+    background: color-mix(in srgb, var(--bs-primary) 12%, transparent);
+  }
 }

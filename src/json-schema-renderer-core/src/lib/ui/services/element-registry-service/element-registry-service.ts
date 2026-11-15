@@ -11,6 +11,11 @@ import {
   CustomViewControlToken,
 } from '../../tokens';
 
+const UnresolvedComponentMessage = (kind: string, selector: string): string =>
+  `Unable to resolve ${kind} component for selector "${selector}".`;
+const DuplicateRegistrationMessage = (kind: string, selector: string): string =>
+  `Duplicate ${kind} registration for selector "${selector}".`;
+
 @Injectable({ providedIn: 'root' })
 export class ElementRegistryService {
   private readonly injector = inject(Injector);
@@ -89,9 +94,7 @@ export class ElementRegistryService {
 
     const refreshed = getMap()?.get(selector);
     if (refreshed === undefined) {
-      throw new JsonSchemaRendererError(
-        `Unable to resolve ${kind} component for selector "${selector}".`,
-      );
+      throw new JsonSchemaRendererError(UnresolvedComponentMessage(kind, selector));
     }
 
     return refreshed;
@@ -111,9 +114,7 @@ export class ElementRegistryService {
     for (const component of components) {
       const selector = getSelector(component);
       if (map.has(selector)) {
-        throw new JsonSchemaRendererError(
-          `Duplicate ${kind} registration for selector "${selector}".`,
-        );
+        throw new JsonSchemaRendererError(DuplicateRegistrationMessage(kind, selector));
       }
 
       map.set(selector, component);

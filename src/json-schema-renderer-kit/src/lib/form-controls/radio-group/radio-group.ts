@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import { ReactiveFormsModule } from '@angular/forms';
 import {
   AbstractCustomFormControl,
   JsonSchema,
@@ -10,6 +11,7 @@ const DEFAULT_CHOICES: readonly string[] = ['Option 1', 'Option 2'];
 
 @Component({
   selector: 'jsr-radio-group',
+  imports: [ReactiveFormsModule],
   templateUrl: './radio-group.html',
   styleUrl: './radio-group.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,4 +39,5 @@ export class RadioGroup extends AbstractCustomFormControl {
   protected readonly choices = computed(() =>
     readStringArray(this.uiElement().options, 'choices', DEFAULT_CHOICES),
   );
+  protected readonly form = computed(() => this.formDataApi.getForm());
 }

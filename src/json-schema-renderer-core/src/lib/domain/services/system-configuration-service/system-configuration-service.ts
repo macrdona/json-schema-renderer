@@ -7,6 +7,12 @@ const DEFAULT_LOG_LEVEL = LogLevel.Warn;
 const DEFAULT_ENABLE_FORM_DATA_VALIDATION = false;
 const DEFAULT_ENABLE_FORM_DATA_CLEANUP = true;
 const LOG_LEVEL_VALUES = new Set<string>(Object.values(LogLevel));
+const UninitializedMessage = 'System configuration has not been initialized.';
+const InvalidFormDataValidationMessage = 'Invalid enableFormDataValidation value.';
+const InvalidFormDataCleanupMessage = 'Invalid enableFormDataCleanup value.';
+const InvalidLanguageCodeMessage = (languageCode: string): string =>
+  `Invalid languageCode "${languageCode}".`;
+const InvalidLogLevelMessage = (logLevel: string): string => `Invalid logLevel "${logLevel}".`;
 
 @Injectable()
 export class SystemConfigurationService {
@@ -43,7 +49,7 @@ export class SystemConfigurationService {
 
   getRenderType(): RenderType {
     if (this.renderType === null) {
-      throw new JsonSchemaRendererError('System configuration has not been initialized.');
+      throw new JsonSchemaRendererError(UninitializedMessage);
     }
 
     return this.renderType;
@@ -75,26 +81,26 @@ export class SystemConfigurationService {
       !LANGUAGE_CODE_PATTERN.test(configuration.languageCode)
     ) {
       throw new JsonSchemaRendererError(
-        `Invalid languageCode "${String(configuration.languageCode)}".`,
+        InvalidLanguageCodeMessage(String(configuration.languageCode)),
       );
     }
 
     if (!LOG_LEVEL_VALUES.has(configuration.logLevel)) {
-      throw new JsonSchemaRendererError(`Invalid logLevel "${String(configuration.logLevel)}".`);
+      throw new JsonSchemaRendererError(InvalidLogLevelMessage(String(configuration.logLevel)));
     }
 
     if (typeof configuration.enableFormDataValidation !== 'boolean') {
-      throw new JsonSchemaRendererError('Invalid enableFormDataValidation value.');
+      throw new JsonSchemaRendererError(InvalidFormDataValidationMessage);
     }
 
     if (typeof configuration.enableFormDataCleanup !== 'boolean') {
-      throw new JsonSchemaRendererError('Invalid enableFormDataCleanup value.');
+      throw new JsonSchemaRendererError(InvalidFormDataCleanupMessage);
     }
   }
 
   private requireConfiguration(): SystemConfiguration {
     if (this.configuration === null) {
-      throw new JsonSchemaRendererError('System configuration has not been initialized.');
+      throw new JsonSchemaRendererError(UninitializedMessage);
     }
 
     return this.configuration;

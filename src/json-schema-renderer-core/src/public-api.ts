@@ -29,7 +29,13 @@ export type {
   ViewModelSchema,
   ViewModelTrigger,
 } from './lib/domain';
-export { ControlReadyService, SchemaApi, SchemaUtils } from './lib/domain';
+export {
+  ControlReadyService,
+  FormDataApi,
+  SchemaApi,
+  SchemaUtils,
+  ViewDataApi,
+} from './lib/domain';
 export {
   AbstractCustomContent,
   AbstractCustomFormControl,

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import {
   AbstractCustomFormControl,
   JsonSchema,
@@ -8,6 +9,7 @@ import { readOptionalString, readString } from '../../shared';
 
 @Component({
   selector: 'jsr-text-input',
+  imports: [ReactiveFormsModule],
   templateUrl: './text-input.html',
   styleUrl: './text-input.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,5 +36,8 @@ export class TextInput extends AbstractCustomFormControl {
   );
   protected readonly placeholder = computed(() =>
     readString(this.uiElement().options, 'placeholder', ''),
+  );
+  protected readonly control = computed(
+    () => this.formDataApi.getForm().get(this.uiElement().controlId) as FormControl,
   );
 }

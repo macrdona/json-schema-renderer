@@ -2,6 +2,12 @@ import { type ErrorObject } from 'ajv';
 import { JsonSchemaRendererError } from './json-schema-renderer-error';
 
 const ROOT_INSTANCE_PATH = '(root)';
+const InvalidValueMessage = 'is invalid';
+const ValidationErrorMessage = (
+  schemaName: string,
+  instancePath: string,
+  message: string,
+): string => `${schemaName} ${instancePath} ${message}`;
 
 export class SchemaValidationError extends JsonSchemaRendererError {
   constructor(schemaName: string, errors: ErrorObject[]) {
@@ -14,7 +20,11 @@ export class SchemaValidationError extends JsonSchemaRendererError {
       .map((error) => {
         const instancePath =
           error.instancePath.length > 0 ? error.instancePath : ROOT_INSTANCE_PATH;
-        return `${schemaName} ${instancePath} ${error.message ?? 'is invalid'}`;
+        return ValidationErrorMessage(
+          schemaName,
+          instancePath,
+          error.message ?? InvalidValueMessage,
+        );
       })
       .join('\n');
   }

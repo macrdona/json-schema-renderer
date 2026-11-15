@@ -77,7 +77,7 @@ describe('SystemConfigurationServiceTests', () => {
       { languageCode: 'en_us' },
     ])('should reject invalid languageCode $languageCode', ({ languageCode }) => {
       expect(() => service.initialize({ languageCode }, RenderType.Form)).toThrow(
-        JsonSchemaRendererError,
+        new JsonSchemaRendererError(`Invalid languageCode "${languageCode}".`),
       );
     });
 
@@ -90,37 +90,47 @@ describe('SystemConfigurationServiceTests', () => {
           },
           RenderType.Form,
         ),
-      ).toThrow(JsonSchemaRendererError);
+      ).toThrow(new JsonSchemaRendererError('Invalid logLevel "Verbose".'));
     });
   });
 
   describe('getLogLevel', () => {
     it('should throw when configuration is not initialized', () => {
-      expect(() => service.getLogLevel()).toThrow(JsonSchemaRendererError);
+      expect(() => service.getLogLevel()).toThrow(
+        new JsonSchemaRendererError('System configuration has not been initialized.'),
+      );
     });
   });
 
   describe('getLanguageCode', () => {
     it('should throw when configuration is not initialized', () => {
-      expect(() => service.getLanguageCode()).toThrow(JsonSchemaRendererError);
+      expect(() => service.getLanguageCode()).toThrow(
+        new JsonSchemaRendererError('System configuration has not been initialized.'),
+      );
     });
   });
 
   describe('getEnableFormDataValidation', () => {
     it('should throw when configuration is not initialized', () => {
-      expect(() => service.getEnableFormDataValidation()).toThrow(JsonSchemaRendererError);
+      expect(() => service.getEnableFormDataValidation()).toThrow(
+        new JsonSchemaRendererError('System configuration has not been initialized.'),
+      );
     });
   });
 
   describe('getEnableFormDataCleanup', () => {
     it('should throw when configuration is not initialized', () => {
-      expect(() => service.getEnableFormDataCleanup()).toThrow(JsonSchemaRendererError);
+      expect(() => service.getEnableFormDataCleanup()).toThrow(
+        new JsonSchemaRendererError('System configuration has not been initialized.'),
+      );
     });
   });
 
   describe('getRenderType', () => {
     it('should throw when configuration is not initialized', () => {
-      expect(() => service.getRenderType()).toThrow(JsonSchemaRendererError);
+      expect(() => service.getRenderType()).toThrow(
+        new JsonSchemaRendererError('System configuration has not been initialized.'),
+      );
     });
   });
 });
