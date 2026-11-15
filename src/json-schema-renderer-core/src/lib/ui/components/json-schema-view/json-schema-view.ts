@@ -12,7 +12,11 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RenderType, SystemConfiguration, ViewDefinition } from '../../../domain/models';
 import {
+  BindingEvaluationService,
+  ConditionEvaluationService,
   ControlReadyService,
+  ElementChangeApi,
+  ElementChangeService,
   LoggerService,
   SchemaApi,
   SchemaService,
@@ -36,6 +40,10 @@ import { UiElementMap } from '../ui-element-map/ui-element-map';
     SupplementalDataService,
     ViewDataService,
     ViewDataApi,
+    ElementChangeService,
+    ElementChangeApi,
+    ConditionEvaluationService,
+    BindingEvaluationService,
   ],
   imports: [UiElementMap],
   host: {
@@ -56,6 +64,7 @@ export class JsonSchemaView implements OnInit, OnDestroy {
   private readonly supplementalDataService = inject(SupplementalDataService);
   private readonly viewDataService = inject(ViewDataService);
   private readonly controlReadyService = inject(ControlReadyService);
+  private readonly bindingEvaluationService = inject(BindingEvaluationService);
   private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -78,11 +87,16 @@ export class JsonSchemaView implements OnInit, OnDestroy {
     this.viewDataService.initialize(this.viewData());
     this.logger.debug('View data parsed.');
 
+    this.bindingEvaluationService.register(this.viewDefinition().viewModelSchema);
+    this.logger.debug('View model bindings registered.');
+
     this.controlReadyService.initialize(this.viewDefinition().uiSchema);
     this.controlReadyService
       .whenAllReady()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
+        this.bindingEvaluationService.start();
+        this.logger.debug('View model bindings started.');
         this.viewReady.emit();
       });
 

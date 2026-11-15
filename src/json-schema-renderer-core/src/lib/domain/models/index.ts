@@ -11,6 +11,7 @@ export type {
   ViewModelSchema,
   ViewModelTrigger,
 } from './view-model-schema';
+export type { ElementChangeEvent } from './element-change-event';
 export { JsonSchemaRendererError, SchemaValidationError } from './errors';
 export type { FormDefinition } from './form-definition';
 export { JsonSchemaType } from './json-schema';

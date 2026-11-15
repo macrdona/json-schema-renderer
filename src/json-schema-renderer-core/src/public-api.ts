@@ -15,6 +15,7 @@ export type {
   ControlActionBinding,
   ControlElement,
   ElementChangeBinding,
+  ElementChangeEvent,
   FormDefinition,
   JsonSchema,
   LayoutElement,
@@ -31,6 +32,7 @@ export type {
 } from './lib/domain';
 export {
   ControlReadyService,
+  ElementChangeApi,
   FormDataApi,
   SchemaApi,
   SchemaUtils,

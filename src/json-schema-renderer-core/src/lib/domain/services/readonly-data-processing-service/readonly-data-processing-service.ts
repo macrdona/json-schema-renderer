@@ -24,6 +24,23 @@ export abstract class ReadonlyDataProcessingService {
     return value === undefined ? undefined : structuredClone(value);
   }
 
+  hasProperty(propertyId: string): boolean {
+    if (!this.schemaUtils.isValidPropertyId(propertyId)) {
+      throw new JsonSchemaRendererError(InvalidPropertyIdMessage(propertyId));
+    }
+
+    let current: unknown = this.values;
+    for (const segment of propertyId.split(PropertyPathSeparator)) {
+      if (!this.isPlainObject(current) || !Object.prototype.hasOwnProperty.call(current, segment)) {
+        return false;
+      }
+
+      current = current[segment];
+    }
+
+    return true;
+  }
+
   protected parseData(rootSchema: JsonSchema, data: Record<string, unknown>): void {
     const resolved = this.schemaUtils.resolveSchema(rootSchema, rootSchema);
     if (this.schemaUtils.getPropertyType(resolved) !== JsonSchemaType.Object) {

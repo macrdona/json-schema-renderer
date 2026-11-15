@@ -11,6 +11,14 @@ export class FormDataApi {
     return this.formService.hasControl(controlId);
   }
 
+  isFormControl(controlId: string): boolean {
+    return this.formService.isFormControl(controlId);
+  }
+
+  isFormArrayOfControls(controlId: string): boolean {
+    return this.formService.isFormArrayOfControls(controlId);
+  }
+
   getValue(controlId: string): unknown {
     return this.formService.getValue(controlId);
   }
