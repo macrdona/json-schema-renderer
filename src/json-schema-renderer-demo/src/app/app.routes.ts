@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { DemoRoute } from './constants';
+import { ControlActionsPage } from './pages/control-actions/control-actions';
 import { EmptyFormPage } from './pages/empty-form/empty-form';
 import { LandingPage } from './pages/landing/landing';
 import { PartialFormPage } from './pages/partial-form/partial-form';
@@ -10,5 +11,6 @@ export const routes: Routes = [
   { path: DemoRoute.ViewFormToggle, component: ViewFormTogglePage },
   { path: DemoRoute.EmptyForm, component: EmptyFormPage },
   { path: DemoRoute.PartialForm, component: PartialFormPage },
+  { path: DemoRoute.ControlActions, component: ControlActionsPage },
   { path: '**', redirectTo: DemoRoute.Landing },
 ];
