@@ -11,7 +11,7 @@ describe('ViewDataServiceTests', () => {
   const schema: JsonSchema = {
     type: JsonSchemaType.Object,
     properties: {
-      name: { type: JsonSchemaType.String },
+      name: { type: [JsonSchemaType.String, JsonSchemaType.Null] },
       details: {
         type: JsonSchemaType.Object,
         properties: {
@@ -81,6 +81,18 @@ describe('ViewDataServiceTests', () => {
       expect(() => service.initialize([] as unknown as Record<string, unknown>)).toThrow(
         new JsonSchemaRendererError('Unable to parse value as object.'),
       );
+    });
+  });
+
+  describe('hasProperty', () => {
+    it('should report properties present in the parsed value map, including null', () => {
+      service.initialize({ name: null, details: { city: 'London' } });
+
+      expect(service.hasProperty('name')).toBe(true);
+      expect(service.hasProperty('details')).toBe(true);
+      expect(service.hasProperty('details.city')).toBe(true);
+      expect(service.hasProperty('summary')).toBe(false);
+      expect(service.hasProperty('missing')).toBe(false);
     });
   });
 

@@ -1,0 +1,17 @@
+<section aria-labelledby="control-actions-heading">
+  <h1 id="control-actions-heading" class="h3 mb-2">{{ DemoPageTitle.ControlActions }}</h1>
+  <p class="text-body-secondary mb-3">
+    Validates view-model control actions: setValue, clearValue, copyValue, disableControl, and
+    enableControl.
+  </p>
+  <p class="small text-body-secondary" role="status" data-testid="control-actions-ready">
+    Form state:
+    {{ isReady() ? ReadyStateLabel.Ready : ReadyStateLabel.Loading }}
+  </p>
+  <json-schema-form
+    [formDefinition]="formDefinition"
+    [systemConfiguration]="systemConfiguration"
+    [formData]="formData"
+    (formReady)="onFormReady()"
+  />
+</section>

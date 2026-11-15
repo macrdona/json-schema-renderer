@@ -14,6 +14,7 @@ export type {
   ControlActionBinding,
   ControlElement,
   ElementChangeBinding,
+  ElementChangeEvent,
   FormDefinition,
   JsonSchema,
   LayoutElement,
@@ -29,7 +30,12 @@ export type {
   ViewModelTrigger,
 } from './models';
 export {
+  BindingEvaluationService,
+  ConditionEvaluationService,
+  ControlActionService,
   ControlReadyService,
+  ElementChangeApi,
+  ElementChangeService,
   FormDataApi,
   FormService,
   LoggerService,

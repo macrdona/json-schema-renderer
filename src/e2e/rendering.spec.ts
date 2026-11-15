@@ -18,6 +18,10 @@ test.describe('Demo landing', () => {
     await page.getByRole('link', { name: 'Partial form' }).first().click();
     await expect(page).toHaveURL(/\/partial-form$/);
     await expect(page.getByRole('heading', { name: 'Partial form' })).toBeVisible();
+
+    await page.getByRole('link', { name: 'Control actions' }).first().click();
+    await expect(page).toHaveURL(/\/control-actions$/);
+    await expect(page.getByRole('heading', { name: 'Control actions', level: 1 })).toBeVisible();
   });
 });
 
@@ -134,5 +138,37 @@ test.describe('Partial form', () => {
 
     await page.getByLabel('Job title').fill('Mathematician');
     await expect(page.getByLabel('Job title')).toHaveValue('Mathematician');
+  });
+});
+
+test.describe('Control actions', () => {
+  test('should apply setValue, enable, disable, clearValue, and copyValue bindings', async ({
+    page,
+  }) => {
+    await page.goto('/control-actions');
+
+    await expect(page.getByTestId('control-actions-ready')).toHaveText(/Form state: ready/);
+    await expect(page.getByLabel('Status')).toHaveValue('ready');
+    await expect(page.getByLabel('Hours per week')).toBeDisabled();
+
+    await page.getByRole('radio', { name: 'Part time' }).check();
+    await expect(page.getByLabel('Hours per week')).toBeEnabled();
+
+    await page.getByLabel('Hours per week').fill('20');
+    await expect(page.getByLabel('Hours per week')).toHaveValue('20');
+
+    await page.getByRole('radio', { name: 'Full time' }).check();
+    await expect(page.getByLabel('Hours per week')).toHaveValue('');
+    await expect(page.getByLabel('Hours per week')).toBeDisabled();
+
+    await page.getByRole('textbox', { name: 'Preferred name' }).fill('Ada');
+    await page.getByRole('checkbox', { name: 'Use preferred name' }).check();
+    await expect(page.getByRole('textbox', { name: 'Display name' })).toHaveValue('Ada');
+
+    await page.getByRole('textbox', { name: 'Preferred name' }).fill('Grace');
+    await expect(page.getByRole('textbox', { name: 'Display name' })).toHaveValue('Grace');
+
+    await page.getByRole('checkbox', { name: 'Use preferred name' }).uncheck();
+    await expect(page.getByRole('textbox', { name: 'Display name' })).toHaveValue('');
   });
 });

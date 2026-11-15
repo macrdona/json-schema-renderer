@@ -104,6 +104,27 @@ export class FormService {
     return control instanceof FormControl || control instanceof FormArray;
   }
 
+  isFormControl(controlId: string): boolean {
+    if (!this.hasControl(controlId)) {
+      return false;
+    }
+
+    return this.getForm().get(controlId) instanceof FormControl;
+  }
+
+  isFormArrayOfControls(controlId: string): boolean {
+    if (!this.hasControl(controlId)) {
+      return false;
+    }
+
+    const control = this.getForm().get(controlId);
+    if (!(control instanceof FormArray)) {
+      return false;
+    }
+
+    return control.controls.every((entry) => entry instanceof FormControl);
+  }
+
   getValue(controlId: string): unknown {
     return this.getControl(controlId).getRawValue();
   }

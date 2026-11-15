@@ -239,6 +239,28 @@ describe('FormServiceTests', () => {
     });
   });
 
+  describe('isFormControl', () => {
+    it('should report only form controls', () => {
+      service.initialize(data);
+
+      expect(service.isFormControl('name')).toBe(true);
+      expect(service.isFormControl('tags')).toBe(false);
+      expect(service.isFormControl('profile')).toBe(false);
+      expect(service.isFormControl('missing')).toBe(false);
+    });
+  });
+
+  describe('isFormArrayOfControls', () => {
+    it('should report only form arrays whose items are form controls', () => {
+      service.initialize(data);
+
+      expect(service.isFormArrayOfControls('tags')).toBe(true);
+      expect(service.isFormArrayOfControls('items')).toBe(false);
+      expect(service.isFormArrayOfControls('name')).toBe(false);
+      expect(service.isFormArrayOfControls('missing')).toBe(false);
+    });
+  });
+
   describe('getValue', () => {
     it('should return the raw value of a control or array', () => {
       service.initialize(data);

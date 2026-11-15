@@ -10,6 +10,7 @@ describe('ViewDataApiTests', () => {
 
   beforeEach(async () => {
     viewDataService = {
+      hasProperty: vi.fn(),
       getValue: vi.fn(),
     } as unknown as Mocked<ViewDataService>;
 
@@ -19,6 +20,15 @@ describe('ViewDataApiTests', () => {
     }).compileComponents();
 
     service = TestBed.inject(ViewDataApi);
+  });
+
+  describe('hasProperty', () => {
+    it('should delegate to ViewDataService', () => {
+      viewDataService.hasProperty.mockReturnValue(true);
+
+      expect(service.hasProperty('name')).toBe(true);
+      expect(viewDataService.hasProperty).toHaveBeenCalledWith('name');
+    });
   });
 
   describe('getValue', () => {

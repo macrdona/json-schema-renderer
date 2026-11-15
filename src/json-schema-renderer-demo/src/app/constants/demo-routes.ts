@@ -3,6 +3,7 @@ export const DemoRoute = {
   ViewFormToggle: 'view-form-toggle',
   EmptyForm: 'empty-form',
   PartialForm: 'partial-form',
+  ControlActions: 'control-actions',
 } as const;
 
 export type DemoRoute = (typeof DemoRoute)[keyof typeof DemoRoute];
@@ -12,6 +13,7 @@ export const DemoRoutePath = {
   ViewFormToggle: `/${DemoRoute.ViewFormToggle}`,
   EmptyForm: `/${DemoRoute.EmptyForm}`,
   PartialForm: `/${DemoRoute.PartialForm}`,
+  ControlActions: `/${DemoRoute.ControlActions}`,
 } as const;
 
 export const DemoPageTitle = {
@@ -20,6 +22,7 @@ export const DemoPageTitle = {
   ViewFormToggle: 'View and form toggle',
   EmptyForm: 'Empty form',
   PartialForm: 'Partial form',
+  ControlActions: 'Control actions',
 } as const;
 
 export const DemoNavLabel = {
@@ -27,4 +30,5 @@ export const DemoNavLabel = {
   ViewFormToggle: 'View / Form toggle',
   EmptyForm: 'Empty form',
   PartialForm: 'Partial form',
+  ControlActions: 'Control actions',
 } as const;

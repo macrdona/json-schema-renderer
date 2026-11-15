@@ -12,7 +12,12 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormDefinition, RenderType, SystemConfiguration } from '../../../domain/models';
 import {
+  BindingEvaluationService,
+  ConditionEvaluationService,
+  ControlActionService,
   ControlReadyService,
+  ElementChangeApi,
+  ElementChangeService,
   FormDataApi,
   FormService,
   LoggerService,
@@ -36,6 +41,11 @@ import { UiElementMap } from '../ui-element-map/ui-element-map';
     SupplementalDataService,
     FormService,
     FormDataApi,
+    ElementChangeService,
+    ElementChangeApi,
+    ConditionEvaluationService,
+    ControlActionService,
+    BindingEvaluationService,
   ],
   imports: [UiElementMap],
   host: {
@@ -56,6 +66,7 @@ export class JsonSchemaForm implements OnInit, OnDestroy {
   private readonly supplementalDataService = inject(SupplementalDataService);
   private readonly formService = inject(FormService);
   private readonly controlReadyService = inject(ControlReadyService);
+  private readonly bindingEvaluationService = inject(BindingEvaluationService);
   private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -78,11 +89,16 @@ export class JsonSchemaForm implements OnInit, OnDestroy {
     this.formService.initialize(this.formData());
     this.logger.debug('Form data parsed.');
 
+    this.bindingEvaluationService.register(this.formDefinition().viewModelSchema);
+    this.logger.debug('View model bindings registered.');
+
     this.controlReadyService.initialize(this.formDefinition().uiSchema);
     this.controlReadyService
       .whenAllReady()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
+        this.bindingEvaluationService.start();
+        this.logger.debug('View model bindings started.');
         this.formReady.emit();
       });
 

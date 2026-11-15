@@ -28,5 +28,11 @@ export class LandingPage {
       description: 'The same complex form with only some fields prefilled.',
       path: DemoRoutePath.PartialForm,
     },
+    {
+      title: DemoNavLabel.ControlActions,
+      description:
+        'Drive setValue, clearValue, copyValue, disable, and enable from the view model.',
+      path: DemoRoutePath.ControlActions,
+    },
   ] as const;
 }
