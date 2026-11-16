@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { FormGroup, type FormControlStatus, type ValidationErrors } from '@angular/forms';
 import { type Observable } from 'rxjs';
+import { type CustomValidationError, type ExternalValidationError } from '../../models';
 import { FormService } from '../form-service/form-service';
 
 @Injectable()
@@ -25,6 +26,10 @@ export class FormDataApi {
 
   getError(controlId: string): ValidationErrors | null {
     return this.formService.getError(controlId);
+  }
+
+  getErrors(controlId: string): CustomValidationError[] {
+    return this.formService.getErrors(controlId);
   }
 
   valueChanges(controlId: string): Observable<unknown> {
@@ -65,5 +70,9 @@ export class FormDataApi {
 
   getForm(): FormGroup {
     return this.formService.getForm();
+  }
+
+  applyExternalErrors(errors: readonly ExternalValidationError[]): void {
+    this.formService.applyExternalErrors(errors);
   }
 }

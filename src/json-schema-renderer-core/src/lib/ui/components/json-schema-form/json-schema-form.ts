@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  effect,
   inject,
   input,
   OnDestroy,
@@ -10,7 +11,13 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormDefinition, RenderType, SystemConfiguration } from '../../../domain/models';
+import {
+  ExternalValidationErrors,
+  FormDefinition,
+  FormSubmitResult,
+  RenderType,
+  SystemConfiguration,
+} from '../../../domain/models';
 import {
   BindingEvaluationService,
   ConditionEvaluationService,
@@ -57,6 +64,7 @@ export class JsonSchemaForm implements OnInit, OnDestroy {
   readonly systemConfiguration = input.required<Partial<SystemConfiguration>>();
   readonly supplementalData = input<Record<string, unknown> | null>();
   readonly formData = input<Record<string, unknown> | null>();
+  readonly externalErrors = input<ExternalValidationErrors | null>(null);
   readonly formReady = output<void>();
 
   protected readonly isInitialized = signal(false);
@@ -69,6 +77,17 @@ export class JsonSchemaForm implements OnInit, OnDestroy {
   private readonly bindingEvaluationService = inject(BindingEvaluationService);
   private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
+
+  constructor() {
+    effect(() => {
+      const payload = this.externalErrors();
+      if (!this.isInitialized() || payload === null) {
+        return;
+      }
+
+      this.formService.applyExternalErrors(payload.errors);
+    });
+  }
 
   ngOnInit(): void {
     this.systemConfigurationService.initialize(this.systemConfiguration(), RenderType.Form);
@@ -104,6 +123,10 @@ export class JsonSchemaForm implements OnInit, OnDestroy {
 
     this.isInitialized.set(true);
     this.logger.debug('Form initialization completed.');
+  }
+
+  submit(): FormSubmitResult {
+    return this.formService.submit();
   }
 
   ngOnDestroy(): void {
