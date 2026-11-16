@@ -129,13 +129,104 @@ describe('BindingEvaluationServiceTests', () => {
       formService.hasControl.mockReturnValue(false);
 
       service.register(formSchema);
+      service.start();
 
       expect(logger.warn).toHaveBeenCalledWith(
         'Control id "hoursPerWeek" was not found. All bindings for this control were omitted.',
       );
-      service.start();
       expect(elementChangeService.emit).not.toHaveBeenCalled();
       expect(controlActionService.execute).not.toHaveBeenCalled();
+    });
+
+    it('should do nothing when the schema is undefined', () => {
+      service.register(undefined);
+      service.start();
+
+      expect(formService.hasControl).not.toHaveBeenCalled();
+      expect(formService.valueChanges).not.toHaveBeenCalled();
+      expect(elementChangeService.emit).not.toHaveBeenCalled();
+      expect(controlActionService.execute).not.toHaveBeenCalled();
+      expect(logger.warn).not.toHaveBeenCalled();
+    });
+
+    it('should throw when registered again', () => {
+      service.register(undefined);
+
+      expect(() => service.register(formSchema)).toThrow(
+        new JsonSchemaRendererError('View model bindings have already been registered.'),
+      );
+    });
+
+    it('should warn and skip value change registration when onChange has no watchFields', () => {
+      const schema = {
+        controls: [
+          {
+            controlId: 'hoursPerWeek',
+            bindings: [
+              {
+                type: BindingType.ElementChange,
+                change: 'hidden',
+                rule: {
+                  trigger: { event: TriggerEvent.OnChange },
+                  condition: { const: true },
+                },
+              },
+            ],
+          },
+        ],
+      } as unknown as ViewModelSchema;
+
+      service.register(schema);
+      service.start();
+
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Binding for "hoursPerWeek" is missing watchFields and was not registered for value changes.',
+      );
+      expect(formService.valueChanges).not.toHaveBeenCalled();
+      expect(elementChangeService.emit).not.toHaveBeenCalled();
+    });
+
+    it('should warn for always without watchFields but still run it on start', () => {
+      const schema = {
+        controls: [
+          {
+            controlId: 'hoursPerWeek',
+            bindings: [
+              {
+                type: BindingType.ElementChange,
+                change: 'hidden',
+                rule: {
+                  trigger: { event: TriggerEvent.Always },
+                  condition: { const: true },
+                },
+              },
+            ],
+          },
+        ],
+      } as unknown as ViewModelSchema;
+
+      service.register(schema);
+      service.start();
+
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Binding for "hoursPerWeek" is missing watchFields and was not registered for value changes.',
+      );
+      expect(formService.valueChanges).not.toHaveBeenCalled();
+      expect(elementChangeService.emit).toHaveBeenCalledTimes(1);
+    });
+
+    it('should omit all bindings for a missing control in a view', () => {
+      systemConfigurationService.getRenderType.mockReturnValue(RenderType.View);
+      viewDataService.hasProperty.mockReturnValue(false);
+
+      service.register(formSchema);
+      service.start();
+
+      expect(formService.hasControl).not.toHaveBeenCalled();
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Control id "hoursPerWeek" was not found. All bindings for this control were omitted.',
+      );
+      expect(elementChangeService.emit).not.toHaveBeenCalled();
     });
 
     it('should throw when a control action watches itself', () => {
@@ -160,7 +251,9 @@ describe('BindingEvaluationServiceTests', () => {
             },
           ],
         }),
-      ).toThrow(JsonSchemaRendererError);
+      ).toThrow(
+        new JsonSchemaRendererError('Control action binding for "name" cannot watch itself.'),
+      );
     });
 
     it('should throw when a watched property is missing from the form', () => {
@@ -187,7 +280,9 @@ describe('BindingEvaluationServiceTests', () => {
             },
           ],
         }),
-      ).toThrow(JsonSchemaRendererError);
+      ).toThrow(
+        new JsonSchemaRendererError('Watched property "missing" was not found in the form.'),
+      );
     });
   });
 
@@ -217,7 +312,131 @@ describe('BindingEvaluationServiceTests', () => {
       );
     });
 
-    it('should emit element changes even when the condition is not met', () => {
+    it('should not execute a control action when its condition is not met', () => {
+      conditionEvaluationService.evaluate.mockReturnValue(false);
+
+      service.register({
+        controls: [
+          {
+            controlId: 'hoursPerWeek',
+            bindings: [
+              {
+                type: BindingType.ControlAction,
+                action: ControlAction.ClearValue,
+                rule: {
+                  trigger: { event: TriggerEvent.OnInit },
+                  condition: { const: true },
+                },
+              },
+            ],
+          },
+        ],
+      });
+      service.start();
+
+      expect(conditionEvaluationService.evaluate).toHaveBeenCalledTimes(1);
+      expect(controlActionService.execute).not.toHaveBeenCalled();
+      expect(elementChangeService.emit).not.toHaveBeenCalled();
+      expect(logger.debug).not.toHaveBeenCalled();
+    });
+
+    it('should not execute a watched control action when its condition is not met', () => {
+      conditionEvaluationService.evaluate.mockReturnValue(false);
+      service.register({
+        controls: [
+          {
+            controlId: 'hoursPerWeek',
+            bindings: [
+              {
+                type: BindingType.ControlAction,
+                action: ControlAction.ClearValue,
+                rule: {
+                  trigger: {
+                    event: TriggerEvent.OnChange,
+                    watchFields: ['employmentType'],
+                  },
+                  condition: { const: true },
+                },
+              },
+            ],
+          },
+        ],
+      });
+      service.start();
+
+      employmentTypeChanges.next('fullTime');
+
+      expect(conditionEvaluationService.evaluate).toHaveBeenCalledTimes(1);
+      expect(controlActionService.execute).not.toHaveBeenCalled();
+    });
+
+    it('should execute a control action when its condition is met', () => {
+      conditionEvaluationService.evaluate.mockReturnValue(true);
+
+      service.register({
+        controls: [
+          {
+            controlId: 'hoursPerWeek',
+            bindings: [
+              {
+                type: BindingType.ControlAction,
+                action: ControlAction.ClearValue,
+                rule: {
+                  trigger: { event: TriggerEvent.OnInit },
+                  condition: { const: true },
+                },
+              },
+            ],
+          },
+        ],
+      });
+      service.start();
+
+      expect(controlActionService.execute).toHaveBeenCalledTimes(1);
+    });
+
+    it('should throw when started again', () => {
+      service.register({
+        controls: [
+          {
+            controlId: 'hoursPerWeek',
+            bindings: [
+              {
+                type: BindingType.ElementChange,
+                change: 'disabled',
+                rule: {
+                  trigger: { event: TriggerEvent.OnInit },
+                  condition: { const: true },
+                },
+              },
+            ],
+          },
+        ],
+      });
+
+      service.start();
+
+      expect(() => service.start()).toThrow(
+        new JsonSchemaRendererError('View model bindings have already been started.'),
+      );
+      expect(elementChangeService.emit).toHaveBeenCalledTimes(1);
+    });
+
+    it('should stop reacting to watched fields after the destroy ref is destroyed', () => {
+      service.register(formSchema);
+      service.start();
+      elementChangeService.emit.mockClear();
+      controlActionService.execute.mockClear();
+
+      TestBed.resetTestingModule();
+      employmentTypeChanges.next('partTime');
+
+      expect(employmentTypeChanges.observed).toBe(false);
+      expect(elementChangeService.emit).not.toHaveBeenCalled();
+      expect(controlActionService.execute).not.toHaveBeenCalled();
+    });
+
+    it('should emit element changes with the condition result when the condition is not met', () => {
       conditionEvaluationService.evaluate.mockReturnValue(false);
 
       service.register({
@@ -245,7 +464,6 @@ describe('BindingEvaluationServiceTests', () => {
           watchedField: null,
         }),
       );
-      expect(controlActionService.execute).not.toHaveBeenCalled();
     });
 
     it('should log binding execution errors without interrupting other bindings', () => {

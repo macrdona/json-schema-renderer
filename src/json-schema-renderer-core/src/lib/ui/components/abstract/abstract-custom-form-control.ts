@@ -7,7 +7,7 @@ import {
   JsonSchema,
   JsonSchemaRendererError,
 } from '../../../domain/models';
-import { ControlReadyService, FormDataApi, SchemaApi } from '../../../domain/services';
+import { ControlReadyApi, FormDataApi, SchemaApi } from '../../../domain/services';
 
 const MissingControlMessage = (controlId: string): string =>
   `Control id "${controlId}" was not found as a form control or form array.`;
@@ -19,7 +19,7 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
   abstract readonly optionsSchema: JsonSchema;
 
   readonly formDataApi = inject(FormDataApi);
-  protected readonly controlReadyService = inject(ControlReadyService);
+  protected readonly controlReadyApi = inject(ControlReadyApi);
 
   private readonly schemaApi = inject(SchemaApi);
   protected readonly controlErrors = signal<CustomValidationError[]>([]);
@@ -69,7 +69,7 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
   }
 
   ngAfterViewInit(): void {
-    this.controlReadyService.markReady(this.uiElement().controlId);
+    this.controlReadyApi.markReady(this.uiElement().controlId);
   }
 
   private hasOptions(

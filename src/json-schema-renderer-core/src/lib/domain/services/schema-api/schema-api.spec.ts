@@ -32,6 +32,7 @@ describe('SchemaApiTests', () => {
     schemaService = {
       getDataSchema: vi.fn(),
       getPropertySchema: vi.fn(),
+      validateElementOptions: vi.fn(),
     } as unknown as Mocked<SchemaService>;
     systemConfigurationService = {
       getInstanceId: vi.fn().mockReturnValue(instanceId),
@@ -69,6 +70,24 @@ describe('SchemaApiTests', () => {
       expect(schemaService.getPropertySchema).toHaveBeenCalledWith(
         instanceId,
         'personalInfo.firstName',
+      );
+    });
+  });
+
+  describe('validateElementOptions', () => {
+    it('should delegate to SchemaService', () => {
+      const optionsSchema: JsonSchema = {
+        type: JsonSchemaType.Object,
+        properties: { label: { type: JsonSchemaType.String } },
+      };
+      const options = { label: 'Name' };
+
+      service.validateElementOptions('text-input', optionsSchema, options);
+
+      expect(schemaService.validateElementOptions).toHaveBeenCalledWith(
+        'text-input',
+        optionsSchema,
+        options,
       );
     });
   });

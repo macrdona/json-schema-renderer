@@ -1,11 +1,13 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
-import { LogLevel } from '../../../domain/constants';
+import { FormSubmitStatus, LogLevel, TranslatableType } from '../../../domain/constants';
 import {
+  CustomValidationError,
   ElementType,
   FormDefinition,
+  FormSubmitResult,
   JsonSchemaType,
   RenderType,
   SystemConfiguration,
@@ -43,6 +45,13 @@ describe('JsonSchemaFormTests', () => {
         name: { type: JsonSchemaType.String },
       },
     },
+    supplementalDataSchema: {
+      type: JsonSchemaType.Object,
+      properties: {
+        locale: { type: JsonSchemaType.String },
+      },
+    },
+    viewModelSchema: { controls: [{ controlId: 'name', bindings: [] }] },
     uiSchema: {
       elementType: ElementType.Layout,
       layoutSelector: 'column-layout',
@@ -53,6 +62,17 @@ describe('JsonSchemaFormTests', () => {
   const systemConfiguration: Partial<SystemConfiguration> = {
     languageCode: 'en',
     logLevel: LogLevel.Warn,
+  };
+
+  const formData = { name: 'Ada' };
+  const supplementalData = { locale: 'en' };
+
+  const initialize = (): void => {
+    fixture.componentRef.setInput('formDefinition', formDefinition);
+    fixture.componentRef.setInput('systemConfiguration', systemConfiguration);
+    fixture.componentRef.setInput('formData', formData);
+    fixture.componentRef.setInput('supplementalData', supplementalData);
+    fixture.detectChanges();
   };
 
   beforeEach(async () => {
@@ -90,6 +110,8 @@ describe('JsonSchemaFormTests', () => {
       addArrayValue: vi.fn(),
       removeArrayValue: vi.fn(),
       getForm: vi.fn(),
+      applyExternalErrors: vi.fn(),
+      submit: vi.fn(),
     } as unknown as Mocked<FormService>;
     controlReadyService = {
       initialize: vi.fn(),
@@ -131,35 +153,70 @@ describe('JsonSchemaFormTests', () => {
 
     fixture = TestBed.createComponent(JsonSchemaForm);
     component = fixture.componentInstance;
-    fixture.componentRef.setInput('formDefinition', formDefinition);
-    fixture.componentRef.setInput('systemConfiguration', systemConfiguration);
-    fixture.detectChanges();
   });
 
   describe('ngOnInit', () => {
-    it('should initialize configuration, schemas, and ready tracking for a form render', () => {
+    it('should initialize the system configuration for a form render', () => {
+      initialize();
+
       expect(systemConfigurationService.initialize).toHaveBeenCalledWith(
         systemConfiguration,
         RenderType.Form,
       );
+    });
+
+    it('should initialize the schemas with the instance id and form definition', () => {
+      initialize();
+
       expect(schemaService.initialize).toHaveBeenCalledWith(instanceId, formDefinition);
-      expect(supplementalDataService.initialize).toHaveBeenCalledWith(undefined, undefined);
-      expect(formService.initialize).toHaveBeenCalledWith(undefined);
-      expect(bindingEvaluationService.register).toHaveBeenCalledWith(undefined);
+    });
+
+    it('should initialize supplemental data with its schema and the supplied data', () => {
+      initialize();
+
+      expect(supplementalDataService.initialize).toHaveBeenCalledWith(
+        formDefinition.supplementalDataSchema,
+        supplementalData,
+      );
+    });
+
+    it('should initialize the form with the supplied form data', () => {
+      initialize();
+
+      expect(formService.initialize).toHaveBeenCalledWith(formData);
+    });
+
+    it('should register the view model bindings from the form definition', () => {
+      initialize();
+
+      expect(bindingEvaluationService.register).toHaveBeenCalledWith(
+        formDefinition.viewModelSchema,
+      );
+    });
+
+    it('should initialize control ready tracking with the ui schema', () => {
+      initialize();
+
       expect(controlReadyService.initialize).toHaveBeenCalledWith(formDefinition.uiSchema);
-      expect(bindingEvaluationService.start).toHaveBeenCalledOnce();
-      expect(schemaService.initialize.mock.invocationCallOrder[0]).toBeLessThan(
-        supplementalDataService.initialize.mock.invocationCallOrder[0]!,
-      );
-      expect(supplementalDataService.initialize.mock.invocationCallOrder[0]).toBeLessThan(
-        formService.initialize.mock.invocationCallOrder[0]!,
-      );
-      expect(formService.initialize.mock.invocationCallOrder[0]).toBeLessThan(
-        bindingEvaluationService.register.mock.invocationCallOrder[0]!,
-      );
-      expect(bindingEvaluationService.register.mock.invocationCallOrder[0]).toBeLessThan(
-        controlReadyService.initialize.mock.invocationCallOrder[0]!,
-      );
+    });
+
+    it('should initialize services in dependency order', () => {
+      initialize();
+
+      const order = [
+        systemConfigurationService.initialize,
+        schemaService.initialize,
+        supplementalDataService.initialize,
+        formService.initialize,
+        bindingEvaluationService.register,
+        controlReadyService.initialize,
+      ].map((mock) => mock.mock.invocationCallOrder[0]!);
+      expect(order).toEqual([...order].sort((left, right) => left - right));
+    });
+
+    it('should log each initialization step', () => {
+      initialize();
+
       expect(logger.debug).toHaveBeenNthCalledWith(1, 'Configuration validated.');
       expect(logger.debug).toHaveBeenNthCalledWith(2, 'Schemas validated.');
       expect(logger.debug).toHaveBeenNthCalledWith(3, 'Supplemental data parsed.');
@@ -167,15 +224,118 @@ describe('JsonSchemaFormTests', () => {
       expect(logger.debug).toHaveBeenNthCalledWith(5, 'View model bindings registered.');
       expect(logger.debug).toHaveBeenNthCalledWith(6, 'View model bindings started.');
       expect(logger.debug).toHaveBeenNthCalledWith(7, 'Form initialization completed.');
-      expect(component).toBeTruthy();
+    });
+
+    it('should start bindings and emit formReady when all controls are ready', () => {
+      const ready$ = new Subject<void>();
+      controlReadyService.whenAllReady.mockReturnValue(ready$);
+      const formReady = vi.fn();
+      component.formReady.subscribe(formReady);
+      initialize();
+
+      ready$.next();
+
+      expect(bindingEvaluationService.start).toHaveBeenCalledOnce();
+      expect(formReady).toHaveBeenCalledOnce();
+    });
+
+    it('should not start bindings or emit formReady before all controls are ready', () => {
+      const ready$ = new Subject<void>();
+      controlReadyService.whenAllReady.mockReturnValue(ready$);
+      const formReady = vi.fn();
+      component.formReady.subscribe(formReady);
+
+      initialize();
+      fixture.detectChanges();
+
+      expect(bindingEvaluationService.start).not.toHaveBeenCalled();
+      expect(formReady).not.toHaveBeenCalled();
+    });
+
+    it('should stop listening for readiness once the component is destroyed', () => {
+      const ready$ = new Subject<void>();
+      controlReadyService.whenAllReady.mockReturnValue(ready$);
+      const formReady = vi.fn();
+      component.formReady.subscribe(formReady);
+      initialize();
+
+      fixture.destroy();
+      ready$.next();
+
+      expect(ready$.observed).toBe(false);
+      expect(formReady).not.toHaveBeenCalled();
+    });
+
+    it('should apply external errors after initialization', () => {
+      const payload = {
+        errors: [
+          {
+            controlId: 'name',
+            error: {
+              type: 'server',
+              message: { type: TranslatableType.TranslationKey, translation: 'Nope' },
+            },
+          },
+        ],
+      };
+      initialize();
+
+      fixture.componentRef.setInput('externalErrors', payload);
+      fixture.detectChanges();
+
+      expect(formService.applyExternalErrors).toHaveBeenCalledWith(payload.errors);
+    });
+
+    it('should not apply external errors when externalErrors is null', () => {
+      initialize();
+
+      fixture.componentRef.setInput('externalErrors', null);
+      fixture.detectChanges();
+
+      expect(formService.applyExternalErrors).not.toHaveBeenCalled();
     });
   });
 
   describe('ngOnDestroy', () => {
     it('should clear the cached schema for the instance id', () => {
+      initialize();
+
       fixture.destroy();
 
       expect(schemaService.clear).toHaveBeenCalledWith(instanceId);
+    });
+  });
+
+  describe('submit', () => {
+    it('should delegate to FormService', () => {
+      const result = { status: 'VALID' as const, data: { name: 'Ada' } };
+      formService.submit.mockReturnValue(result);
+      initialize();
+
+      expect(component.submit()).toEqual(result);
+      expect(formService.submit).toHaveBeenCalledOnce();
+    });
+
+    it('should return the INVALID result from FormService', () => {
+      const result: FormSubmitResult = {
+        status: FormSubmitStatus.Invalid,
+        errors: [
+          {
+            controlId: 'name',
+            error: new CustomValidationError('required', {
+              type: TranslatableType.TranslationKey,
+              translation: 'required',
+            }),
+          },
+        ],
+      };
+      formService.submit.mockReturnValue(result);
+      initialize();
+
+      const submitted = component.submit();
+
+      expect(submitted).toBe(result);
+      expect(formService.submit).toHaveBeenCalledOnce();
     });
   });
 });

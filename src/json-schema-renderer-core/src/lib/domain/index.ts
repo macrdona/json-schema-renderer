@@ -52,6 +52,7 @@ export {
   BindingEvaluationService,
   ConditionEvaluationService,
   ControlActionService,
+  ControlReadyApi,
   ControlReadyService,
   ElementChangeApi,
   ElementChangeService,

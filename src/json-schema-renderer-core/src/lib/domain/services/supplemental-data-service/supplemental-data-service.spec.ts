@@ -64,6 +64,45 @@ describe('SupplementalDataServiceTests', () => {
       expect(logger.warn).not.toHaveBeenCalled();
     });
 
+    test.each([
+      { schemaProvided: true, data: null },
+      { schemaProvided: true, data: undefined },
+      { schemaProvided: false, data: null },
+      { schemaProvided: false, data: undefined },
+    ])(
+      'should not throw or warn when data is $data and schema provided is $schemaProvided',
+      ({ schemaProvided, data }) => {
+        const act = (): void => service.initialize(schemaProvided ? schema : undefined, data);
+
+        expect(act).not.toThrow();
+        expect(service.getValue('name')).toBeUndefined();
+        expect(service.hasProperty('name')).toBe(false);
+        expect(logger.warn).not.toHaveBeenCalled();
+      },
+    );
+
+    it('should store empty data for an empty object', () => {
+      service.initialize(schema, {});
+
+      expect(service.getValue('name')).toBeUndefined();
+      expect(service.hasProperty('name')).toBe(false);
+    });
+
+    it('should throw when initialized again', () => {
+      service.initialize(schema, { name: 'Ada' });
+
+      expect(() => service.initialize(schema, { name: 'Grace' })).toThrow(
+        new JsonSchemaRendererError('Supplemental data has already been initialized.'),
+      );
+      expect(service.getValue('name')).toBe('Ada');
+    });
+
+    it('should throw when the schema root type is not object', () => {
+      expect(() => service.initialize({ type: JsonSchemaType.String }, { name: 'Ada' })).toThrow(
+        new JsonSchemaRendererError('Unable to parse value as object.'),
+      );
+    });
+
     it('should throw when supplemental data is provided without a schema', () => {
       expect(() => service.initialize(undefined, { name: 'Ada' })).toThrow(
         new JsonSchemaRendererError(
@@ -128,6 +167,100 @@ describe('SupplementalDataServiceTests', () => {
 
       expect(() => service.getValue('orders.0.total')).toThrow(
         new JsonSchemaRendererError('Property id "orders.0.total" is invalid.'),
+      );
+    });
+
+    it('should return a cloned array value', () => {
+      service.initialize(schema, { tags: ['a', 'b'] });
+
+      const tags = service.getValue('tags') as string[];
+      tags.push('c');
+
+      expect(service.getValue('tags')).toEqual(['a', 'b']);
+    });
+  });
+
+  describe('hasProperty', () => {
+    it('should return true for a present top level property', () => {
+      service.initialize(schema, { name: 'Ada' });
+
+      expect(service.hasProperty('name')).toBe(true);
+    });
+
+    it('should return false for an absent property', () => {
+      service.initialize(schema, { name: 'Ada' });
+
+      expect(service.hasProperty('age')).toBe(false);
+    });
+
+    it('should return true for a present nested property', () => {
+      service.initialize(schema, { profile: { city: 'London' } });
+
+      expect(service.hasProperty('profile')).toBe(true);
+      expect(service.hasProperty('profile.city')).toBe(true);
+    });
+
+    it('should return false for an absent nested property', () => {
+      service.initialize(schema, { profile: { city: 'London' } });
+
+      expect(service.hasProperty('profile.active')).toBe(false);
+    });
+
+    it('should return false when the parent property is absent', () => {
+      service.initialize(schema, { name: 'Ada' });
+
+      expect(service.hasProperty('profile.city')).toBe(false);
+    });
+
+    it('should return false when traversing past a scalar value', () => {
+      service.initialize(schema, { name: 'Ada', age: 30 });
+
+      expect(service.hasProperty('name.first')).toBe(false);
+      expect(service.hasProperty('age.value.deep')).toBe(false);
+    });
+
+    it('should return false when traversing into an array value', () => {
+      service.initialize(schema, { tags: ['a'] });
+
+      expect(service.hasProperty('tags')).toBe(true);
+      expect(service.hasProperty('tags.length')).toBe(false);
+    });
+
+    it('should return false for a property whose value failed to parse', () => {
+      service.initialize(schema, { age: 'nope' });
+
+      expect(service.hasProperty('age')).toBe(false);
+    });
+
+    it('should return false for properties outside the schema', () => {
+      service.initialize(schema, { ignored: true });
+
+      expect(service.hasProperty('ignored')).toBe(false);
+    });
+
+    it('should return false when the service has not been initialized', () => {
+      expect(service.hasProperty('name')).toBe(false);
+    });
+
+    it('should not match inherited object members', () => {
+      service.initialize(schema, { name: 'Ada' });
+
+      expect(service.hasProperty('toString')).toBe(false);
+      expect(service.hasProperty('constructor')).toBe(false);
+    });
+
+    test.each([
+      { propertyId: '' },
+      { propertyId: 'orders.0.total' },
+      { propertyId: '.name' },
+      { propertyId: 'name.' },
+      { propertyId: '1name' },
+      { propertyId: 'a b' },
+    ])('should throw when the property id is "$propertyId"', ({ propertyId }) => {
+      service.initialize(schema, { name: 'Ada' });
+
+      expect(() => service.hasProperty(propertyId)).toThrow(
+        new JsonSchemaRendererError(`Property id "${propertyId}" is invalid.`),
       );
     });
   });

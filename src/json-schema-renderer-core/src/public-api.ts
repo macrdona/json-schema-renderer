@@ -49,7 +49,7 @@ export type {
   ViewModelTrigger,
 } from './lib/domain';
 export {
-  ControlReadyService,
+  ControlReadyApi,
   ElementChangeApi,
   FormDataApi,
   CUSTOM_VALIDATORS_TOKENS,

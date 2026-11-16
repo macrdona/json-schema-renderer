@@ -1,6 +1,7 @@
 export { BindingEvaluationService } from './binding-evaluation-service/binding-evaluation-service';
 export { ConditionEvaluationService } from './condition-evaluation-service/condition-evaluation-service';
 export { ControlActionService } from './control-action-service/control-action-service';
+export { ControlReadyApi } from './control-ready-api/control-ready-api';
 export { ControlReadyService } from './control-ready-service/control-ready-service';
 export { ElementChangeApi } from './element-change-api/element-change-api';
 export { ElementChangeService } from './element-change-service/element-change-service';

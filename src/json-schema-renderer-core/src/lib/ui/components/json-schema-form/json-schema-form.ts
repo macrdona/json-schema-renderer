@@ -5,8 +5,6 @@ import {
   effect,
   inject,
   input,
-  OnDestroy,
-  OnInit,
   output,
   signal,
 } from '@angular/core';
@@ -22,6 +20,7 @@ import {
   BindingEvaluationService,
   ConditionEvaluationService,
   ControlActionService,
+  ControlReadyApi,
   ControlReadyService,
   ElementChangeApi,
   ElementChangeService,
@@ -45,6 +44,7 @@ import { UiElementMap } from '../ui-element-map/ui-element-map';
     LoggerService,
     SchemaApi,
     ControlReadyService,
+    ControlReadyApi,
     SupplementalDataService,
     FormService,
     FormDataApi,
@@ -59,7 +59,7 @@ import { UiElementMap } from '../ui-element-map/ui-element-map';
     class: 'json-schema-form',
   },
 })
-export class JsonSchemaForm implements OnInit, OnDestroy {
+export class JsonSchemaForm {
   readonly formDefinition = input.required<FormDefinition>();
   readonly systemConfiguration = input.required<Partial<SystemConfiguration>>();
   readonly supplementalData = input<Record<string, unknown> | null>();
@@ -89,7 +89,7 @@ export class JsonSchemaForm implements OnInit, OnDestroy {
     });
   }
 
-  ngOnInit(): void {
+  private ngOnInit(): void {
     this.systemConfigurationService.initialize(this.systemConfiguration(), RenderType.Form);
     this.logger.debug('Configuration validated.');
 
@@ -129,7 +129,7 @@ export class JsonSchemaForm implements OnInit, OnDestroy {
     return this.formService.submit();
   }
 
-  ngOnDestroy(): void {
+  private ngOnDestroy(): void {
     this.schemaService.clear(this.systemConfigurationService.getInstanceId());
   }
 }

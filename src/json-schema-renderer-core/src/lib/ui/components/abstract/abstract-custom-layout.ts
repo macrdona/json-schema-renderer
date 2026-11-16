@@ -1,6 +1,6 @@
 import { Directive, effect, inject, input } from '@angular/core';
 import { JsonSchema, LayoutElement } from '../../../domain/models';
-import { SchemaService } from '../../../domain/services';
+import { SchemaApi } from '../../../domain/services';
 
 @Directive()
 export abstract class AbstractCustomLayout {
@@ -8,7 +8,7 @@ export abstract class AbstractCustomLayout {
 
   abstract readonly optionsSchema: JsonSchema;
 
-  private readonly schemaService = inject(SchemaService);
+  private readonly schemaApi = inject(SchemaApi);
 
   constructor() {
     effect(() => {
@@ -17,7 +17,7 @@ export abstract class AbstractCustomLayout {
         return;
       }
 
-      this.schemaService.validateElementOptions(
+      this.schemaApi.validateElementOptions(
         element.layoutSelector,
         this.optionsSchema,
         element.options,

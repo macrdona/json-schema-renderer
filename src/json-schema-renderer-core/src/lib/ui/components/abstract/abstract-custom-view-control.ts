@@ -1,6 +1,6 @@
 import { AfterViewInit, Directive, effect, inject, input } from '@angular/core';
 import { ControlElement, JsonSchema } from '../../../domain/models';
-import { ControlReadyService, SchemaService, ViewDataApi } from '../../../domain/services';
+import { ControlReadyApi, SchemaApi, ViewDataApi } from '../../../domain/services';
 
 @Directive()
 export abstract class AbstractCustomViewControl implements AfterViewInit {
@@ -10,8 +10,8 @@ export abstract class AbstractCustomViewControl implements AfterViewInit {
 
   readonly viewDataApi = inject(ViewDataApi);
 
-  private readonly schemaService = inject(SchemaService);
-  protected readonly controlReadyService = inject(ControlReadyService);
+  private readonly schemaApi = inject(SchemaApi);
+  protected readonly controlReadyApi = inject(ControlReadyApi);
 
   constructor() {
     effect(() => {
@@ -20,7 +20,7 @@ export abstract class AbstractCustomViewControl implements AfterViewInit {
         return;
       }
 
-      this.schemaService.validateElementOptions(
+      this.schemaApi.validateElementOptions(
         element.controlSelector,
         this.optionsSchema,
         element.options,
@@ -29,7 +29,7 @@ export abstract class AbstractCustomViewControl implements AfterViewInit {
   }
 
   ngAfterViewInit(): void {
-    this.controlReadyService.markReady(this.uiElement().controlId);
+    this.controlReadyApi.markReady(this.uiElement().controlId);
   }
 
   private hasOptions(
