@@ -4,11 +4,20 @@
     [id]="inputId()"
     type="text"
     class="form-control"
+    [class.is-invalid]="isInvalid()"
     [formControl]="control()"
     [attr.placeholder]="placeholder() || null"
-    [attr.aria-describedby]="helpText() ? helpId() : null"
+    [attr.aria-describedby]="describedBy()"
+    [attr.aria-invalid]="isInvalid() ? true : null"
   />
   @if (helpText()) {
     <div [id]="helpId()" class="form-text">{{ helpText() }}</div>
+  }
+  @if (isInvalid()) {
+    <div [id]="errorId()" class="invalid-feedback">
+      @for (error of controlErrors(); track error.type) {
+        <div>{{ error.message.translation }}</div>
+      }
+    </div>
   }
 </div>

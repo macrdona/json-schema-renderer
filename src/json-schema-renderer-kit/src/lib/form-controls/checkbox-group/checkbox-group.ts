@@ -31,6 +31,7 @@ export class CheckboxGroup extends AbstractCustomFormControl {
 
   protected readonly groupId = computed(() => this.uiElement().controlId);
   protected readonly helpId = computed(() => `${this.groupId()}-help`);
+  protected readonly errorId = computed(() => `${this.groupId()}-error`);
   protected readonly label = computed(() =>
     readString(this.uiElement().options, 'label', this.uiElement().controlId),
   );
@@ -42,10 +43,20 @@ export class CheckboxGroup extends AbstractCustomFormControl {
   );
   protected readonly selected = computed(() => {
     this.revision();
-    return this.formArray()
+    return this.array()
       .controls.filter((control): control is FormControl => control instanceof FormControl)
       .map((control) => control.value)
       .filter((value): value is string => typeof value === 'string');
+  });
+  protected readonly describedBy = computed(() => {
+    const ids: string[] = [];
+    if (this.helpText()) {
+      ids.push(this.helpId());
+    }
+    if (this.isInvalid()) {
+      ids.push(this.errorId());
+    }
+    return ids.length > 0 ? ids.join(' ') : null;
   });
 
   protected isSelected(choice: string): boolean {
@@ -54,7 +65,7 @@ export class CheckboxGroup extends AbstractCustomFormControl {
 
   protected onChange(choice: string, event: Event): void {
     const checked = (event.target as HTMLInputElement).checked;
-    const array = this.formArray();
+    const array = this.array();
 
     if (checked) {
       if (!this.isSelected(choice)) {
@@ -70,7 +81,7 @@ export class CheckboxGroup extends AbstractCustomFormControl {
     this.revision.update((value) => value + 1);
   }
 
-  private formArray(): FormArray {
+  private array(): FormArray {
     return this.formDataApi.getForm().get(this.uiElement().controlId) as FormArray;
   }
 }

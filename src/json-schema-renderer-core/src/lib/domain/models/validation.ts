@@ -23,14 +23,12 @@ export interface CustomValidatorArgs {
   propertyId: string;
 }
 
-export type CustomValidatorFn = (
-  value: unknown,
-  context?: Readonly<Record<string, unknown>>,
-) => CustomValidationError | null;
+export type CustomValidatorFn = (value: unknown) => CustomValidationError | null;
 
-export type CustomValidatorToken = ((args: CustomValidatorArgs) => CustomValidatorFn) & {
+export interface CustomValidatorToken {
   readonly validatorName: string;
-};
+  readonly func: (args: CustomValidatorArgs) => CustomValidatorFn;
+}
 
 export interface FormSubmitControlError {
   controlId: string;

@@ -384,7 +384,7 @@ export class FormService {
     }
 
     const customValidators = validators.map((validator) =>
-      validator({
+      validator.func({
         schema,
         rootSchema,
         propertyId,

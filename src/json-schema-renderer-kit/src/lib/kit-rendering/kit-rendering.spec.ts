@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   ElementType,
@@ -100,7 +100,10 @@ class ViewHost {
 
 describe('KitRenderingTests', () => {
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [...provideJsonSchemaRendererKit()] });
+    TestBed.configureTestingModule({
+      schemas: [NO_ERRORS_SCHEMA],
+      providers: [...provideJsonSchemaRendererKit()],
+    });
   });
 
   function renderForm(
@@ -125,7 +128,7 @@ describe('KitRenderingTests', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('renders layouts and contents with their options', () => {
+  it('should render layouts and contents with their options', () => {
     const fixture = renderForm(
       column([
         content('headings', { level: 3, text: 'Title' }),
@@ -150,13 +153,13 @@ describe('KitRenderingTests', () => {
     expect(root.querySelectorAll('.row > .col-12.col-md').length).toBe(2);
   });
 
-  it('defaults the heading level to 2', () => {
+  it('should default the heading level to 2', () => {
     const fixture = renderForm(column([content('headings', { text: 'Default' })]));
 
     expect(element(fixture).querySelector('h2')?.textContent).toBe('Default');
   });
 
-  it('renders every form control and signals ready', () => {
+  it('should render every form control and signal ready', () => {
     const fixture = renderForm(
       column([
         control('text-input', 'name', { label: 'Name', helpText: 'Help' }),
@@ -179,7 +182,7 @@ describe('KitRenderingTests', () => {
     expect(fixture.componentInstance.readyCount).toBe(1);
   });
 
-  it('renders empty form controls when form data is absent', () => {
+  it('should render empty form controls when form data is absent', () => {
     const fixture = renderForm(
       column([
         control('text-input', 'name', { label: 'Name' }),
@@ -194,7 +197,7 @@ describe('KitRenderingTests', () => {
     expect(root.querySelectorAll('table.table-edit tbody:not(.table-add) tr').length).toBe(0);
   });
 
-  it('fails to load the form when the form definition is invalid', () => {
+  it('should fail to load the form when the form definition is invalid', () => {
     const fixture = TestBed.createComponent(FormHost);
     fixture.componentInstance.definition = {
       jsonSchema,
@@ -210,7 +213,7 @@ describe('KitRenderingTests', () => {
     expect(element(fixture).querySelector('input.form-control')).toBeNull();
   });
 
-  it('binds partial form data into form controls', () => {
+  it('should bind partial form data into form controls', () => {
     const fixture = renderForm(
       column([
         control('text-input', 'name', { label: 'Name' }),
@@ -234,7 +237,7 @@ describe('KitRenderingTests', () => {
     expect(root.querySelector<HTMLInputElement>('#items-item-0')?.value).toBe('Notebook');
   });
 
-  it('adds and removes editable table rows', () => {
+  it('should add and remove editable table rows', () => {
     const fixture = renderForm(column([control('editable-table', 'items')]), sampleTableData);
     const root = element(fixture);
 
@@ -247,7 +250,7 @@ describe('KitRenderingTests', () => {
     expect(root.querySelectorAll('tbody:not(.table-add) tr').length).toBe(2);
   });
 
-  it('renders view controls and signals ready', () => {
+  it('should render view controls and signal ready', () => {
     const fixture = renderView(
       column([
         control('read-only-table', 'table'),
@@ -262,7 +265,7 @@ describe('KitRenderingTests', () => {
     expect(fixture.componentInstance.readyCount).toBe(1);
   });
 
-  it('defaults the field card layout to columns', () => {
+  it('should default the field card layout to columns', () => {
     const fixture = renderView(column([control('read-only-card', 'card')]));
 
     const root = element(fixture);
@@ -270,7 +273,7 @@ describe('KitRenderingTests', () => {
     expect(root.querySelector('.field-card .field-rows')).toBeNull();
   });
 
-  it('renders the field card in rows layout', () => {
+  it('should render the field card in rows layout', () => {
     const fixture = renderView(column([control('read-only-card', 'card', { layout: 'rows' })]));
 
     const root = element(fixture);

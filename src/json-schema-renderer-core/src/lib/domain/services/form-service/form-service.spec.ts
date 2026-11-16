@@ -63,8 +63,8 @@ const validatedSchema: JsonSchema = {
 
 const createNamedValidator = (
   validatorName: string,
-  create: (args: CustomValidatorArgs) => (value: unknown) => CustomValidationError | null,
-): CustomValidatorToken => Object.assign(create, { validatorName });
+  func: (args: CustomValidatorArgs) => (value: unknown) => CustomValidationError | null,
+): CustomValidatorToken => ({ validatorName, func });
 
 const createError = (code: string, translation: string): CustomValidationError =>
   new CustomValidationError(code, { type: TranslatableType.TranslationKey, translation });
@@ -415,7 +415,7 @@ describe('FormServiceTests', () => {
 
         validated.initialize(formData);
 
-        expect(recording).toHaveBeenCalledWith({
+        expect(recording.func).toHaveBeenCalledWith({
           schema: expect.objectContaining({ type: schemaType }),
           rootSchema: expect.objectContaining({ type: JsonSchemaType.Object }),
           propertyId,
@@ -471,7 +471,7 @@ describe('FormServiceTests', () => {
 
       validated.initialize({ name: 'A', tags: ['b'] });
 
-      expect(recording).not.toHaveBeenCalled();
+      expect(recording.func).not.toHaveBeenCalled();
       expect(validated.getError('name')).toBeNull();
       expect((validated.getForm().get('tags') as FormArray).validator).toBeNull();
     });

@@ -3,8 +3,10 @@
   <select
     [id]="selectId()"
     class="form-select"
+    [class.is-invalid]="isInvalid()"
     [formControl]="control()"
-    [attr.aria-describedby]="helpText() ? helpId() : null"
+    [attr.aria-describedby]="describedBy()"
+    [attr.aria-invalid]="isInvalid() ? true : null"
   >
     <option [ngValue]="null" disabled>{{ placeholder() }}</option>
     @for (choice of choices(); track $index) {
@@ -13,5 +15,12 @@
   </select>
   @if (helpText()) {
     <div [id]="helpId()" class="form-text">{{ helpText() }}</div>
+  }
+  @if (isInvalid()) {
+    <div [id]="errorId()" class="invalid-feedback">
+      @for (error of controlErrors(); track error.type) {
+        <div>{{ error.message.translation }}</div>
+      }
+    </div>
   }
 </div>

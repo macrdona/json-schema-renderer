@@ -1,0 +1,226 @@
+import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { FormControl, FormGroup } from '@angular/forms';
+import {
+  ControlElement,
+  ControlReadyApi,
+  CustomValidationError,
+  ElementType,
+  FormControlStatuses,
+  FormDataApi,
+  SchemaApi,
+  TranslatableType,
+} from '@macrdona/json-schema-renderer-core';
+import { Subject } from 'rxjs';
+import { type Mocked, vi } from 'vitest';
+import { Checkbox } from './checkbox';
+
+describe('CheckboxTests', () => {
+  let fixture: ComponentFixture<Checkbox>;
+  let formDataApi: Mocked<FormDataApi>;
+  let schemaApi: Mocked<SchemaApi>;
+  let controlReadyApi: Mocked<ControlReadyApi>;
+  let statusChanges$: Subject<string>;
+
+  const controlId = 'agree';
+
+  const buildError = (type: string, translation: string): CustomValidationError =>
+    new CustomValidationError(type, { type: TranslatableType.TranslationKey, translation });
+
+  const render = (
+    config: {
+      options?: Record<string, unknown>;
+      value?: boolean;
+      errors?: CustomValidationError[];
+    } = {},
+  ): FormControl => {
+    const control = new FormControl(config.value ?? false);
+    formDataApi.getForm.mockReturnValue(new FormGroup({ [controlId]: control }));
+    const element: ControlElement = {
+      elementType: ElementType.Control,
+      controlId,
+      controlSelector: Checkbox.controlSelector,
+      options: config.options,
+    };
+    fixture = TestBed.createComponent(Checkbox);
+    fixture.componentRef.setInput('uiElement', element);
+    fixture.detectChanges();
+
+    if (config.errors) {
+      formDataApi.getErrors.mockReturnValue(config.errors);
+      statusChanges$.next(FormControlStatuses.Invalid);
+      fixture.detectChanges();
+    }
+
+    return control;
+  };
+
+  const query = <T extends Element>(selector: string): T | null =>
+    (fixture.nativeElement as HTMLElement).querySelector<T>(selector);
+
+  beforeEach(async () => {
+    statusChanges$ = new Subject<string>();
+    formDataApi = {
+      hasControl: vi.fn().mockReturnValue(true),
+      getForm: vi.fn(),
+      getErrors: vi.fn().mockReturnValue([]),
+      statusChanges: vi.fn().mockReturnValue(statusChanges$),
+    } as unknown as Mocked<FormDataApi>;
+    schemaApi = {
+      validateElementOptions: vi.fn(),
+    } as unknown as Mocked<SchemaApi>;
+    controlReadyApi = {
+      markReady: vi.fn(),
+    } as unknown as Mocked<ControlReadyApi>;
+
+    await TestBed.configureTestingModule({
+      imports: [Checkbox],
+      schemas: [NO_ERRORS_SCHEMA],
+      providers: [
+        { provide: FormDataApi, useValue: formDataApi },
+        { provide: SchemaApi, useValue: schemaApi },
+        { provide: ControlReadyApi, useValue: controlReadyApi },
+      ],
+    }).compileComponents();
+  });
+
+  describe('ngAfterViewInit', () => {
+    it('should mark the control ready with the control id', () => {
+      render();
+
+      expect(controlReadyApi.markReady).toHaveBeenCalledWith(controlId);
+    });
+  });
+
+  it('should render the checkbox using the control id', () => {
+    render();
+
+    const input = query<HTMLInputElement>('input');
+
+    expect(input?.id).toBe(controlId);
+    expect(input?.type).toBe('checkbox');
+  });
+
+  it('should default the label to the control id when no label option is provided', () => {
+    render();
+
+    expect(query('label')?.textContent?.trim()).toBe(controlId);
+    expect(query('label')?.getAttribute('for')).toBe(controlId);
+  });
+
+  it('should render the label option when provided', () => {
+    render({ options: { label: 'I agree' } });
+
+    expect(query('label')?.textContent?.trim()).toBe('I agree');
+  });
+
+  test.each([{ value: true }, { value: false }])(
+    'should reflect the form control value $value in the checkbox',
+    ({ value }) => {
+      render({ value });
+
+      expect(query<HTMLInputElement>('input')?.checked).toBe(value);
+    },
+  );
+
+  it('should write checkbox changes to the form control', () => {
+    const control = render();
+    const input = query<HTMLInputElement>('input') as HTMLInputElement;
+
+    input.checked = true;
+    input.dispatchEvent(new Event('change'));
+
+    expect(control.value).toBe(true);
+  });
+
+  it('should render the help text when provided', () => {
+    render({ options: { helpText: 'Required to continue' } });
+
+    expect(query(`#${controlId}-help`)?.textContent?.trim()).toBe('Required to continue');
+  });
+
+  it('should not render the help text when it is empty', () => {
+    render({ options: { helpText: '' } });
+
+    expect(query(`#${controlId}-help`)).toBeNull();
+  });
+
+  it('should not render errors when the control is valid', () => {
+    render();
+
+    const input = query('input');
+
+    expect(query(`#${controlId}-error`)).toBeNull();
+    expect(input?.classList.contains('is-invalid')).toBe(false);
+    expect(input?.hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  it('should flag the checkbox as invalid when the control is invalid', () => {
+    render({ errors: [buildError('required', 'You must accept.')] });
+
+    const input = query('input');
+
+    expect(input?.classList.contains('is-invalid')).toBe(true);
+    expect(input?.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('should render the error container with the error id', () => {
+    render({ errors: [buildError('required', 'You must accept.')] });
+
+    const error = query(`#${controlId}-error`);
+
+    expect(error).not.toBeNull();
+    expect(error?.classList.contains('invalid-feedback')).toBe(true);
+  });
+
+  it('should render every error message', () => {
+    render({
+      errors: [buildError('required', 'You must accept.'), buildError('const', 'Must be true.')],
+    });
+
+    const messages = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll(`#${controlId}-error > div`),
+    ).map((node) => node.textContent?.trim());
+
+    expect(messages).toEqual(['You must accept.', 'Must be true.']);
+  });
+
+  it('should remove the errors when the control becomes valid', () => {
+    render({ errors: [buildError('required', 'You must accept.')] });
+
+    statusChanges$.next(FormControlStatuses.Valid);
+    fixture.detectChanges();
+
+    expect(query(`#${controlId}-error`)).toBeNull();
+    expect(query('input')?.hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  test.each([
+    { helpText: undefined, invalid: false, expected: null },
+    { helpText: 'Help', invalid: false, expected: `${controlId}-help` },
+    { helpText: undefined, invalid: true, expected: `${controlId}-error` },
+    { helpText: 'Help', invalid: true, expected: `${controlId}-help ${controlId}-error` },
+  ])(
+    'should set aria-describedby to $expected when helpText is $helpText and invalid is $invalid',
+    ({ helpText, invalid, expected }) => {
+      render({
+        options: helpText ? { helpText } : undefined,
+        errors: invalid ? [buildError('required', 'You must accept.')] : undefined,
+      });
+
+      expect(query('input')?.getAttribute('aria-describedby')).toBe(expected);
+    },
+  );
+
+  it('should validate the element options against the options schema', () => {
+    const options = { label: 'I agree' };
+
+    render({ options });
+
+    expect(schemaApi.validateElementOptions).toHaveBeenCalledWith(
+      Checkbox.controlSelector,
+      fixture.componentInstance.optionsSchema,
+      options,
+    );
+  });
+});
