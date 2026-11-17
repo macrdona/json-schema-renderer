@@ -114,6 +114,25 @@ describe('SchemaServiceTests', () => {
       });
     });
 
+    it('should throw when the same instance id is initialized again', () => {
+      service.initialize(instanceId, validDefinition);
+
+      expect(() => service.initialize(instanceId, validDefinition)).toThrow(
+        new JsonSchemaRendererError(
+          `Schemas for instance "${instanceId}" have already been initialized.`,
+        ),
+      );
+    });
+
+    it('should allow initializing the same instance id again after clear', () => {
+      service.initialize(instanceId, validDefinition);
+      service.clear(instanceId);
+
+      service.initialize(instanceId, validDefinition);
+
+      expect(service.getDataSchema(instanceId)).toEqual(validDefinition.jsonSchema);
+    });
+
     it('should accept optional supplemental and view model schemas', () => {
       service.initialize(instanceId, {
         ...validDefinition,
@@ -294,6 +313,51 @@ describe('SchemaServiceTests', () => {
       expect(action).toThrow(SchemaValidationError);
       expect(action).toThrow('[json-schema-renderer] options(text-input) /label must be string');
     });
+
+    it('should validate options independently for different selectors', () => {
+      const textSchema = {
+        type: JsonSchemaType.Object,
+        properties: { label: { type: JsonSchemaType.String } },
+        additionalProperties: false,
+      };
+      const numberSchema = {
+        type: JsonSchemaType.Object,
+        properties: { max: { type: JsonSchemaType.Number } },
+        additionalProperties: false,
+      };
+
+      service.validateElementOptions('text-input', textSchema, { label: 'Name' });
+      service.validateElementOptions('number-input', numberSchema, { max: 10 });
+
+      expect(() => service.validateElementOptions('text-input', textSchema, { max: 10 })).toThrow(
+        SchemaValidationError,
+      );
+      expect(() =>
+        service.validateElementOptions('number-input', numberSchema, { label: 'Name' }),
+      ).toThrow(SchemaValidationError);
+      expect(() =>
+        service.validateElementOptions('text-input', textSchema, { label: 'Other' }),
+      ).not.toThrow();
+      expect(() =>
+        service.validateElementOptions('number-input', numberSchema, { max: 20 }),
+      ).not.toThrow();
+    });
+
+    it('should not cache a validator when the options schema is invalid', () => {
+      const invalidSchema = { type: 'not-a-type' } as never;
+      const validSchema = {
+        type: JsonSchemaType.Object,
+        properties: { label: { type: JsonSchemaType.String } },
+      };
+
+      const invalidAttempt = (): void =>
+        service.validateElementOptions('text-input', invalidSchema, { label: 'Name' });
+      const validAttempt = (): void =>
+        service.validateElementOptions('text-input', validSchema, { label: 'Name' });
+
+      expect(invalidAttempt).toThrow(SchemaValidationError);
+      expect(validAttempt).not.toThrow();
+    });
   });
 
   describe('getPropertySchema', () => {
@@ -350,6 +414,59 @@ describe('SchemaServiceTests', () => {
 
       expect(() => service.getPropertySchema(instanceId, 'missing.path')).toThrow(
         new JsonSchemaRendererError('Unable to find property schema for "missing.path".'),
+      );
+    });
+
+    it('should throw when schemas are not initialized for the instance id', () => {
+      expect(() => service.getPropertySchema(instanceId, 'personalInfo.firstName')).toThrow(
+        new JsonSchemaRendererError('Schemas have not been initialized.'),
+      );
+    });
+
+    it('should throw when the instance id was cleared', () => {
+      service.initialize(instanceId, definition);
+      service.clear(instanceId);
+
+      expect(() => service.getPropertySchema(instanceId, 'personalInfo')).toThrow(
+        new JsonSchemaRendererError('Schemas have not been initialized.'),
+      );
+    });
+
+    test.each([
+      { propertyId: 'personalInfo.firstName.extra' },
+      { propertyId: 'personalInfo.lastName' },
+      { propertyId: 'unknown' },
+    ])('should throw when "$propertyId" is not declared in the schema', ({ propertyId }) => {
+      service.initialize(instanceId, definition);
+
+      expect(() => service.getPropertySchema(instanceId, propertyId)).toThrow(
+        new JsonSchemaRendererError(`Unable to find property schema for "${propertyId}".`),
+      );
+    });
+
+    test.each([
+      { propertyId: '' },
+      { propertyId: '.a' },
+      { propertyId: 'a..b' },
+      { propertyId: '1a' },
+    ])('should throw when "$propertyId" is not a valid property id', ({ propertyId }) => {
+      service.initialize(instanceId, definition);
+
+      expect(() => service.getPropertySchema(instanceId, propertyId)).toThrow(
+        new JsonSchemaRendererError(`Property id "${propertyId}" is invalid.`),
+      );
+    });
+
+    it('should resolve property schemas against the requested instance id only', () => {
+      const otherInstanceId = 'instance-2';
+      service.initialize(instanceId, definition);
+      service.initialize(otherInstanceId, validDefinition);
+
+      expect(service.getPropertySchema(otherInstanceId, 'firstName')).toEqual({
+        type: JsonSchemaType.String,
+      });
+      expect(() => service.getPropertySchema(otherInstanceId, 'personalInfo')).toThrow(
+        new JsonSchemaRendererError('Unable to find property schema for "personalInfo".'),
       );
     });
   });

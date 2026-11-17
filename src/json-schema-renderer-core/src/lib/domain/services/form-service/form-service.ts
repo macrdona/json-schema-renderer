@@ -3,11 +3,25 @@ import {
   FormArray,
   FormControl,
   FormGroup,
+  type AbstractControl,
   type FormControlStatus,
   type ValidationErrors,
+  type ValidatorFn,
 } from '@angular/forms';
 import { type Observable } from 'rxjs';
-import { JsonSchema, JsonSchemaRendererError, JsonSchemaType } from '../../models';
+import { FormSubmitStatus, FormValidationErrorKey } from '../../constants';
+import {
+  CustomValidationError,
+  ExternalValidationError,
+  FormSubmitControlError,
+  FormSubmitResult,
+  CustomValidatorToken,
+  JsonSchema,
+  JsonSchemaRendererError,
+  JsonSchemaType,
+} from '../../models';
+import { CUSTOM_VALIDATORS_TOKENS } from '../../tokens';
+import { LoggerService } from '../logger-service/logger-service';
 import { SchemaService } from '../schema-service/schema-service';
 import { SchemaUtils } from '../schema-utils/schema-utils';
 import { SystemConfigurationService } from '../system-configuration-service/system-configuration-service';
@@ -34,12 +48,19 @@ const NotFormArrayMessage = (controlId: string): string =>
   `Control id "${controlId}" is not a form array.`;
 const MissingControlMessage = (controlId: string): string =>
   `Control id "${controlId}" was not found as a form control or form array.`;
+const ExternalErrorOmittedWarning = (controlId: string): string =>
+  `External validation error for control id "${controlId}" was omitted because no matching form control or form array was found.`;
+const PropertyPathSeparator = '.';
+const EmptyString = '';
 
 @Injectable()
 export class FormService {
   private readonly schemaService = inject(SchemaService);
   private readonly schemaUtils = inject(SchemaUtils);
   private readonly systemConfigurationService = inject(SystemConfigurationService);
+  private readonly logger = inject(LoggerService);
+  private readonly validators = inject(CUSTOM_VALIDATORS_TOKENS, { optional: true }) as
+    readonly CustomValidatorToken[] | null;
 
   private form: FormGroup | null = null;
 
@@ -59,7 +80,7 @@ export class FormService {
       throw new JsonSchemaRendererError(ObjectParseMessage);
     }
 
-    this.form = this.buildGroup(rootSchema, resolved, source);
+    this.form = this.buildGroup(rootSchema, resolved, source, EmptyString);
   }
 
   updateArrayValue(controlId: string, index: number, value: unknown): void {
@@ -70,6 +91,7 @@ export class FormService {
       rootSchema,
       this.arrayItemSchema(rootSchema, controlId),
       value,
+      controlId,
     );
     array.markAsDirty();
     replacement.markAsDirty();
@@ -83,6 +105,7 @@ export class FormService {
       rootSchema,
       this.arrayItemSchema(rootSchema, controlId),
       value,
+      controlId,
     );
     array.markAsDirty();
     control.markAsDirty();
@@ -133,6 +156,10 @@ export class FormService {
     return this.getControl(controlId).errors;
   }
 
+  getErrors(controlId: string): CustomValidationError[] {
+    return this.readCustomErrors(this.getControl(controlId).errors);
+  }
+
   valueChanges(controlId: string): Observable<unknown> {
     return this.getControl(controlId).valueChanges as Observable<unknown>;
   }
@@ -173,13 +200,19 @@ export class FormService {
     return this.form as FormGroup;
   }
 
-  private buildGroup(rootSchema: JsonSchema, schema: JsonSchema, value: unknown): FormGroup {
+  private buildGroup(
+    rootSchema: JsonSchema,
+    schema: JsonSchema,
+    value: unknown,
+    propertyIdPrefix: string,
+  ): FormGroup {
     const data = this.readObjectValue(rootSchema, schema, value);
     const controls: Record<string, FormControl | FormGroup | FormArray> = {};
 
     for (const [key, propertySchema] of Object.entries(schema.properties ?? {})) {
       const childValue = Object.prototype.hasOwnProperty.call(data, key) ? data[key] : undefined;
-      controls[key] = this.buildProperty(rootSchema, propertySchema, childValue);
+      const propertyId = this.joinPropertyId(propertyIdPrefix, key);
+      controls[key] = this.buildProperty(rootSchema, propertySchema, childValue, propertyId);
     }
 
     return new FormGroup(controls);
@@ -206,7 +239,12 @@ export class FormService {
     return value;
   }
 
-  private buildArray(rootSchema: JsonSchema, schema: JsonSchema, value: unknown): FormArray {
+  private buildArray(
+    rootSchema: JsonSchema,
+    schema: JsonSchema,
+    value: unknown,
+    propertyId: string,
+  ): FormArray {
     const entries = this.readArrayValue(rootSchema, schema, value);
     const itemSchema = this.resolveItemsSchema(rootSchema, schema);
     const itemType = this.schemaUtils.getPropertyType(itemSchema);
@@ -218,7 +256,8 @@ export class FormService {
     }
 
     return new FormArray(
-      entries.map((entry) => this.createArrayItem(rootSchema, itemSchema, entry)),
+      entries.map((entry) => this.createArrayItem(rootSchema, itemSchema, entry, propertyId)),
+      { validators: this.createValidators(rootSchema, schema, propertyId) },
     );
   }
 
@@ -226,15 +265,18 @@ export class FormService {
     rootSchema: JsonSchema,
     itemSchema: JsonSchema,
     value: unknown,
+    arrayPropertyId: string,
   ): FormControl | FormGroup {
     const resolved = this.schemaUtils.resolveSchema(rootSchema, itemSchema);
     const type = this.schemaUtils.getPropertyType(resolved);
 
     if (type === JsonSchemaType.Object) {
-      return this.buildGroup(rootSchema, resolved, value);
+      return this.buildGroup(rootSchema, resolved, value, arrayPropertyId);
     }
 
-    return new FormControl(this.schemaUtils.parseValue(rootSchema, resolved, value));
+    return new FormControl(this.schemaUtils.parseValue(rootSchema, resolved, value), {
+      validators: this.createValidators(rootSchema, resolved, arrayPropertyId),
+    });
   }
 
   private assertArrayItemIsValid(rootSchema: JsonSchema, itemSchema: JsonSchema): void {
@@ -307,21 +349,143 @@ export class FormService {
     rootSchema: JsonSchema,
     schema: JsonSchema,
     value: unknown,
+    propertyId: string,
   ): FormControl | FormGroup | FormArray {
     const resolved = this.schemaUtils.resolveSchema(rootSchema, schema);
     const type = this.schemaUtils.getPropertyType(resolved);
 
     if (type === JsonSchemaType.Object) {
-      return this.buildGroup(rootSchema, resolved, value);
+      return this.buildGroup(rootSchema, resolved, value, propertyId);
     }
 
     if (type === JsonSchemaType.Array) {
-      return this.buildArray(rootSchema, resolved, value);
+      return this.buildArray(rootSchema, resolved, value, propertyId);
     }
 
     const parsed =
       value === undefined ? null : this.schemaUtils.parseValue(rootSchema, resolved, value);
-    return new FormControl(parsed);
+    return new FormControl(parsed, {
+      validators: this.createValidators(rootSchema, resolved, propertyId),
+    });
+  }
+
+  private createValidators(
+    rootSchema: JsonSchema,
+    schema: JsonSchema,
+    propertyId: string,
+  ): ValidatorFn[] {
+    if (!this.systemConfigurationService.getEnableFormDataValidation()) {
+      return [];
+    }
+
+    const validators = this.validators ?? [];
+    if (validators.length === 0) {
+      return [];
+    }
+
+    const customValidators = validators.map((validator) =>
+      validator.func({
+        schema,
+        rootSchema,
+        propertyId,
+      }),
+    );
+
+    return [
+      (control: AbstractControl): ValidationErrors | null => {
+        const customValidationErrors: CustomValidationError[] = [];
+        for (const customValidator of customValidators) {
+          const error = customValidator(control.value);
+          if (error !== null) {
+            customValidationErrors.push(error);
+          }
+        }
+
+        if (customValidationErrors.length === 0) {
+          return null;
+        }
+
+        return { [FormValidationErrorKey.CustomValidationErrors]: customValidationErrors };
+      },
+    ];
+  }
+
+  private collectErrors(control: AbstractControl, path: string): FormSubmitControlError[] {
+    const errors: FormSubmitControlError[] = [];
+
+    if (control instanceof FormControl || control instanceof FormArray) {
+      for (const error of this.readCustomErrors(control.errors)) {
+        errors.push({ controlId: path, error });
+      }
+    }
+
+    if (control instanceof FormGroup) {
+      for (const [key, child] of Object.entries(control.controls)) {
+        errors.push(...this.collectErrors(child, this.joinPropertyId(path, key)));
+      }
+      return errors;
+    }
+
+    if (control instanceof FormArray) {
+      control.controls.forEach((child, index) => {
+        errors.push(...this.collectErrors(child, this.joinIndexedPropertyId(path, index)));
+      });
+    }
+
+    return errors;
+  }
+
+  private readCustomErrors(errors: ValidationErrors | null): CustomValidationError[] {
+    if (errors === null) {
+      return [];
+    }
+
+    const value = errors[FormValidationErrorKey.CustomValidationErrors];
+    if (!Array.isArray(value)) {
+      return [];
+    }
+
+    return value.filter(
+      (entry): entry is CustomValidationError => entry instanceof CustomValidationError,
+    );
+  }
+
+  private cleanupValue(value: unknown): unknown {
+    if (this.isEmptyValue(value)) {
+      return undefined;
+    }
+
+    if (Array.isArray(value)) {
+      return value
+        .map((entry) => this.cleanupValue(entry))
+        .filter((entry) => !this.isEmptyValue(entry));
+    }
+
+    if (!this.isPlainObject(value)) {
+      return value;
+    }
+
+    const result: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value)) {
+      const cleaned = this.cleanupValue(entry);
+      if (!this.isEmptyValue(cleaned)) {
+        result[key] = cleaned;
+      }
+    }
+
+    return result;
+  }
+
+  private isEmptyValue(value: unknown): boolean {
+    return value === null || value === undefined || value === EmptyString;
+  }
+
+  private joinPropertyId(prefix: string, key: string): string {
+    return prefix.length === 0 ? key : `${prefix}${PropertyPathSeparator}${key}`;
+  }
+
+  private joinIndexedPropertyId(prefix: string, index: number): string {
+    return prefix.length === 0 ? String(index) : `${prefix}${PropertyPathSeparator}${index}`;
   }
 
   private parsePropertyValue(rootSchema: JsonSchema, propertyId: string, value: unknown): unknown {
@@ -373,5 +537,59 @@ export class FormService {
 
   private isPlainObject(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
+  }
+
+  applyExternalErrors(errors: readonly ExternalValidationError[]): void {
+    const errorsByControl = new Map<FormControl | FormArray, CustomValidationError[]>();
+
+    for (const entry of errors) {
+      const control = this.findExternalErrorControl(entry.controlId);
+      if (control === null) {
+        this.logger.warn(ExternalErrorOmittedWarning(entry.controlId));
+        continue;
+      }
+
+      errorsByControl.set(control, [...(errorsByControl.get(control) ?? []), entry.error]);
+    }
+
+    for (const [control, controlErrors] of errorsByControl) {
+      control.setErrors({ [FormValidationErrorKey.CustomValidationErrors]: controlErrors });
+      control.markAsTouched();
+    }
+  }
+
+  private findExternalErrorControl(controlId: string): FormControl | FormArray | null {
+    if (!this.schemaUtils.isValidIndexedPropertyId(controlId)) {
+      return null;
+    }
+
+    const control = this.getForm().get(controlId);
+    return control instanceof FormControl || control instanceof FormArray ? control : null;
+  }
+
+  submit(): FormSubmitResult {
+    const form = this.getForm();
+    form.updateValueAndValidity({ emitEvent: false });
+    form.markAllAsTouched();
+
+    if (form.invalid) {
+      return {
+        status: FormSubmitStatus.Invalid,
+        errors: this.collectErrors(form, EmptyString),
+      };
+    }
+
+    const data = form.getRawValue() as Record<string, unknown>;
+    if (this.systemConfigurationService.getEnableFormDataCleanup()) {
+      return {
+        status: FormSubmitStatus.Valid,
+        data: this.cleanupValue(data) as Record<string, unknown>,
+      };
+    }
+
+    return {
+      status: FormSubmitStatus.Valid,
+      data,
+    };
   }
 }

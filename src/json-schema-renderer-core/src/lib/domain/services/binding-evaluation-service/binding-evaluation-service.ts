@@ -57,6 +57,8 @@ const BindingExecutionErrorMessage = (
   `Failed to process binding ${bindingId} for control "${controlId}": ${
     error instanceof Error ? error.message : String(error)
   }`;
+const AlreadyRegisteredMessage = 'View model bindings have already been registered.';
+const AlreadyStartedMessage = 'View model bindings have already been started.';
 
 @Injectable()
 export class BindingEvaluationService {
@@ -72,8 +74,16 @@ export class BindingEvaluationService {
   private nextBindingId = 1;
   private readonly initialBindings: RegisteredBinding[] = [];
   private readonly watchBindings = new Map<string, RegisteredBinding[]>();
+  private registered = false;
+  private started = false;
 
   register(schema: ViewModelSchema | undefined): void {
+    if (this.registered) {
+      throw new JsonSchemaRendererError(AlreadyRegisteredMessage);
+    }
+
+    this.registered = true;
+
     if (schema === undefined) {
       return;
     }
@@ -115,6 +125,11 @@ export class BindingEvaluationService {
   }
 
   start(): void {
+    if (this.started) {
+      throw new JsonSchemaRendererError(AlreadyStartedMessage);
+    }
+
+    this.started = true;
     this.startWatchers();
     this.executeInitialBindings();
   }

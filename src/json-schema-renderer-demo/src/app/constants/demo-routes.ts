@@ -4,6 +4,7 @@ export const DemoRoute = {
   EmptyForm: 'empty-form',
   PartialForm: 'partial-form',
   ControlActions: 'control-actions',
+  FormValidation: 'form-validation',
 } as const;
 
 export type DemoRoute = (typeof DemoRoute)[keyof typeof DemoRoute];
@@ -14,6 +15,7 @@ export const DemoRoutePath = {
   EmptyForm: `/${DemoRoute.EmptyForm}`,
   PartialForm: `/${DemoRoute.PartialForm}`,
   ControlActions: `/${DemoRoute.ControlActions}`,
+  FormValidation: `/${DemoRoute.FormValidation}`,
 } as const;
 
 export const DemoPageTitle = {
@@ -23,6 +25,7 @@ export const DemoPageTitle = {
   EmptyForm: 'Empty form',
   PartialForm: 'Partial form',
   ControlActions: 'Control actions',
+  FormValidation: 'Form validation',
 } as const;
 
 export const DemoNavLabel = {
@@ -31,4 +34,5 @@ export const DemoNavLabel = {
   EmptyForm: 'Empty form',
   PartialForm: 'Partial form',
   ControlActions: 'Control actions',
+  FormValidation: 'Form validation',
 } as const;

@@ -1,0 +1,264 @@
+import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { FormControl, FormGroup } from '@angular/forms';
+import {
+  ControlElement,
+  ControlReadyApi,
+  CustomValidationError,
+  ElementType,
+  FormControlStatuses,
+  FormDataApi,
+  SchemaApi,
+  SystemConfigurationApi,
+  TranslatableType,
+} from '@macrdona/json-schema-renderer-core';
+import { Subject } from 'rxjs';
+import { type Mocked, vi } from 'vitest';
+import { TextInput } from './text-input';
+import { TextInputType } from './text-input-type';
+
+describe('TextInputTests', () => {
+  let fixture: ComponentFixture<TextInput>;
+  let formDataApi: Mocked<FormDataApi>;
+  let schemaApi: Mocked<SchemaApi>;
+  let systemConfigurationApi: Mocked<SystemConfigurationApi>;
+  let controlReadyApi: Mocked<ControlReadyApi>;
+  let statusChanges$: Subject<string>;
+
+  const controlId = 'name';
+
+  const buildError = (type: string, translation: string): CustomValidationError =>
+    new CustomValidationError(type, { type: TranslatableType.TranslationKey, translation });
+
+  const render = (
+    config: {
+      options?: Record<string, unknown>;
+      value?: string | null;
+      errors?: CustomValidationError[];
+    } = {},
+  ): FormControl => {
+    const control = new FormControl(config.value ?? null);
+    formDataApi.getForm.mockReturnValue(new FormGroup({ [controlId]: control }));
+    const element: ControlElement = {
+      elementType: ElementType.Control,
+      controlId,
+      controlSelector: TextInput.controlSelector,
+      options: config.options,
+    };
+    fixture = TestBed.createComponent(TextInput);
+    fixture.componentRef.setInput('uiElement', element);
+    fixture.detectChanges();
+
+    if (config.errors) {
+      formDataApi.getErrors.mockReturnValue(config.errors);
+      control.setErrors({ invalid: true });
+      control.markAsTouched();
+      fixture.detectChanges();
+    }
+
+    return control;
+  };
+
+  const query = <T extends Element>(selector: string): T | null =>
+    (fixture.nativeElement as HTMLElement).querySelector<T>(selector);
+
+  beforeEach(async () => {
+    statusChanges$ = new Subject<string>();
+    formDataApi = {
+      hasControl: vi.fn().mockReturnValue(true),
+      getForm: vi.fn(),
+      getErrors: vi.fn().mockReturnValue([]),
+      statusChanges: vi.fn().mockReturnValue(statusChanges$),
+    } as unknown as Mocked<FormDataApi>;
+    schemaApi = {
+      validateElementOptions: vi.fn(),
+    } as unknown as Mocked<SchemaApi>;
+    systemConfigurationApi = {
+      getLanguageCode: vi.fn().mockReturnValue('en'),
+    } as unknown as Mocked<SystemConfigurationApi>;
+    controlReadyApi = {
+      markReady: vi.fn(),
+    } as unknown as Mocked<ControlReadyApi>;
+
+    await TestBed.configureTestingModule({
+      imports: [TextInput],
+      schemas: [NO_ERRORS_SCHEMA],
+      providers: [
+        { provide: FormDataApi, useValue: formDataApi },
+        { provide: SchemaApi, useValue: schemaApi },
+        { provide: ControlReadyApi, useValue: controlReadyApi },
+        { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
+      ],
+    }).compileComponents();
+  });
+
+  describe('ngAfterViewInit', () => {
+    it('should mark the control ready with the control id', () => {
+      render();
+
+      expect(controlReadyApi.markReady).toHaveBeenCalledWith(controlId);
+    });
+  });
+
+  it('should render the input using the control id', () => {
+    render();
+
+    const input = query<HTMLInputElement>('input');
+
+    expect(input?.id).toBe(controlId);
+    expect(input?.type).toBe('text');
+  });
+
+  it('should default the label to the control id when no label option is provided', () => {
+    render();
+
+    expect(query('label')?.textContent?.trim()).toBe(controlId);
+    expect(query('label')?.getAttribute('for')).toBe(controlId);
+  });
+
+  it('should render the label option when provided', () => {
+    render({ options: { label: 'Full name' } });
+
+    expect(query('label')?.textContent?.trim()).toBe('Full name');
+  });
+
+  it('should reflect the form control value in the input', () => {
+    render({ value: 'Ada' });
+
+    expect(query<HTMLInputElement>('input')?.value).toBe('Ada');
+  });
+
+  it('should write input changes to the form control', () => {
+    const control = render();
+    const input = query<HTMLInputElement>('input') as HTMLInputElement;
+
+    input.value = 'Grace';
+    input.dispatchEvent(new Event('input'));
+
+    expect(control.value).toBe('Grace');
+  });
+
+  it('should render a static number input when the type option is number', () => {
+    render({ options: { type: TextInputType.Number } });
+
+    expect(query<HTMLInputElement>('input')?.type).toBe('number');
+  });
+
+  it('should write number input changes as numbers', () => {
+    const control = render({ options: { type: TextInputType.Number }, value: null });
+    const input = query<HTMLInputElement>('input') as HTMLInputElement;
+
+    input.value = '22';
+    input.dispatchEvent(new Event('input'));
+
+    expect(control.value).toBe(22);
+  });
+
+  it('should render the placeholder option when provided', () => {
+    render({ options: { placeholder: 'Type here' } });
+
+    expect(query('input')?.getAttribute('placeholder')).toBe('Type here');
+  });
+
+  it('should omit the placeholder attribute when no placeholder option is provided', () => {
+    render();
+
+    expect(query('input')?.hasAttribute('placeholder')).toBe(false);
+  });
+
+  it('should render the help text when provided', () => {
+    render({ options: { helpText: 'Your legal name' } });
+
+    const help = query(`#${controlId}-help`);
+
+    expect(help?.textContent?.trim()).toBe('Your legal name');
+  });
+
+  it('should not render the help text when it is empty', () => {
+    render({ options: { helpText: '' } });
+
+    expect(query(`#${controlId}-help`)).toBeNull();
+  });
+
+  it('should not render errors when the control is valid', () => {
+    render();
+
+    const input = query('input');
+
+    expect(query(`#${controlId}-error`)).toBeNull();
+    expect(input?.classList.contains('is-invalid')).toBe(false);
+    expect(input?.hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  it('should flag the input as invalid when the control is invalid', () => {
+    render({ errors: [buildError('required', 'This field is required.')] });
+
+    const input = query('input');
+
+    expect(input?.classList.contains('is-invalid')).toBe(true);
+    expect(input?.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('should render the error container with the error id', () => {
+    render({ errors: [buildError('required', 'This field is required.')] });
+
+    const error = query(`#${controlId}-error`);
+
+    expect(error).not.toBeNull();
+    expect(error?.classList.contains('invalid-feedback')).toBe(true);
+  });
+
+  it('should render every error message', () => {
+    render({
+      errors: [
+        buildError('required', 'This field is required.'),
+        buildError('minLength', 'Too short.'),
+      ],
+    });
+
+    const messages = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll(`#${controlId}-error > div`),
+    ).map((node) => node.textContent?.trim());
+
+    expect(messages).toEqual(['This field is required.', 'Too short.']);
+  });
+
+  it('should remove the errors when the control becomes valid', () => {
+    const control = render({ errors: [buildError('required', 'This field is required.')] });
+
+    control.setErrors(null);
+    fixture.detectChanges();
+
+    expect(query(`#${controlId}-error`)).toBeNull();
+    expect(query('input')?.hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  test.each([
+    { helpText: undefined, invalid: false, expected: null },
+    { helpText: 'Help', invalid: false, expected: `${controlId}-help` },
+    { helpText: undefined, invalid: true, expected: `${controlId}-error` },
+    { helpText: 'Help', invalid: true, expected: `${controlId}-help ${controlId}-error` },
+  ])(
+    'should set aria-describedby to $expected when helpText is $helpText and invalid is $invalid',
+    ({ helpText, invalid, expected }) => {
+      render({
+        options: helpText ? { helpText } : undefined,
+        errors: invalid ? [buildError('required', 'This field is required.')] : undefined,
+      });
+
+      expect(query('input')?.getAttribute('aria-describedby')).toBe(expected);
+    },
+  );
+
+  it('should validate the element options against the options schema', () => {
+    const options = { label: 'Full name' };
+
+    render({ options });
+
+    expect(schemaApi.validateElementOptions).toHaveBeenCalledWith(
+      TextInput.controlSelector,
+      fixture.componentInstance.optionsSchema,
+      options,
+    );
+  });
+});

@@ -1,10 +1,26 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { type Mocked, vi } from 'vitest';
-import { BindingType, ControlAction, JsonSchemaRendererError } from '../../models';
+import { TriggerEvent } from '../../constants';
+import {
+  BindingType,
+  ControlAction,
+  ControlActionBinding,
+  JsonSchemaRendererError,
+} from '../../models';
 import { FormService } from '../form-service/form-service';
 import { LoggerService } from '../logger-service/logger-service';
 import { ControlActionService } from './control-action-service';
+
+const buildBinding = (
+  action: ControlAction,
+  payload?: Record<string, unknown>,
+): ControlActionBinding => ({
+  type: BindingType.ControlAction,
+  action,
+  payload,
+  rule: { trigger: { event: TriggerEvent.OnInit }, condition: { const: true } },
+});
 
 describe('ControlActionServiceTests', () => {
   let service: ControlActionService;
@@ -192,22 +208,185 @@ describe('ControlActionServiceTests', () => {
           },
           'corr-1',
         ),
-      ).toThrow(JsonSchemaRendererError);
+      ).toThrow(new JsonSchemaRendererError('Control action setValue requires a payload value.'));
     });
 
-    it('should throw when copyValue is missing a payload controlId', () => {
-      expect(() =>
-        service.execute(
-          'name',
-          {
-            type: BindingType.ControlAction,
-            action: ControlAction.CopyValue,
-            payload: {},
-            rule: { trigger: { event: 'onInit' }, condition: { const: true } },
-          },
-          'corr-1',
-        ),
-      ).toThrow(JsonSchemaRendererError);
+    it('should throw when setValue has a payload without a value', () => {
+      const binding = buildBinding(ControlAction.SetValue, {});
+
+      expect(() => service.execute('name', binding, 'corr-1')).toThrow(
+        new JsonSchemaRendererError('Control action setValue requires a payload value.'),
+      );
+      expect(formService.updateValue).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      { payload: undefined },
+      { payload: {} },
+      { payload: { controlId: '' } },
+      { payload: { controlId: 12 } },
+      { payload: { controlId: null } },
+    ])('should throw when copyValue has an invalid payload $payload', ({ payload }) => {
+      const binding = buildBinding(ControlAction.CopyValue, payload);
+
+      expect(() => service.execute('name', binding, 'corr-1')).toThrow(
+        new JsonSchemaRendererError('Control action copyValue requires a payload controlId.'),
+      );
+      expect(formService.getValue).not.toHaveBeenCalled();
+    });
+
+    it('should throw with the action name when the action is unsupported', () => {
+      const binding = buildBinding('explode' as ControlAction);
+
+      expect(() => service.execute('name', binding, 'corr-1')).toThrow(
+        new JsonSchemaRendererError('Unsupported control action "explode".'),
+      );
+    });
+
+    it('should update the control with null when setValue payload is null', () => {
+      formService.isFormControl.mockReturnValue(true);
+      const binding = buildBinding(ControlAction.SetValue, { value: null });
+
+      service.execute('name', binding, 'corr-1');
+
+      expect(formService.updateValue).toHaveBeenCalledWith('name', null);
+      expect(logger.warn).not.toHaveBeenCalled();
+    });
+
+    test.each([{ value: 0 }, { value: false }, { value: '' }, { value: 42 }, { value: true }])(
+      'should update the control with the falsy or primitive value $value',
+      ({ value }) => {
+        formService.isFormControl.mockReturnValue(true);
+        const binding = buildBinding(ControlAction.SetValue, { value });
+
+        service.execute('name', binding, 'corr-1');
+
+        expect(formService.updateValue).toHaveBeenCalledWith('name', value);
+      },
+    );
+
+    test.each([{ value: { nested: true } }, { value: {} }])(
+      'should warn and not update when setValue payload is the object $value',
+      ({ value }) => {
+        formService.isFormControl.mockReturnValue(true);
+        const binding = buildBinding(ControlAction.SetValue, { value });
+
+        service.execute('name', binding, 'corr-obj');
+
+        expect(logger.warn).toHaveBeenCalledWith(
+          'Unable to setValue on "name" because it is not a form control.',
+          'corr-obj',
+        );
+        expect(formService.updateValue).not.toHaveBeenCalled();
+      },
+    );
+
+    test.each([
+      { value: [{ a: 1 }] },
+      { value: ['a', { a: 1 }] },
+      { value: [['nested']] },
+      { value: [undefined] },
+    ])(
+      'should warn and not update when setValue payload is the non-primitive array $value',
+      ({ value }) => {
+        formService.isFormArrayOfControls.mockReturnValue(true);
+        const binding = buildBinding(ControlAction.SetValue, { value });
+
+        service.execute('tags', binding, 'corr-arr');
+
+        expect(logger.warn).toHaveBeenCalledWith(
+          'Unable to setValue on "tags" because it is not a form array of form controls.',
+          'corr-arr',
+        );
+        expect(formService.updateValue).not.toHaveBeenCalled();
+        expect(formService.clearValue).not.toHaveBeenCalled();
+        expect(formService.addArrayValue).not.toHaveBeenCalled();
+      },
+    );
+
+    it('should clear the array and add nothing when setValue payload is an empty array', () => {
+      formService.isFormArrayOfControls.mockReturnValue(true);
+      const binding = buildBinding(ControlAction.SetValue, { value: [] });
+
+      service.execute('tags', binding, 'corr-1');
+
+      expect(formService.clearValue).toHaveBeenCalledWith('tags');
+      expect(formService.addArrayValue).not.toHaveBeenCalled();
+      expect(logger.warn).not.toHaveBeenCalled();
+    });
+
+    it('should not call updateValue when setting an array of primitives', () => {
+      formService.isFormArrayOfControls.mockReturnValue(true);
+      const binding = buildBinding(ControlAction.SetValue, { value: [1, null, true] });
+
+      service.execute('tags', binding, 'corr-1');
+
+      expect(formService.addArrayValue).toHaveBeenNthCalledWith(1, 'tags', 1);
+      expect(formService.addArrayValue).toHaveBeenNthCalledWith(2, 'tags', null);
+      expect(formService.addArrayValue).toHaveBeenNthCalledWith(3, 'tags', true);
+      expect(formService.updateValue).not.toHaveBeenCalled();
+    });
+
+    it('should route a copied array through the array value path', () => {
+      formService.getValue.mockReturnValue(['a', 'b']);
+      formService.isFormArrayOfControls.mockReturnValue(true);
+      const binding = buildBinding(ControlAction.CopyValue, { controlId: 'sourceTags' });
+
+      service.execute('targetTags', binding, 'corr-1');
+
+      expect(formService.getValue).toHaveBeenCalledWith('sourceTags');
+      expect(formService.clearValue).toHaveBeenCalledWith('targetTags');
+      expect(formService.addArrayValue).toHaveBeenNthCalledWith(1, 'targetTags', 'a');
+      expect(formService.addArrayValue).toHaveBeenNthCalledWith(2, 'targetTags', 'b');
+      expect(formService.updateValue).not.toHaveBeenCalled();
+    });
+
+    it('should warn when a copied array targets a control that is not a form array', () => {
+      formService.getValue.mockReturnValue(['a']);
+      formService.isFormArrayOfControls.mockReturnValue(false);
+      const binding = buildBinding(ControlAction.CopyValue, { controlId: 'sourceTags' });
+
+      service.execute('name', binding, 'corr-copy');
+
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Unable to setValue on "name" because it is not a form array of form controls.',
+        'corr-copy',
+      );
+      expect(formService.clearValue).not.toHaveBeenCalled();
+    });
+
+    it('should warn and not update when a copied value is an object', () => {
+      formService.getValue.mockReturnValue({ nested: true });
+      formService.isFormControl.mockReturnValue(true);
+      const binding = buildBinding(ControlAction.CopyValue, { controlId: 'source' });
+
+      service.execute('target', binding, 'corr-copy');
+
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Unable to setValue on "target" because it is not a form control.',
+        'corr-copy',
+      );
+      expect(formService.updateValue).not.toHaveBeenCalled();
+    });
+
+    it('should throw when the copied source value is undefined', () => {
+      formService.getValue.mockReturnValue(undefined);
+      const binding = buildBinding(ControlAction.CopyValue, { controlId: 'source' });
+
+      expect(() => service.execute('target', binding, 'corr-1')).toThrow(
+        new JsonSchemaRendererError('Control action setValue requires a payload value.'),
+      );
+      expect(formService.updateValue).not.toHaveBeenCalled();
+    });
+
+    it('should copy a null source value onto the target control', () => {
+      formService.getValue.mockReturnValue(null);
+      formService.isFormControl.mockReturnValue(true);
+      const binding = buildBinding(ControlAction.CopyValue, { controlId: 'source' });
+
+      service.execute('target', binding, 'corr-1');
+
+      expect(formService.updateValue).toHaveBeenCalledWith('target', null);
     });
   });
 });

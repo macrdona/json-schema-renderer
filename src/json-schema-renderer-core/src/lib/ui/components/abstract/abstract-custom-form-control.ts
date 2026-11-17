@@ -1,6 +1,17 @@
-import { AfterViewInit, Directive, effect, inject, input } from '@angular/core';
-import { ControlElement, JsonSchema, JsonSchemaRendererError } from '../../../domain/models';
-import { ControlReadyService, FormDataApi, SchemaService } from '../../../domain/services';
+import { AfterViewInit, computed, Directive, effect, inject, input, signal } from '@angular/core';
+import { StatusChangeEvent, TouchedChangeEvent } from '@angular/forms';
+import {
+  CustomValidationError,
+  ControlElement,
+  JsonSchema,
+  JsonSchemaRendererError,
+} from '../../../domain/models';
+import {
+  ControlReadyApi,
+  FormDataApi,
+  SchemaApi,
+  SystemConfigurationApi,
+} from '../../../domain/services';
 
 const MissingControlMessage = (controlId: string): string =>
   `Control id "${controlId}" was not found as a form control or form array.`;
@@ -11,10 +22,14 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
 
   abstract readonly optionsSchema: JsonSchema;
 
-  readonly formDataApi = inject(FormDataApi);
-  protected readonly controlReadyService = inject(ControlReadyService);
+  protected readonly formDataApi = inject(FormDataApi);
+  protected readonly controlReadyApi = inject(ControlReadyApi);
+  protected readonly schemaApi = inject(SchemaApi);
+  private readonly systemConfigurationApi = inject(SystemConfigurationApi);
 
-  private readonly schemaService = inject(SchemaService);
+  protected readonly languageCode = computed(() => this.systemConfigurationApi.getLanguageCode());
+  protected readonly controlErrors = signal<CustomValidationError[]>([]);
+  protected readonly isInvalid = computed(() => this.controlErrors().length > 0);
 
   constructor() {
     effect(() => {
@@ -23,7 +38,7 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
         return;
       }
 
-      this.schemaService.validateElementOptions(
+      this.schemaApi.validateElementOptions(
         element.controlSelector,
         this.optionsSchema,
         element.options,
@@ -36,10 +51,36 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
         throw new JsonSchemaRendererError(MissingControlMessage(controlId));
       }
     });
+
+    effect((onCleanup) => {
+      const controlId = this.uiElement().controlId;
+      if (!this.formDataApi.hasControl(controlId)) {
+        return;
+      }
+
+      const control = this.formDataApi.getForm().get(controlId);
+      if (control === null) {
+        return;
+      }
+
+      const syncErrors = (): void => {
+        const shouldShow = control.invalid && control.touched;
+        this.controlErrors.set(shouldShow ? this.formDataApi.getErrors(controlId) : []);
+      };
+
+      syncErrors();
+
+      const subscription = control.events.subscribe((event) => {
+        if (event instanceof StatusChangeEvent || event instanceof TouchedChangeEvent) {
+          syncErrors();
+        }
+      });
+      onCleanup(() => subscription.unsubscribe());
+    });
   }
 
   ngAfterViewInit(): void {
-    this.controlReadyService.markReady(this.uiElement().controlId);
+    this.controlReadyApi.markReady(this.uiElement().controlId);
   }
 
   private hasOptions(

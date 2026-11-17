@@ -3,24 +3,42 @@ export {
   ConditionOperator,
   ControlAction,
   ElementType,
+  FormControlStatuses,
+  FormSubmitStatus,
+  FormValidationErrorKey,
   JsonSchemaType,
   LogLevel,
   RenderType,
+  TranslatableType,
   TriggerEvent,
 } from './lib/domain';
-export { JsonSchemaRendererError, SchemaValidationError } from './lib/domain';
+export {
+  CustomValidationError,
+  JsonSchemaRendererError,
+  SchemaValidationError,
+} from './lib/domain';
 export type {
   CompoundCondition,
   ContentElement,
   ControlActionBinding,
   ControlElement,
+  CustomValidatorFn,
   ElementChangeBinding,
   ElementChangeEvent,
+  ExternalValidationError,
+  ExternalValidationErrors,
   FormDefinition,
+  FormSubmitControlError,
+  FormSubmitResult,
+  CustomValidatorArgs,
+  CustomValidatorToken,
   JsonSchema,
   LayoutElement,
   SimpleCondition,
   SystemConfiguration,
+  Translatable,
+  TranslationKey,
+  TranslationObject,
   UiSchema,
   ViewDefinition,
   ViewModelBinding,
@@ -31,11 +49,15 @@ export type {
   ViewModelTrigger,
 } from './lib/domain';
 export {
-  ControlReadyService,
+  ControlReadyApi,
+  CUSTOM_VALIDATORS_TOKENS,
+  DefaultTranslationService,
   ElementChangeApi,
   FormDataApi,
   SchemaApi,
   SchemaUtils,
+  SystemConfigurationApi,
+  TranslationService,
   ViewDataApi,
 } from './lib/domain';
 export {
@@ -56,4 +78,4 @@ export type {
   CustomLayoutToken,
   CustomViewControlToken,
 } from './lib/ui';
-export { JsonSchemaForm, JsonSchemaView, UiElementMap } from './lib/ui';
+export { JsonSchemaForm, JsonSchemaView, TranslatePipe, UiElementMap } from './lib/ui';

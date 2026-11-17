@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import {
   AbstractCustomFormControl,
   JsonSchema,
   JsonSchemaType,
+  TranslatePipe,
 } from '@macrdona/json-schema-renderer-core';
 import { readOptionalString, readString, readStringArray } from '../../shared';
 
@@ -11,7 +12,7 @@ const DEFAULT_CHOICES: readonly string[] = ['Option 1', 'Option 2'];
 
 @Component({
   selector: 'jsr-radio-group',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, TranslatePipe],
   templateUrl: './radio-group.html',
   styleUrl: './radio-group.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -30,6 +31,7 @@ export class RadioGroup extends AbstractCustomFormControl {
 
   protected readonly groupId = computed(() => this.uiElement().controlId);
   protected readonly helpId = computed(() => `${this.groupId()}-help`);
+  protected readonly errorId = computed(() => `${this.groupId()}-error`);
   protected readonly label = computed(() =>
     readString(this.uiElement().options, 'label', this.uiElement().controlId),
   );
@@ -39,5 +41,17 @@ export class RadioGroup extends AbstractCustomFormControl {
   protected readonly choices = computed(() =>
     readStringArray(this.uiElement().options, 'choices', DEFAULT_CHOICES),
   );
-  protected readonly form = computed(() => this.formDataApi.getForm());
+  protected readonly control = computed(
+    () => this.formDataApi.getForm().get(this.uiElement().controlId) as FormControl,
+  );
+  protected readonly describedBy = computed(() => {
+    const ids: string[] = [];
+    if (this.helpText()) {
+      ids.push(this.helpId());
+    }
+    if (this.isInvalid()) {
+      ids.push(this.errorId());
+    }
+    return ids.length > 0 ? ids.join(' ') : null;
+  });
 }

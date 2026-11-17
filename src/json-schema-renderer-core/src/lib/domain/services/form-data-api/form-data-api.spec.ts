@@ -3,6 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup } from '@angular/forms';
 import { of } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
+import { TranslatableType } from '../../constants';
+import { CustomValidationError } from '../../models';
 import { FormService } from '../form-service/form-service';
 import { FormDataApi } from './form-data-api';
 
@@ -19,6 +21,7 @@ describe('FormDataApiTests', () => {
       isFormArrayOfControls: vi.fn(),
       getValue: vi.fn(),
       getError: vi.fn(),
+      getErrors: vi.fn(),
       valueChanges: vi.fn(),
       statusChanges: vi.fn(),
       updateValue: vi.fn(),
@@ -29,6 +32,7 @@ describe('FormDataApiTests', () => {
       addArrayValue: vi.fn(),
       removeArrayValue: vi.fn(),
       getForm: vi.fn(),
+      applyExternalErrors: vi.fn(),
     } as unknown as Mocked<FormService>;
 
     await TestBed.configureTestingModule({
@@ -81,6 +85,21 @@ describe('FormDataApiTests', () => {
 
       expect(service.getError('name')).toEqual({ required: true });
       expect(formService.getError).toHaveBeenCalledWith('name');
+    });
+  });
+
+  describe('getErrors', () => {
+    it('should delegate to FormService', () => {
+      const errors = [
+        new CustomValidationError('required', {
+          type: TranslatableType.TranslationKey,
+          translation: 'Required.',
+        }),
+      ];
+      formService.getErrors.mockReturnValue(errors);
+
+      expect(service.getErrors('name')).toEqual(errors);
+      expect(formService.getErrors).toHaveBeenCalledWith('name');
     });
   });
 
@@ -166,6 +185,24 @@ describe('FormDataApiTests', () => {
 
       expect(service.getForm()).toBe(form);
       expect(formService.getForm).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('applyExternalErrors', () => {
+    it('should delegate to FormService', () => {
+      const errors = [
+        {
+          controlId: 'name',
+          error: {
+            type: 'server',
+            message: { type: TranslatableType.TranslationKey, translation: 'Nope' },
+          },
+        },
+      ];
+
+      service.applyExternalErrors(errors);
+
+      expect(formService.applyExternalErrors).toHaveBeenCalledWith(errors);
     });
   });
 });

@@ -59,6 +59,22 @@ describe('LoggerServiceTests', () => {
       expect(errorSpy).toHaveBeenCalledOnce();
       expect(errorSpy.mock.calls[0]![0]).toBe('[json-schema-renderer] [corr-1] boom');
     });
+
+    test.each([
+      { level: LogLevel.Error, logs: true },
+      { level: LogLevel.Warn, logs: true },
+      { level: LogLevel.Debug, logs: true },
+      { level: LogLevel.Trace, logs: true },
+    ])('should log only to console.error at level $level: $logs', ({ level, logs }) => {
+      systemConfigurationService.getLogLevel.mockReturnValue(level);
+
+      service.error('message');
+
+      expect(errorSpy).toHaveBeenCalledTimes(logs ? 1 : 0);
+      expect(warnSpy).not.toHaveBeenCalled();
+      expect(infoSpy).not.toHaveBeenCalled();
+      expect(debugSpy).not.toHaveBeenCalled();
+    });
   });
 
   describe('warn', () => {
@@ -86,6 +102,22 @@ describe('LoggerServiceTests', () => {
       service.warn('careful');
 
       expect(warnSpy).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      { level: LogLevel.Error, logs: false },
+      { level: LogLevel.Warn, logs: true },
+      { level: LogLevel.Debug, logs: true },
+      { level: LogLevel.Trace, logs: true },
+    ])('should log only to console.warn at level $level: $logs', ({ level, logs }) => {
+      systemConfigurationService.getLogLevel.mockReturnValue(level);
+
+      service.warn('message');
+
+      expect(warnSpy).toHaveBeenCalledTimes(logs ? 1 : 0);
+      expect(errorSpy).not.toHaveBeenCalled();
+      expect(infoSpy).not.toHaveBeenCalled();
+      expect(debugSpy).not.toHaveBeenCalled();
     });
   });
 
@@ -115,6 +147,22 @@ describe('LoggerServiceTests', () => {
 
       expect(infoSpy).not.toHaveBeenCalled();
     });
+
+    test.each([
+      { level: LogLevel.Error, logs: false },
+      { level: LogLevel.Warn, logs: false },
+      { level: LogLevel.Debug, logs: true },
+      { level: LogLevel.Trace, logs: true },
+    ])('should log only to console.info at level $level: $logs', ({ level, logs }) => {
+      systemConfigurationService.getLogLevel.mockReturnValue(level);
+
+      service.debug('message');
+
+      expect(infoSpy).toHaveBeenCalledTimes(logs ? 1 : 0);
+      expect(errorSpy).not.toHaveBeenCalled();
+      expect(warnSpy).not.toHaveBeenCalled();
+      expect(debugSpy).not.toHaveBeenCalled();
+    });
   });
 
   describe('trace', () => {
@@ -142,6 +190,22 @@ describe('LoggerServiceTests', () => {
       service.trace('fine-grained');
 
       expect(debugSpy).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      { level: LogLevel.Error, logs: false },
+      { level: LogLevel.Warn, logs: false },
+      { level: LogLevel.Debug, logs: false },
+      { level: LogLevel.Trace, logs: true },
+    ])('should log only to console.debug at level $level: $logs', ({ level, logs }) => {
+      systemConfigurationService.getLogLevel.mockReturnValue(level);
+
+      service.trace('message');
+
+      expect(debugSpy).toHaveBeenCalledTimes(logs ? 1 : 0);
+      expect(errorSpy).not.toHaveBeenCalled();
+      expect(warnSpy).not.toHaveBeenCalled();
+      expect(infoSpy).not.toHaveBeenCalled();
     });
   });
 });

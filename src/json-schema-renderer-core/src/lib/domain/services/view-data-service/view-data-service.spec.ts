@@ -70,6 +70,15 @@ describe('ViewDataServiceTests', () => {
       expect(service.getValue('name')).toBeUndefined();
     });
 
+    it('should throw when initialized again', () => {
+      service.initialize({ name: 'Ada' });
+
+      expect(() => service.initialize({ name: 'Grace' })).toThrow(
+        new JsonSchemaRendererError('View data has already been initialized.'),
+      );
+      expect(service.getValue('name')).toBe('Ada');
+    });
+
     it('should throw when a value cannot be parsed', () => {
       expect(() => service.initialize({ summary: [{ amount: 'bad' }] })).toThrow(
         new JsonSchemaRendererError('Unable to parse value as number.'),

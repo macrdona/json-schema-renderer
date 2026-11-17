@@ -18,4 +18,8 @@ export class SchemaApi {
       propertyId,
     );
   }
+
+  validateElementOptions(selector: string, optionsSchema: JsonSchema, options: unknown): void {
+    this.schemaService.validateElementOptions(selector, optionsSchema, options);
+  }
 }

@@ -1,14 +1,37 @@
 <div class="mb-3">
   <label [attr.for]="inputId()" class="form-label">{{ label() }}</label>
-  <input
-    [id]="inputId()"
-    type="text"
-    class="form-control"
-    [formControl]="control()"
-    [attr.placeholder]="placeholder() || null"
-    [attr.aria-describedby]="helpText() ? helpId() : null"
-  />
+  <!-- Static type="number" so Angular selects NumberValueAccessor (dynamic [type] keeps string values). -->
+  @if (isNumberInput()) {
+    <input
+      [id]="inputId()"
+      type="number"
+      class="form-control"
+      [class.is-invalid]="isInvalid()"
+      [formControl]="control()"
+      [attr.placeholder]="placeholder() || null"
+      [attr.aria-describedby]="describedBy()"
+      [attr.aria-invalid]="isInvalid() ? true : null"
+    />
+  } @else {
+    <input
+      [id]="inputId()"
+      [type]="inputType()"
+      class="form-control"
+      [class.is-invalid]="isInvalid()"
+      [formControl]="control()"
+      [attr.placeholder]="placeholder() || null"
+      [attr.aria-describedby]="describedBy()"
+      [attr.aria-invalid]="isInvalid() ? true : null"
+    />
+  }
   @if (helpText()) {
     <div [id]="helpId()" class="form-text">{{ helpText() }}</div>
+  }
+  @if (isInvalid()) {
+    <div [id]="errorId()" class="invalid-feedback">
+      @for (error of controlErrors(); track error.type) {
+        <div>{{ error.message | translate: languageCode() }}</div>
+      }
+    </div>
   }
 </div>

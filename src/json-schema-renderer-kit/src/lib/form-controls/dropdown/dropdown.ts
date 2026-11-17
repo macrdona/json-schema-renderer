@@ -4,6 +4,7 @@ import {
   AbstractCustomFormControl,
   JsonSchema,
   JsonSchemaType,
+  TranslatePipe,
 } from '@macrdona/json-schema-renderer-core';
 import { readOptionalString, readString, readStringArray } from '../../shared';
 
@@ -11,7 +12,7 @@ const DEFAULT_CHOICES: readonly string[] = ['Option 1', 'Option 2'];
 
 @Component({
   selector: 'jsr-dropdown',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, TranslatePipe],
   templateUrl: './dropdown.html',
   styleUrl: './dropdown.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,6 +32,7 @@ export class Dropdown extends AbstractCustomFormControl {
 
   protected readonly selectId = computed(() => this.uiElement().controlId);
   protected readonly helpId = computed(() => `${this.selectId()}-help`);
+  protected readonly errorId = computed(() => `${this.selectId()}-error`);
   protected readonly label = computed(() =>
     readString(this.uiElement().options, 'label', this.uiElement().controlId),
   );
@@ -46,4 +48,14 @@ export class Dropdown extends AbstractCustomFormControl {
   protected readonly control = computed(
     () => this.formDataApi.getForm().get(this.uiElement().controlId) as FormControl,
   );
+  protected readonly describedBy = computed(() => {
+    const ids: string[] = [];
+    if (this.helpText()) {
+      ids.push(this.helpId());
+    }
+    if (this.isInvalid()) {
+      ids.push(this.errorId());
+    }
+    return ids.length > 0 ? ids.join(' ') : null;
+  });
 }

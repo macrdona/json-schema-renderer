@@ -14,6 +14,7 @@ import { RenderType, SystemConfiguration, ViewDefinition } from '../../../domain
 import {
   BindingEvaluationService,
   ConditionEvaluationService,
+  ControlReadyApi,
   ControlReadyService,
   ElementChangeApi,
   ElementChangeService,
@@ -21,6 +22,7 @@ import {
   SchemaApi,
   SchemaService,
   SupplementalDataService,
+  SystemConfigurationApi,
   SystemConfigurationService,
   ViewDataApi,
   ViewDataService,
@@ -34,9 +36,11 @@ import { UiElementMap } from '../ui-element-map/ui-element-map';
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     SystemConfigurationService,
+    SystemConfigurationApi,
     LoggerService,
     SchemaApi,
     ControlReadyService,
+    ControlReadyApi,
     SupplementalDataService,
     ViewDataService,
     ViewDataApi,

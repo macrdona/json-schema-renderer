@@ -10,6 +10,7 @@ export {
   UiElementMap,
   UiLayoutMap,
 } from './components';
+export { TranslatePipe } from './pipes';
 export { ElementRegistryService } from './services';
 export {
   CUSTOM_CONTENTS_TOKENS,

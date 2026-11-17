@@ -22,6 +22,10 @@ test.describe('Demo landing', () => {
     await page.getByRole('link', { name: 'Control actions' }).first().click();
     await expect(page).toHaveURL(/\/control-actions$/);
     await expect(page.getByRole('heading', { name: 'Control actions', level: 1 })).toBeVisible();
+
+    await page.getByRole('link', { name: 'Form validation' }).first().click();
+    await expect(page).toHaveURL(/\/form-validation$/);
+    await expect(page.getByRole('heading', { name: 'Form validation', level: 1 })).toBeVisible();
   });
 });
 

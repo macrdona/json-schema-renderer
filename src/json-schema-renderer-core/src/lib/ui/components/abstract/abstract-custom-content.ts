@@ -1,6 +1,6 @@
-import { Directive, effect, inject, input } from '@angular/core';
+import { computed, Directive, effect, inject, input } from '@angular/core';
 import { ContentElement, JsonSchema } from '../../../domain/models';
-import { SchemaService } from '../../../domain/services';
+import { SchemaApi, SystemConfigurationApi } from '../../../domain/services';
 
 @Directive()
 export abstract class AbstractCustomContent {
@@ -8,7 +8,10 @@ export abstract class AbstractCustomContent {
 
   abstract readonly optionsSchema: JsonSchema;
 
-  private readonly schemaService = inject(SchemaService);
+  protected readonly schemaApi = inject(SchemaApi);
+  private readonly systemConfigurationApi = inject(SystemConfigurationApi);
+
+  protected readonly languageCode = computed(() => this.systemConfigurationApi.getLanguageCode());
 
   constructor() {
     effect(() => {
@@ -17,7 +20,7 @@ export abstract class AbstractCustomContent {
         return;
       }
 
-      this.schemaService.validateElementOptions(
+      this.schemaApi.validateElementOptions(
         element.contentSelector,
         this.optionsSchema,
         element.options,

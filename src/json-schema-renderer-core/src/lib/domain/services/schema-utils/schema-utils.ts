@@ -6,6 +6,7 @@ const FALSE_STRING = 'false';
 const DEFINITIONS_SEGMENT = 'definitions';
 const LOCAL_REF_PREFIX = '#/';
 const PropertyIdPattern = /^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)*$/;
+const IndexedPropertyIdPattern = /^[A-Za-z][A-Za-z0-9_-]*(\.([A-Za-z][A-Za-z0-9_-]*|\d+))*$/;
 const UnsupportedRefMessage = (ref: string): string =>
   `Only local definition $ref lookups are supported: ${ref}`;
 const UnresolvedRefMessage = (ref: string): string => `Unable to resolve $ref: ${ref}`;
@@ -103,6 +104,10 @@ export class SchemaUtils {
 
   isValidPropertyId(propertyId: string): boolean {
     return PropertyIdPattern.test(propertyId);
+  }
+
+  isValidIndexedPropertyId(propertyId: string): boolean {
+    return IndexedPropertyIdPattern.test(propertyId);
   }
 
   private parseResolvedValue(rootSchema: JsonSchema, schema: JsonSchema, value: unknown): unknown {

@@ -1,0 +1,267 @@
+import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { FormControl, FormGroup } from '@angular/forms';
+import {
+  ControlElement,
+  ControlReadyApi,
+  CustomValidationError,
+  ElementType,
+  FormControlStatuses,
+  FormDataApi,
+  SchemaApi,
+  SystemConfigurationApi,
+  TranslatableType,
+} from '@macrdona/json-schema-renderer-core';
+import { Subject } from 'rxjs';
+import { type Mocked, vi } from 'vitest';
+import { Dropdown } from './dropdown';
+
+describe('DropdownTests', () => {
+  let fixture: ComponentFixture<Dropdown>;
+  let formDataApi: Mocked<FormDataApi>;
+  let schemaApi: Mocked<SchemaApi>;
+  let systemConfigurationApi: Mocked<SystemConfigurationApi>;
+  let controlReadyApi: Mocked<ControlReadyApi>;
+  let statusChanges$: Subject<string>;
+
+  const controlId = 'country';
+
+  const buildError = (type: string, translation: string): CustomValidationError =>
+    new CustomValidationError(type, { type: TranslatableType.TranslationKey, translation });
+
+  const render = (
+    config: {
+      options?: Record<string, unknown>;
+      value?: string | null;
+      errors?: CustomValidationError[];
+    } = {},
+  ): FormControl => {
+    const control = new FormControl(config.value ?? null);
+    formDataApi.getForm.mockReturnValue(new FormGroup({ [controlId]: control }));
+    const element: ControlElement = {
+      elementType: ElementType.Control,
+      controlId,
+      controlSelector: Dropdown.controlSelector,
+      options: config.options,
+    };
+    fixture = TestBed.createComponent(Dropdown);
+    fixture.componentRef.setInput('uiElement', element);
+    fixture.detectChanges();
+
+    if (config.errors) {
+      formDataApi.getErrors.mockReturnValue(config.errors);
+      control.setErrors({ invalid: true });
+      control.markAsTouched();
+      fixture.detectChanges();
+    }
+
+    return control;
+  };
+
+  const query = <T extends Element>(selector: string): T | null =>
+    (fixture.nativeElement as HTMLElement).querySelector<T>(selector);
+
+  const optionTexts = (): (string | undefined)[] =>
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('option')).map((option) =>
+      option.textContent?.trim(),
+    );
+
+  beforeEach(async () => {
+    statusChanges$ = new Subject<string>();
+    formDataApi = {
+      hasControl: vi.fn().mockReturnValue(true),
+      getForm: vi.fn(),
+      getErrors: vi.fn().mockReturnValue([]),
+      statusChanges: vi.fn().mockReturnValue(statusChanges$),
+    } as unknown as Mocked<FormDataApi>;
+    schemaApi = {
+      validateElementOptions: vi.fn(),
+    } as unknown as Mocked<SchemaApi>;
+    systemConfigurationApi = {
+      getLanguageCode: vi.fn().mockReturnValue('en'),
+    } as unknown as Mocked<SystemConfigurationApi>;
+    controlReadyApi = {
+      markReady: vi.fn(),
+    } as unknown as Mocked<ControlReadyApi>;
+
+    await TestBed.configureTestingModule({
+      imports: [Dropdown],
+      schemas: [NO_ERRORS_SCHEMA],
+      providers: [
+        { provide: FormDataApi, useValue: formDataApi },
+        { provide: SchemaApi, useValue: schemaApi },
+        { provide: ControlReadyApi, useValue: controlReadyApi },
+        { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
+      ],
+    }).compileComponents();
+  });
+
+  describe('ngAfterViewInit', () => {
+    it('should mark the control ready with the control id', () => {
+      render();
+
+      expect(controlReadyApi.markReady).toHaveBeenCalledWith(controlId);
+    });
+  });
+
+  it('should render the select using the control id', () => {
+    render();
+
+    expect(query<HTMLSelectElement>('select')?.id).toBe(controlId);
+  });
+
+  it('should default the label to the control id when no label option is provided', () => {
+    render();
+
+    expect(query('label')?.textContent?.trim()).toBe(controlId);
+    expect(query('label')?.getAttribute('for')).toBe(controlId);
+  });
+
+  it('should render the label option when provided', () => {
+    render({ options: { label: 'Country' } });
+
+    expect(query('label')?.textContent?.trim()).toBe('Country');
+  });
+
+  it('should render the default placeholder and choices when no options are provided', () => {
+    render();
+
+    expect(optionTexts()).toEqual(['Choose an option', 'Option 1', 'Option 2']);
+  });
+
+  it('should render the custom placeholder and choices when provided', () => {
+    render({ options: { placeholder: 'Pick one', choices: ['Peru', 'Chile', 'Brazil'] } });
+
+    expect(optionTexts()).toEqual(['Pick one', 'Peru', 'Chile', 'Brazil']);
+  });
+
+  it('should render only the placeholder when choices is empty', () => {
+    render({ options: { choices: [] } });
+
+    expect(optionTexts()).toEqual(['Choose an option']);
+  });
+
+  it('should fall back to the default choices when choices are not strings', () => {
+    render({ options: { choices: [1, 2] } });
+
+    expect(optionTexts()).toEqual(['Choose an option', 'Option 1', 'Option 2']);
+  });
+
+  it('should render the placeholder option as disabled', () => {
+    render();
+
+    expect(query<HTMLOptionElement>('option')?.disabled).toBe(true);
+  });
+
+  it('should reflect the form control value in the select', () => {
+    render({ options: { choices: ['Peru', 'Chile'] }, value: 'Chile' });
+
+    const selected = query<HTMLSelectElement>('select')?.selectedOptions[0];
+
+    expect(selected?.textContent?.trim()).toBe('Chile');
+  });
+
+  it('should write select changes to the form control', () => {
+    const control = render({ options: { choices: ['Peru', 'Chile'] } });
+    const select = query<HTMLSelectElement>('select') as HTMLSelectElement;
+
+    select.selectedIndex = 1;
+    select.dispatchEvent(new Event('change'));
+
+    expect(control.value).toBe('Peru');
+  });
+
+  it('should render the help text when provided', () => {
+    render({ options: { helpText: 'Where you live' } });
+
+    expect(query(`#${controlId}-help`)?.textContent?.trim()).toBe('Where you live');
+  });
+
+  it('should not render the help text when it is empty', () => {
+    render({ options: { helpText: '' } });
+
+    expect(query(`#${controlId}-help`)).toBeNull();
+  });
+
+  it('should not render errors when the control is valid', () => {
+    render();
+
+    const select = query('select');
+
+    expect(query(`#${controlId}-error`)).toBeNull();
+    expect(select?.classList.contains('is-invalid')).toBe(false);
+    expect(select?.hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  it('should flag the select as invalid when the control is invalid', () => {
+    render({ errors: [buildError('required', 'Select a country.')] });
+
+    const select = query('select');
+
+    expect(select?.classList.contains('is-invalid')).toBe(true);
+    expect(select?.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('should render the error container with the error id', () => {
+    render({ errors: [buildError('required', 'Select a country.')] });
+
+    const error = query(`#${controlId}-error`);
+
+    expect(error).not.toBeNull();
+    expect(error?.classList.contains('invalid-feedback')).toBe(true);
+  });
+
+  it('should render every error message', () => {
+    render({
+      errors: [
+        buildError('required', 'Select a country.'),
+        buildError('enum', 'Value is not allowed.'),
+      ],
+    });
+
+    const messages = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll(`#${controlId}-error > div`),
+    ).map((node) => node.textContent?.trim());
+
+    expect(messages).toEqual(['Select a country.', 'Value is not allowed.']);
+  });
+
+  it('should remove the errors when the control becomes valid', () => {
+    const control = render({ errors: [buildError('required', 'Select a country.')] });
+
+    control.setErrors(null);
+    fixture.detectChanges();
+
+    expect(query(`#${controlId}-error`)).toBeNull();
+    expect(query('select')?.hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  test.each([
+    { helpText: undefined, invalid: false, expected: null },
+    { helpText: 'Help', invalid: false, expected: `${controlId}-help` },
+    { helpText: undefined, invalid: true, expected: `${controlId}-error` },
+    { helpText: 'Help', invalid: true, expected: `${controlId}-help ${controlId}-error` },
+  ])(
+    'should set aria-describedby to $expected when helpText is $helpText and invalid is $invalid',
+    ({ helpText, invalid, expected }) => {
+      render({
+        options: helpText ? { helpText } : undefined,
+        errors: invalid ? [buildError('required', 'Select a country.')] : undefined,
+      });
+
+      expect(query('select')?.getAttribute('aria-describedby')).toBe(expected);
+    },
+  );
+
+  it('should validate the element options against the options schema', () => {
+    const options = { label: 'Country' };
+
+    render({ options });
+
+    expect(schemaApi.validateElementOptions).toHaveBeenCalledWith(
+      Dropdown.controlSelector,
+      fixture.componentInstance.optionsSchema,
+      options,
+    );
+  });
+});

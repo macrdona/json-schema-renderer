@@ -1,9 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
-import { FormArray, ReactiveFormsModule } from '@angular/forms';
+import { FormArray, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import {
   AbstractCustomFormControl,
+  CustomValidationError,
+  FormValidationErrorKey,
   JsonSchema,
   JsonSchemaType,
+  TranslatePipe,
 } from '@macrdona/json-schema-renderer-core';
 import { readString } from '../../shared';
 
@@ -19,7 +22,7 @@ const EmptyRow = {
 
 @Component({
   selector: 'jsr-editable-table',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, TranslatePipe],
   templateUrl: './editable-table.html',
   styleUrl: './editable-table.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -39,13 +42,14 @@ export class EditableTable extends AbstractCustomFormControl {
   protected readonly ItemProperty = ItemProperty;
 
   protected readonly tableId = computed(() => this.uiElement().controlId);
+  protected readonly errorId = computed(() => `${this.tableId()}-error`);
   protected readonly caption = computed(() =>
     readString(this.uiElement().options, 'caption', 'Sample rows. Edit any cell.'),
   );
   protected readonly form = computed(() => this.formDataApi.getForm());
   protected readonly rows = computed(() => {
     this.revision();
-    return this.formArray().controls;
+    return this.array().controls;
   });
 
   protected addRow(): void {
@@ -58,7 +62,38 @@ export class EditableTable extends AbstractCustomFormControl {
     this.revision.update((value) => value + 1);
   }
 
-  private formArray(): FormArray {
+  protected cellInvalid(rowIndex: number, property: string): boolean {
+    const row = this.array().at(rowIndex);
+    if (!(row instanceof FormGroup)) {
+      return false;
+    }
+
+    const control = row.get(property);
+    return control?.errors != null && control.touched;
+  }
+
+  protected cellErrors(rowIndex: number, property: string): CustomValidationError[] {
+    const row = this.array().at(rowIndex);
+    if (!(row instanceof FormGroup)) {
+      return [];
+    }
+
+    const control = row.get(property);
+    if (control === null || !control.touched) {
+      return [];
+    }
+
+    const value = control.errors?.[FormValidationErrorKey.CustomValidationErrors];
+    if (!Array.isArray(value)) {
+      return [];
+    }
+
+    return value.filter(
+      (entry): entry is CustomValidationError => entry instanceof CustomValidationError,
+    );
+  }
+
+  private array(): FormArray {
     return this.formDataApi.getForm().get(this.uiElement().controlId) as FormArray;
   }
 }

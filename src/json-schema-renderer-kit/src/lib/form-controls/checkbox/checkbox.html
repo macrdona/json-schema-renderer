@@ -3,11 +3,20 @@
     [id]="inputId()"
     class="form-check-input"
     type="checkbox"
+    [class.is-invalid]="isInvalid()"
     [formControl]="control()"
-    [attr.aria-describedby]="helpText() ? helpId() : null"
+    [attr.aria-describedby]="describedBy()"
+    [attr.aria-invalid]="isInvalid() ? true : null"
   />
   <label class="form-check-label" [attr.for]="inputId()">{{ label() }}</label>
   @if (helpText()) {
     <div [id]="helpId()" class="form-text mt-0">{{ helpText() }}</div>
+  }
+  @if (isInvalid()) {
+    <div [id]="errorId()" class="invalid-feedback">
+      @for (error of controlErrors(); track error.type) {
+        <div>{{ error.message | translate: languageCode() }}</div>
+      }
+    </div>
   }
 </div>

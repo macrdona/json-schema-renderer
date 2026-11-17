@@ -92,6 +92,88 @@ describe('SystemConfigurationServiceTests', () => {
         ),
       ).toThrow(new JsonSchemaRendererError('Invalid logLevel "Verbose".'));
     });
+
+    test.each([
+      { value: 'true' },
+      { value: 'false' },
+      { value: 1 },
+      { value: 0 },
+      { value: {} },
+      { value: [] },
+    ])('should reject non-boolean enableFormDataValidation $value', ({ value }) => {
+      const configuration = {
+        languageCode: 'en',
+        enableFormDataValidation: value,
+      } as unknown as Partial<SystemConfiguration>;
+
+      expect(() => service.initialize(configuration, RenderType.Form)).toThrow(
+        new JsonSchemaRendererError('Invalid enableFormDataValidation value.'),
+      );
+    });
+
+    test.each([
+      { value: 'true' },
+      { value: 'false' },
+      { value: 1 },
+      { value: 0 },
+      { value: {} },
+      { value: [] },
+    ])('should reject non-boolean enableFormDataCleanup $value', ({ value }) => {
+      const configuration = {
+        languageCode: 'en',
+        enableFormDataCleanup: value,
+      } as unknown as Partial<SystemConfiguration>;
+
+      expect(() => service.initialize(configuration, RenderType.Form)).toThrow(
+        new JsonSchemaRendererError('Invalid enableFormDataCleanup value.'),
+      );
+    });
+
+    test.each([{ languageCode: undefined }, { languageCode: null }, { languageCode: 12 }])(
+      'should reject a missing or non-string languageCode $languageCode',
+      ({ languageCode }) => {
+        const configuration = { languageCode } as unknown as Partial<SystemConfiguration>;
+
+        expect(() => service.initialize(configuration, RenderType.Form)).toThrow(
+          new JsonSchemaRendererError(`Invalid languageCode "${String(languageCode)}".`),
+        );
+      },
+    );
+
+    test.each([{ languageCode: 'en' }, { languageCode: 'fil' }, { languageCode: 'zh-Hans-CN' }])(
+      'should accept the languageCode $languageCode',
+      ({ languageCode }) => {
+        service.initialize({ languageCode }, RenderType.Form);
+
+        expect(service.getLanguageCode()).toBe(languageCode);
+      },
+    );
+
+    test.each([
+      { getter: 'getLogLevel' },
+      { getter: 'getLanguageCode' },
+      { getter: 'getEnableFormDataValidation' },
+      { getter: 'getEnableFormDataCleanup' },
+      { getter: 'getRenderType' },
+    ] as const)('should leave $getter uninitialized after a failed initialize', ({ getter }) => {
+      const attempt = (): void => service.initialize({ languageCode: '' }, RenderType.Form);
+
+      expect(attempt).toThrow(new JsonSchemaRendererError('Invalid languageCode "".'));
+      expect(() => service[getter]()).toThrow(
+        new JsonSchemaRendererError('System configuration has not been initialized.'),
+      );
+    });
+
+    it('should throw when initialized again', () => {
+      service.initialize({ languageCode: 'en', logLevel: LogLevel.Debug }, RenderType.Form);
+
+      expect(() => service.initialize({ languageCode: 'es' }, RenderType.View)).toThrow(
+        new JsonSchemaRendererError('System configuration has already been initialized.'),
+      );
+      expect(service.getLanguageCode()).toBe('en');
+      expect(service.getLogLevel()).toBe(LogLevel.Debug);
+      expect(service.getRenderType()).toBe(RenderType.Form);
+    });
   });
 
   describe('getLogLevel', () => {

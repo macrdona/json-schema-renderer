@@ -31,6 +31,8 @@ const SchemaMetaId = {
 const ROOT_INSTANCE_PATH = '(root)';
 const PropertyPathSeparator = '.';
 const UninitializedMessage = 'Schemas have not been initialized.';
+const AlreadyInitializedMessage = (instanceId: string): string =>
+  `Schemas for instance "${instanceId}" have already been initialized.`;
 const ValidatorCompileMessage = 'Failed to compile schema validators.';
 const InvalidPropertyIdMessage = (propertyId: string): string =>
   `Property id "${propertyId}" is invalid.`;
@@ -48,6 +50,10 @@ export class SchemaService {
   private readonly validators = this.compileValidators();
 
   initialize(instanceId: string, definition: FormDefinition | ViewDefinition): void {
+    if (this.dataSchemas.has(instanceId)) {
+      throw new JsonSchemaRendererError(AlreadyInitializedMessage(instanceId));
+    }
+
     this.validateSchema(SchemaName.JsonSchema, definition.jsonSchema, this.validators.jsonSchema);
     this.assertRootObjectType(SchemaName.JsonSchema, definition.jsonSchema);
 

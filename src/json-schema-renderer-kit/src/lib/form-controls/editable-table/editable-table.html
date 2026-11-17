@@ -22,8 +22,17 @@
                 [id]="tableId() + '-item-' + $index"
                 class="form-control"
                 type="text"
+                [class.is-invalid]="cellInvalid($index, ItemProperty.Item)"
                 [formControlName]="ItemProperty.Item"
+                [attr.aria-invalid]="cellInvalid($index, ItemProperty.Item) ? true : null"
               />
+              @if (cellInvalid($index, ItemProperty.Item)) {
+                <div class="invalid-feedback text-start">
+                  @for (error of cellErrors($index, ItemProperty.Item); track error.type) {
+                    <div>{{ error.message | translate: languageCode() }}</div>
+                  }
+                </div>
+              }
             </td>
             <td>
               <label class="visually-hidden" [attr.for]="tableId() + '-qty-' + $index">
@@ -34,8 +43,17 @@
                 class="form-control text-end"
                 type="number"
                 min="1"
+                [class.is-invalid]="cellInvalid($index, ItemProperty.Quantity)"
                 [formControlName]="ItemProperty.Quantity"
+                [attr.aria-invalid]="cellInvalid($index, ItemProperty.Quantity) ? true : null"
               />
+              @if (cellInvalid($index, ItemProperty.Quantity)) {
+                <div class="invalid-feedback text-start">
+                  @for (error of cellErrors($index, ItemProperty.Quantity); track error.type) {
+                    <div>{{ error.message | translate: languageCode() }}</div>
+                  }
+                </div>
+              }
             </td>
             <td class="text-end">
               <button
@@ -67,4 +85,11 @@
       </tbody>
     </table>
   </div>
+  @if (isInvalid()) {
+    <div [id]="errorId()" class="invalid-feedback d-block px-3 pb-2">
+      @for (error of controlErrors(); track error.type) {
+        <div>{{ error.message | translate: languageCode() }}</div>
+      }
+    </div>
+  }
 </div>

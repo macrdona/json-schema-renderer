@@ -1,10 +1,151 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { FormArray, FormControl, FormGroup } from '@angular/forms';
-import { ElementType, JsonSchema, JsonSchemaRendererError, JsonSchemaType } from '../../models';
+import { FormArray, FormControl, FormGroup, type ValidationErrors } from '@angular/forms';
+import { vi } from 'vitest';
+import {
+  FormSubmitStatus,
+  FormValidationErrorKey,
+  LogLevel,
+  TranslatableType,
+} from '../../constants';
+import {
+  CustomValidationError,
+  ElementType,
+  JsonSchema,
+  JsonSchemaRendererError,
+  JsonSchemaType,
+  RenderType,
+  type CustomValidatorArgs,
+  type CustomValidatorToken,
+} from '../../models';
+import { CUSTOM_VALIDATORS_TOKENS } from '../../tokens';
+import { LoggerService } from '../logger-service/logger-service';
 import { SchemaService } from '../schema-service/schema-service';
 import { SystemConfigurationService } from '../system-configuration-service/system-configuration-service';
 import { FormService } from './form-service';
+
+const validatedSchema: JsonSchema = {
+  type: JsonSchemaType.Object,
+  properties: {
+    name: { type: JsonSchemaType.String, minLength: 2 },
+    profile: {
+      type: JsonSchemaType.Object,
+      properties: {
+        city: { type: JsonSchemaType.String, minLength: 3 },
+      },
+    },
+    tags: {
+      type: JsonSchemaType.Array,
+      items: { type: JsonSchemaType.String, minLength: 2 },
+    },
+    items: {
+      type: JsonSchemaType.Array,
+      items: {
+        type: JsonSchemaType.Object,
+        properties: {
+          title: { type: JsonSchemaType.String, minLength: 2 },
+        },
+      },
+    },
+    Property: {
+      type: JsonSchemaType.Object,
+      properties: {
+        ChildProperty: {
+          type: JsonSchemaType.Object,
+          properties: {
+            ChildProperty: { type: JsonSchemaType.String, minLength: 2 },
+          },
+        },
+      },
+    },
+  },
+};
+
+const createNamedValidator = (
+  validatorName: string,
+  func: (args: CustomValidatorArgs) => (value: unknown) => CustomValidationError | null,
+): CustomValidatorToken => ({ validatorName, func });
+
+const createError = (code: string, translation: string): CustomValidationError =>
+  new CustomValidationError(code, { type: TranslatableType.TranslationKey, translation });
+
+const minLengthValidator = createNamedValidator('minLength', ({ schema }) => {
+  const minLength = schema.minLength;
+  return (value) => {
+    if (minLength === undefined || typeof value !== 'string' || value.length >= minLength) {
+      return null;
+    }
+
+    return createError('minLength', 'Too short.');
+  };
+});
+
+const nonEmptyArrayValidator = createNamedValidator(
+  'nonEmptyArray',
+  () => (value) =>
+    Array.isArray(value) && value.length === 0 ? createError('nonEmptyArray', 'Empty.') : null,
+);
+
+const alwaysFailingValidator = (validatorName: string): CustomValidatorToken =>
+  createNamedValidator(
+    validatorName,
+    () => () => createError(validatorName, `${validatorName} failed.`),
+  );
+
+const alwaysPassingValidator = createNamedValidator('alwaysPassing', () => () => null);
+
+const createRecordingValidator = (): CustomValidatorToken =>
+  createNamedValidator(
+    'recording',
+    vi.fn(() => () => null),
+  );
+
+async function createValidatedService(options: {
+  schema?: JsonSchema;
+  validators?: CustomValidatorToken[];
+  provideEmptyValidators?: boolean;
+  enableFormDataValidation?: boolean;
+  enableFormDataCleanup?: boolean;
+}): Promise<FormService> {
+  TestBed.resetTestingModule();
+  await TestBed.configureTestingModule({
+    schemas: [NO_ERRORS_SCHEMA],
+    providers: [
+      FormService,
+      SystemConfigurationService,
+      LoggerService,
+      ...(options.provideEmptyValidators
+        ? [{ provide: CUSTOM_VALIDATORS_TOKENS, useValue: [] }]
+        : []),
+      ...(options.validators ?? []).map((validator) => ({
+        provide: CUSTOM_VALIDATORS_TOKENS,
+        useValue: validator,
+        multi: true,
+      })),
+    ],
+  }).compileComponents();
+
+  const schemaService = TestBed.inject(SchemaService);
+  const systemConfigurationService = TestBed.inject(SystemConfigurationService);
+  systemConfigurationService.initialize(
+    {
+      languageCode: 'en',
+      logLevel: LogLevel.Warn,
+      enableFormDataValidation: options.enableFormDataValidation ?? true,
+      enableFormDataCleanup: options.enableFormDataCleanup ?? false,
+    },
+    RenderType.Form,
+  );
+  schemaService.initialize(systemConfigurationService.getInstanceId(), {
+    jsonSchema: options.schema ?? validatedSchema,
+    uiSchema: {
+      elementType: ElementType.Layout,
+      layoutSelector: 'column-layout',
+      elements: [],
+    },
+  });
+  return TestBed.inject(FormService);
+}
 
 describe('FormServiceTests', () => {
   let service: FormService;
@@ -68,11 +209,20 @@ describe('FormServiceTests', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       schemas: [NO_ERRORS_SCHEMA],
-      providers: [FormService, SystemConfigurationService],
+      providers: [FormService, SystemConfigurationService, LoggerService],
     }).compileComponents();
 
     schemaService = TestBed.inject(SchemaService);
     const systemConfigurationService = TestBed.inject(SystemConfigurationService);
+    systemConfigurationService.initialize(
+      {
+        languageCode: 'en',
+        logLevel: LogLevel.Warn,
+        enableFormDataValidation: false,
+        enableFormDataCleanup: true,
+      },
+      RenderType.Form,
+    );
     instanceId = systemConfigurationService.getInstanceId();
     schemaService.initialize(instanceId, {
       jsonSchema: schema,
@@ -163,6 +313,7 @@ describe('FormServiceTests', () => {
         },
       };
 
+      schemaService.clear(instanceId);
       schemaService.initialize(instanceId, {
         jsonSchema: invalidSchema,
         uiSchema: {
@@ -198,6 +349,7 @@ describe('FormServiceTests', () => {
         },
       };
 
+      schemaService.clear(instanceId);
       schemaService.initialize(instanceId, {
         jsonSchema: invalidSchema,
         uiSchema: {
@@ -212,6 +364,136 @@ describe('FormServiceTests', () => {
           'Array item property "rows" must be an array of primitive types.',
         ),
       );
+    });
+
+    it('should attach registered validators to controls and arrays when validation is enabled', async () => {
+      const validated = await createValidatedService({
+        validators: [minLengthValidator, nonEmptyArrayValidator],
+      });
+
+      validated.initialize({ name: 'A', tags: [] });
+
+      expect(validated.getError('name')).toEqual({
+        [FormValidationErrorKey.CustomValidationErrors]: [createError('minLength', 'Too short.')],
+      });
+      expect(validated.getError('tags')).toEqual({
+        [FormValidationErrorKey.CustomValidationErrors]: [createError('nonEmptyArray', 'Empty.')],
+      });
+      expect((validated.getForm().get('tags') as FormArray).validator).not.toBeNull();
+    });
+
+    test.each([
+      {
+        scenario: 'root control',
+        data: { name: 'Ada' },
+        propertyId: 'name',
+        schemaType: JsonSchemaType.String,
+      },
+      {
+        scenario: 'nested control',
+        data: {},
+        propertyId: 'Property.ChildProperty.ChildProperty',
+        schemaType: JsonSchemaType.String,
+      },
+      {
+        scenario: 'array',
+        data: {},
+        propertyId: 'tags',
+        schemaType: JsonSchemaType.Array,
+      },
+      {
+        scenario: 'primitive array item',
+        data: { tags: ['ab'] },
+        propertyId: 'tags',
+        schemaType: JsonSchemaType.String,
+      },
+    ])(
+      'should call the validator factory with schema, rootSchema and propertyId for $scenario',
+      async ({ data: formData, propertyId, schemaType }) => {
+        const recording = createRecordingValidator();
+        const validated = await createValidatedService({ validators: [recording] });
+
+        validated.initialize(formData);
+
+        expect(recording.func).toHaveBeenCalledWith({
+          schema: expect.objectContaining({ type: schemaType }),
+          rootSchema: expect.objectContaining({ type: JsonSchemaType.Object }),
+          propertyId,
+        });
+      },
+    );
+
+    it('should collect errors from every failing validator', async () => {
+      const validated = await createValidatedService({
+        validators: [alwaysFailingValidator('first'), alwaysFailingValidator('second')],
+      });
+
+      validated.initialize({ name: 'Ada' });
+
+      expect(validated.getError('name')).toEqual({
+        [FormValidationErrorKey.CustomValidationErrors]: [
+          createError('first', 'first failed.'),
+          createError('second', 'second failed.'),
+        ],
+      });
+    });
+
+    it('should collect only the errors from failing validators', async () => {
+      const validated = await createValidatedService({
+        validators: [alwaysFailingValidator('first'), alwaysPassingValidator],
+      });
+
+      validated.initialize({ name: 'Ada' });
+
+      expect(validated.getError('name')).toEqual({
+        [FormValidationErrorKey.CustomValidationErrors]: [createError('first', 'first failed.')],
+      });
+    });
+
+    it('should leave controls valid when every validator passes', async () => {
+      const validated = await createValidatedService({
+        validators: [alwaysPassingValidator, minLengthValidator],
+      });
+
+      validated.initialize({ name: 'Ada', tags: ['ab'] });
+
+      expect(validated.getError('name')).toBeNull();
+      expect(validated.getError('tags')).toBeNull();
+      expect(validated.getForm().valid).toBe(true);
+    });
+
+    it('should not call the validator factory when form data validation is disabled', async () => {
+      const recording = createRecordingValidator();
+      const validated = await createValidatedService({
+        validators: [recording, minLengthValidator],
+        enableFormDataValidation: false,
+      });
+
+      validated.initialize({ name: 'A', tags: ['b'] });
+
+      expect(recording.func).not.toHaveBeenCalled();
+      expect(validated.getError('name')).toBeNull();
+      expect((validated.getForm().get('tags') as FormArray).validator).toBeNull();
+    });
+
+    it('should not attach validators when no validators token is provided', async () => {
+      const validated = await createValidatedService({});
+
+      validated.initialize({ name: 'A', tags: ['b'] });
+
+      expect(validated.getError('name')).toBeNull();
+      expect(validated.getForm().get('name')?.validator).toBeNull();
+      expect((validated.getForm().get('tags') as FormArray).validator).toBeNull();
+    });
+
+    it('should not attach validators when the validators list is empty', async () => {
+      const validated = await createValidatedService({ provideEmptyValidators: true });
+
+      validated.initialize({ name: 'A', tags: ['b'] });
+
+      expect(validated.getError('name')).toBeNull();
+      expect(validated.getForm().get('name')?.validator).toBeNull();
+      expect((validated.getForm().get('tags') as FormArray).validator).toBeNull();
     });
   });
 
@@ -290,6 +572,93 @@ describe('FormServiceTests', () => {
       expect(service.getError('name')).toEqual({ required: true });
       expect(service.getError('tags')).toBeNull();
     });
+
+    it('should return the raw custom validation errors shape from a real validator', async () => {
+      const validated = await createValidatedService({ validators: [minLengthValidator] });
+      validated.initialize({ name: 'A' });
+
+      const result = validated.getError('name');
+
+      expect(result).toEqual({
+        [FormValidationErrorKey.CustomValidationErrors]: [createError('minLength', 'Too short.')],
+      });
+    });
+  });
+
+  describe('getErrors', () => {
+    it('should return custom validation errors for the control', () => {
+      service.initialize(data);
+      const error = new CustomValidationError('required', {
+        type: TranslatableType.TranslationKey,
+        translation: 'Required.',
+      });
+      (service.getForm().get('name') as FormControl).setErrors({
+        [FormValidationErrorKey.CustomValidationErrors]: [error],
+      });
+
+      expect(service.getErrors('name')).toEqual([error]);
+      expect(service.getErrors('tags')).toEqual([]);
+    });
+
+    it('should return CustomValidationError instances produced by a real validator', async () => {
+      const validated = await createValidatedService({ validators: [minLengthValidator] });
+      validated.initialize({ name: 'A' });
+
+      const result = validated.getErrors('name');
+
+      expect(result).toEqual([createError('minLength', 'Too short.')]);
+      expect(result[0]).toBeInstanceOf(CustomValidationError);
+    });
+
+    it('should filter out entries that are not CustomValidationError instances', () => {
+      service.initialize(data);
+      const error = createError('required', 'Required.');
+      (service.getForm().get('name') as FormControl).setErrors({
+        [FormValidationErrorKey.CustomValidationErrors]: [
+          error,
+          { code: 'plain', translation: 'Plain.' },
+        ],
+      });
+
+      const result = service.getErrors('name');
+
+      expect(result).toEqual([error]);
+    });
+
+    test.each<{ scenario: string; errors: ValidationErrors | null }>([
+      {
+        scenario: 'a non-array custom errors value',
+        errors: { [FormValidationErrorKey.CustomValidationErrors]: 'x' },
+      },
+      { scenario: 'only unrelated error keys', errors: { required: true } },
+      { scenario: 'null errors', errors: null },
+    ])('should return an empty list for $scenario', ({ errors }) => {
+      service.initialize(data);
+      (service.getForm().get('name') as FormControl).setErrors(errors);
+
+      const result = service.getErrors('name');
+
+      expect(result).toEqual([]);
+    });
+
+    it('should throw when the control id does not exist', () => {
+      service.initialize(data);
+
+      expect(() => service.getErrors('missing')).toThrow(
+        new JsonSchemaRendererError(
+          'Control id "missing" was not found as a form control or form array.',
+        ),
+      );
+    });
+
+    it('should return custom validation errors for a form array', async () => {
+      const validated = await createValidatedService({ validators: [nonEmptyArrayValidator] });
+      validated.initialize({ tags: [] });
+
+      const result = validated.getErrors('tags');
+
+      expect(result).toEqual([createError('nonEmptyArray', 'Empty.')]);
+    });
   });
 
   describe('valueChanges', () => {
@@ -314,6 +683,18 @@ describe('FormServiceTests', () => {
 
       expect(statuses).toContain('DISABLED');
     });
+
+    it('should emit INVALID then VALID when a value changes from invalid to valid', async () => {
+      const validated = await createValidatedService({ validators: [minLengthValidator] });
+      validated.initialize({ name: 'Ada' });
+      const statuses: unknown[] = [];
+      validated.statusChanges('name').subscribe((status) => statuses.push(status));
+
+      validated.updateValue('name', 'A');
+      validated.updateValue('name', 'Ada');
+
+      expect(statuses).toEqual(['INVALID', 'VALID']);
+    });
   });
 
   describe('updateValue', () => {
@@ -336,6 +717,19 @@ describe('FormServiceTests', () => {
       );
       expect((service.getForm().get('age') as FormControl).dirty).toBe(false);
       expect(service.getValue('age')).toBe(36);
+    });
+
+    it('should update validation errors as the value moves between invalid and valid', async () => {
+      const validated = await createValidatedService({ validators: [minLengthValidator] });
+      validated.initialize({ name: 'Ada' });
+
+      validated.updateValue('name', 'A');
+      const invalidErrors = validated.getErrors('name');
+      validated.updateValue('name', 'Grace');
+      const validErrors = validated.getErrors('name');
+
+      expect(invalidErrors).toEqual([createError('minLength', 'Too short.')]);
+      expect(validErrors).toEqual([]);
     });
 
     it('should throw when the control id is a form array', () => {
@@ -402,6 +796,18 @@ describe('FormServiceTests', () => {
       expect(array.at(0).dirty).toBe(true);
     });
 
+    it('should attach validators to a replaced primitive item', async () => {
+      const validated = await createValidatedService({ validators: [minLengthValidator] });
+      validated.initialize({ tags: ['ab'] });
+
+      validated.updateArrayValue('tags', 0, 'x');
+
+      const item = (validated.getForm().get('tags') as FormArray).at(0);
+      expect(item.errors).toEqual({
+        [FormValidationErrorKey.CustomValidationErrors]: [createError('minLength', 'Too short.')],
+      });
+    });
+
     it('should throw when the index does not exist', () => {
       service.initialize(data);
 
@@ -424,6 +830,20 @@ describe('FormServiceTests', () => {
         { title: 'Two', scores: [] },
       ]);
       expect((service.getForm().get('tags') as FormArray).dirty).toBe(true);
+    });
+
+    it('should attach validators to an appended primitive item', async () => {
+      const validated = await createValidatedService({ validators: [minLengthValidator] });
+      validated.initialize({ tags: ['ab'] });
+
+      validated.addArrayValue('tags', 'x');
+      validated.addArrayValue('tags', 'abc');
+
+      const array = validated.getForm().get('tags') as FormArray;
+      expect(array.at(1).errors).toEqual({
+        [FormValidationErrorKey.CustomValidationErrors]: [createError('minLength', 'Too short.')],
+      });
+      expect(array.at(2).errors).toBeNull();
     });
 
     it('should throw when the value cannot be parsed', () => {
@@ -468,6 +888,303 @@ describe('FormServiceTests', () => {
       expect(() => service.getForm()).toThrow(
         new JsonSchemaRendererError('Form data has not been initialized.'),
       );
+    });
+  });
+
+  describe('applyExternalErrors', () => {
+    it('should set errors on matching form controls and arrays', () => {
+      service.initialize(data);
+
+      const nameError = new CustomValidationError('server', {
+        type: TranslatableType.TranslationKey,
+        translation: 'Name is invalid.',
+      });
+      const tagsError = new CustomValidationError('server', {
+        type: TranslatableType.TranslationKey,
+        translation: 'Tags are invalid.',
+      });
+
+      service.applyExternalErrors([
+        { controlId: 'name', error: nameError },
+        { controlId: 'tags', error: tagsError },
+      ]);
+
+      expect(service.getError('name')).toEqual({
+        [FormValidationErrorKey.CustomValidationErrors]: [nameError],
+      });
+      expect(service.getError('tags')).toEqual({
+        [FormValidationErrorKey.CustomValidationErrors]: [tagsError],
+      });
+      expect((service.getForm().get('name') as FormControl).touched).toBe(true);
+    });
+
+    it('should omit and warn when the control id does not match a control or array', () => {
+      const logger = TestBed.inject(LoggerService);
+      const warn = vi.spyOn(logger, 'warn');
+      service.initialize(data);
+
+      service.applyExternalErrors([
+        {
+          controlId: 'profile',
+          error: new CustomValidationError('server', {
+            type: TranslatableType.TranslationKey,
+            translation: 'Missing.',
+          }),
+        },
+      ]);
+
+      expect(warn).toHaveBeenCalledWith(
+        'External validation error for control id "profile" was omitted because no matching form control or form array was found.',
+      );
+      expect(service.getForm().get('profile')?.errors).toBeNull();
+    });
+
+    it('should replace the errors produced by validators', async () => {
+      const validated = await createValidatedService({ validators: [minLengthValidator] });
+      validated.initialize({ name: 'A' });
+      const serverError = createError('server', 'Server.');
+
+      validated.applyExternalErrors([{ controlId: 'name', error: serverError }]);
+
+      expect(validated.getErrors('name')).toEqual([serverError]);
+    });
+
+    it('should replace other error keys on the control', () => {
+      service.initialize(data);
+      const serverError = createError('server', 'Server.');
+      (service.getForm().get('name') as FormControl).setErrors({ required: true });
+
+      service.applyExternalErrors([{ controlId: 'name', error: serverError }]);
+
+      expect(service.getError('name')).toEqual({
+        [FormValidationErrorKey.CustomValidationErrors]: [serverError],
+      });
+    });
+
+    it('should replace previously applied external errors', () => {
+      service.initialize(data);
+      const first = createError('first', 'First.');
+      const second = createError('second', 'Second.');
+      service.applyExternalErrors([{ controlId: 'name', error: first }]);
+
+      service.applyExternalErrors([{ controlId: 'name', error: second }]);
+
+      expect(service.getErrors('name')).toEqual([second]);
+    });
+
+    test.each([{ controlId: 'items.0.title' }, { controlId: 'tags.0' }])(
+      'should set errors on the indexed control id "$controlId"',
+      ({ controlId }) => {
+        service.initialize(data);
+        const serverError = createError('server', 'Server.');
+
+        service.applyExternalErrors([{ controlId, error: serverError }]);
+
+        expect(service.getForm().get(controlId)?.errors).toEqual({
+          [FormValidationErrorKey.CustomValidationErrors]: [serverError],
+        });
+        expect(service.getForm().get(controlId)?.touched).toBe(true);
+      },
+    );
+
+    test.each([
+      { controlId: '0.name' },
+      { controlId: 'items..title' },
+      { controlId: 'items.5.title' },
+    ])(
+      'should warn without throwing when the control id "$controlId" cannot be applied',
+      ({ controlId }) => {
+        const logger = TestBed.inject(LoggerService);
+        const warn = vi.spyOn(logger, 'warn');
+        service.initialize(data);
+
+        const act = (): void =>
+          service.applyExternalErrors([{ controlId, error: createError('server', 'Server.') }]);
+
+        expect(act).not.toThrow();
+        expect(warn).toHaveBeenCalledWith(
+          `External validation error for control id "${controlId}" was omitted because no matching form control or form array was found.`,
+        );
+      },
+    );
+
+    it('should set errors on a nested control and mark it touched', () => {
+      service.initialize(data);
+      const serverError = createError('server', 'City.');
+
+      service.applyExternalErrors([{ controlId: 'profile.city', error: serverError }]);
+
+      expect(service.getErrors('profile.city')).toEqual([serverError]);
+      expect(service.getForm().get('profile.city')?.touched).toBe(true);
+    });
+
+    it('should not change any control when the list is empty', () => {
+      service.initialize(data);
+
+      service.applyExternalErrors([]);
+
+      expect(service.getError('name')).toBeNull();
+      expect(service.getForm().touched).toBe(false);
+    });
+
+    it('should accumulate multiple errors for the same control', () => {
+      service.initialize(data);
+      const first = createError('first', 'First.');
+      const second = createError('second', 'Second.');
+
+      service.applyExternalErrors([
+        { controlId: 'name', error: first },
+        { controlId: 'name', error: second },
+      ]);
+
+      expect(service.getErrors('name')).toEqual([first, second]);
+    });
+
+    it('should mark form arrays as touched', () => {
+      service.initialize(data);
+
+      service.applyExternalErrors([{ controlId: 'tags', error: createError('server', 'Tags.') }]);
+
+      expect(service.getForm().get('tags')?.touched).toBe(true);
+    });
+  });
+
+  describe('submit', () => {
+    it('should return invalid status with control errors when the form is invalid', () => {
+      service.initialize(data);
+      const requiredError = new CustomValidationError('required', {
+        type: TranslatableType.TranslationKey,
+        translation: 'Required.',
+      });
+      (service.getForm().get('name') as FormControl).setErrors({
+        [FormValidationErrorKey.CustomValidationErrors]: [requiredError],
+      });
+
+      expect(service.submit()).toEqual({
+        status: FormSubmitStatus.Invalid,
+        errors: [{ controlId: 'name', error: requiredError }],
+      });
+    });
+
+    it('should return cleaned raw data when valid and cleanup is enabled', () => {
+      service.initialize(data);
+      service.disable('name');
+      service.clearValue('age');
+      (service.getForm().get('profile.city') as FormControl).setValue('');
+      service.addArrayValue('tags', '');
+      (service.getForm().get('Property.ChildProperty.ChildProperty') as FormControl).setValue('');
+
+      expect(service.submit()).toEqual({
+        status: FormSubmitStatus.Valid,
+        data: {
+          name: 'Ada',
+          profile: {},
+          tags: ['a'],
+          items: [{ title: 'One', scores: [1.5] }],
+          Property: { ChildProperty: {} },
+        },
+      });
+    });
+
+    it('should return invalid status with errors from real validators including nested controls', async () => {
+      const validated = await createValidatedService({ validators: [minLengthValidator] });
+      validated.initialize({
+        name: 'A',
+        profile: { city: 'ab' },
+        Property: { ChildProperty: { ChildProperty: 'x' } },
+      });
+
+      const result = validated.submit();
+
+      expect(result).toEqual({
+        status: FormSubmitStatus.Invalid,
+        errors: [
+          { controlId: 'name', error: createError('minLength', 'Too short.') },
+          { controlId: 'profile.city', error: createError('minLength', 'Too short.') },
+          {
+            controlId: 'Property.ChildProperty.ChildProperty',
+            error: createError('minLength', 'Too short.'),
+          },
+        ],
+      });
+    });
+
+    it('should include array item paths in the collected errors', async () => {
+      const validated = await createValidatedService({ validators: [minLengthValidator] });
+      validated.initialize({
+        name: 'Ada',
+        profile: { city: 'London' },
+        tags: ['ok', 'x'],
+        items: [{ title: 'x' }],
+        Property: { ChildProperty: { ChildProperty: 'ok' } },
+      });
+
+      const result = validated.submit();
+
+      expect(result).toEqual({
+        status: FormSubmitStatus.Invalid,
+        errors: [
+          { controlId: 'tags.1', error: createError('minLength', 'Too short.') },
+          { controlId: 'items.0.title', error: createError('minLength', 'Too short.') },
+        ],
+      });
+    });
+
+    it('should mark all controls as touched', async () => {
+      const validated = await createValidatedService({ validators: [minLengthValidator] });
+      validated.initialize({ name: 'A', tags: ['ab'] });
+
+      validated.submit();
+
+      expect(validated.getForm().touched).toBe(true);
+      expect(validated.getForm().get('name')?.touched).toBe(true);
+      expect(validated.getForm().get('tags')?.touched).toBe(true);
+      expect(validated.getForm().get('tags.0')?.touched).toBe(true);
+    });
+
+    it('should not include data when the result is invalid', async () => {
+      const validated = await createValidatedService({ validators: [minLengthValidator] });
+      validated.initialize({ name: 'A' });
+
+      const result = validated.submit();
+
+      expect(result.status).toBe(FormSubmitStatus.Invalid);
+      expect(result).not.toHaveProperty('data');
+    });
+
+    it('should return raw data when valid and cleanup is disabled', async () => {
+      const validated = await createValidatedService({
+        validators: [minLengthValidator],
+        enableFormDataCleanup: false,
+      });
+      validated.initialize({ name: 'Ada', profile: { city: 'London' }, tags: ['ab'] });
+
+      const result = validated.submit();
+
+      expect(result).toEqual({
+        status: FormSubmitStatus.Valid,
+        data: {
+          name: 'Ada',
+          profile: { city: 'London' },
+          tags: ['ab'],
+          items: [],
+          Property: { ChildProperty: { ChildProperty: null } },
+        },
+      });
+    });
+
+    it('should keep externally applied errors when submitting afterwards', async () => {
+      const validated = await createValidatedService({ validators: [minLengthValidator] });
+      validated.initialize({ name: 'Ada' });
+      const serverError = createError('server', 'Server.');
+      validated.applyExternalErrors([{ controlId: 'name', error: serverError }]);
+
+      const result = validated.submit();
+
+      expect(result).toEqual({
+        status: FormSubmitStatus.Invalid,
+        errors: [{ controlId: 'name', error: serverError }],
+      });
     });
   });
 });

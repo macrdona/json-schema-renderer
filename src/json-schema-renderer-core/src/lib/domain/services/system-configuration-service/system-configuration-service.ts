@@ -8,6 +8,7 @@ const DEFAULT_ENABLE_FORM_DATA_VALIDATION = false;
 const DEFAULT_ENABLE_FORM_DATA_CLEANUP = true;
 const LOG_LEVEL_VALUES = new Set<string>(Object.values(LogLevel));
 const UninitializedMessage = 'System configuration has not been initialized.';
+const AlreadyInitializedMessage = 'System configuration has already been initialized.';
 const InvalidFormDataValidationMessage = 'Invalid enableFormDataValidation value.';
 const InvalidFormDataCleanupMessage = 'Invalid enableFormDataCleanup value.';
 const InvalidLanguageCodeMessage = (languageCode: string): string =>
@@ -21,6 +22,10 @@ export class SystemConfigurationService {
   private renderType: RenderType | null = null;
 
   initialize(configuration: Partial<SystemConfiguration>, renderType: RenderType): void {
+    if (this.configuration !== null) {
+      throw new JsonSchemaRendererError(AlreadyInitializedMessage);
+    }
+
     const resolved = this.applyDefaults(configuration);
     this.validate(resolved);
     this.configuration = resolved;

@@ -1,4 +1,4 @@
-<fieldset class="mb-3" [attr.aria-describedby]="helpText() ? helpId() : null">
+<fieldset class="mb-3" [attr.aria-describedby]="describedBy()">
   <legend class="form-label">{{ label() }}</legend>
   @for (choice of choices(); track $index) {
     <div class="form-check">
@@ -6,12 +6,21 @@
         [id]="groupId() + '-' + $index"
         class="form-check-input"
         type="checkbox"
+        [class.is-invalid]="isInvalid()"
         [attr.name]="groupId()"
         [attr.value]="choice"
         [checked]="isSelected(choice)"
+        [attr.aria-invalid]="isInvalid() ? true : null"
         (change)="onChange(choice, $event)"
       />
       <label class="form-check-label" [attr.for]="groupId() + '-' + $index">{{ choice }}</label>
+      @if ($last && isInvalid()) {
+        <div [id]="errorId()" class="invalid-feedback">
+          @for (error of controlErrors(); track error.type) {
+            <div>{{ error.message | translate: languageCode() }}</div>
+          }
+        </div>
+      }
     </div>
   }
   @if (helpText()) {

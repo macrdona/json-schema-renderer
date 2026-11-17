@@ -5,18 +5,25 @@ import { ReadonlyDataProcessingService } from '../readonly-data-processing-servi
 
 const MissingSchemaMessage = 'Supplemental data was provided without a supplemental data schema.';
 const ObjectParseMessage = 'Unable to parse value as object.';
+const AlreadyInitializedMessage = 'Supplemental data has already been initialized.';
 const ParseWarningMessage = (propertyPath: string): string =>
   `Unable to parse supplemental data at property path "${propertyPath}".`;
 
 @Injectable()
 export class SupplementalDataService extends ReadonlyDataProcessingService {
   private readonly logger = inject(LoggerService);
+  private initialized = false;
 
   initialize(
     schema: JsonSchema | undefined,
     data: Record<string, unknown> | null | undefined,
   ): void {
+    if (this.initialized) {
+      throw new JsonSchemaRendererError(AlreadyInitializedMessage);
+    }
+
     if (data === undefined || data === null) {
+      this.initialized = true;
       return;
     }
 
@@ -29,6 +36,7 @@ export class SupplementalDataService extends ReadonlyDataProcessingService {
     }
 
     this.parseData(schema, data);
+    this.initialized = true;
   }
 
   protected override handleParseError(propertyPath: string, _error: unknown): void {

@@ -153,12 +153,69 @@ describe('SchemaUtilsTests', () => {
   });
 
   describe('isValidPropertyId', () => {
-    it('should accept a dotted property id', () => {
-      expect(service.isValidPropertyId('personalInfo.firstName')).toBe(true);
+    test.each([
+      { propertyId: 'name' },
+      { propertyId: 'personalInfo.firstName' },
+      { propertyId: 'a.b.c.d' },
+      { propertyId: 'first_name' },
+      { propertyId: 'first-name' },
+      { propertyId: 'item2' },
+      { propertyId: 'A' },
+    ])('should accept the property id "$propertyId"', ({ propertyId }) => {
+      expect(service.isValidPropertyId(propertyId)).toBe(true);
     });
 
-    it('should reject a property id that does not match the property id pattern', () => {
-      expect(service.isValidPropertyId('orders.0.total')).toBe(false);
+    test.each([
+      { propertyId: '' },
+      { propertyId: ' ' },
+      { propertyId: 'orders.0.total' },
+      { propertyId: '0name' },
+      { propertyId: '_name' },
+      { propertyId: '-name' },
+      { propertyId: '.name' },
+      { propertyId: 'name.' },
+      { propertyId: 'a..b' },
+      { propertyId: 'a.1' },
+      { propertyId: 'a.-b' },
+      { propertyId: 'name with space' },
+      { propertyId: ' name' },
+      { propertyId: 'name ' },
+      { propertyId: 'name\n' },
+      { propertyId: 'a/b' },
+      { propertyId: 'a[0]' },
+      { propertyId: 'a.b[0]' },
+      { propertyId: 'ñame' },
+    ])('should reject the property id "$propertyId"', ({ propertyId }) => {
+      expect(service.isValidPropertyId(propertyId)).toBe(false);
+    });
+  });
+
+  describe('isValidIndexedPropertyId', () => {
+    test.each([
+      { propertyId: 'name' },
+      { propertyId: 'personalInfo.firstName' },
+      { propertyId: 'tags.0' },
+      { propertyId: 'orders.0.total' },
+      { propertyId: 'orders.12.items.3' },
+      { propertyId: 'first-name.1' },
+    ])('should accept the property id "$propertyId"', ({ propertyId }) => {
+      expect(service.isValidIndexedPropertyId(propertyId)).toBe(true);
+    });
+
+    test.each([
+      { propertyId: '' },
+      { propertyId: '0' },
+      { propertyId: '0.name' },
+      { propertyId: '0name' },
+      { propertyId: '.name' },
+      { propertyId: 'name.' },
+      { propertyId: 'a..b' },
+      { propertyId: 'a.-1' },
+      { propertyId: 'a.1 ' },
+      { propertyId: 'a[0]' },
+      { propertyId: 'a.0b' },
+    ])('should reject the property id "$propertyId"', ({ propertyId }) => {
+      expect(service.isValidIndexedPropertyId(propertyId)).toBe(false);
     });
   });
 
@@ -196,6 +253,50 @@ describe('SchemaUtilsTests', () => {
       expect(() => service.parseValue(schema, schema, 'abc')).toThrow(
         new JsonSchemaRendererError('Unable to parse value as number.'),
       );
+    });
+
+    test.each([
+      { value: Number.NaN },
+      { value: Number.POSITIVE_INFINITY },
+      { value: Number.NEGATIVE_INFINITY },
+      { value: 'Infinity' },
+      { value: '-Infinity' },
+      { value: 'NaN' },
+      { value: '' },
+      { value: '   ' },
+      { value: true },
+      { value: {} },
+      { value: [] },
+    ])('should reject $value for number', ({ value }) => {
+      const schema: JsonSchema = { type: JsonSchemaType.Number };
+
+      expect(() => service.parseValue(schema, schema, value)).toThrow(
+        new JsonSchemaRendererError('Unable to parse value as number.'),
+      );
+    });
+
+    test.each([
+      { value: Number.NaN },
+      { value: Number.POSITIVE_INFINITY },
+      { value: 'Infinity' },
+      { value: '' },
+    ])('should reject $value for integer as a number', ({ value }) => {
+      const schema: JsonSchema = { type: JsonSchemaType.Integer };
+
+      expect(() => service.parseValue(schema, schema, value)).toThrow(
+        new JsonSchemaRendererError('Unable to parse value as number.'),
+      );
+    });
+
+    test.each([
+      { value: 0, expected: 0 },
+      { value: -3.5, expected: -3.5 },
+      { value: ' 4 ', expected: 4 },
+      { value: '1e3', expected: 1000 },
+    ])('should parse number from $value', ({ value, expected }) => {
+      const schema: JsonSchema = { type: JsonSchemaType.Number };
+
+      expect(service.parseValue(schema, schema, value)).toBe(expected);
     });
 
     it('should parse integers', () => {
