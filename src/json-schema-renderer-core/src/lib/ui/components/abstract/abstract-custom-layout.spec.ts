@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, NO_ERRORS_SCHEMA } from '@angular/c
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { type Mocked, vi } from 'vitest';
 import { ElementType, JsonSchema, JsonSchemaType, LayoutElement } from '../../../domain/models';
-import { SchemaApi } from '../../../domain/services';
+import { SchemaApi, SystemConfigurationApi } from '../../../domain/services';
 import { AbstractCustomLayout } from './abstract-custom-layout';
 
 @Component({
@@ -22,6 +22,7 @@ class TestCustomLayout extends AbstractCustomLayout {
 describe('AbstractCustomLayoutTests', () => {
   let fixture: ComponentFixture<TestCustomLayout>;
   let schemaApi: Mocked<SchemaApi>;
+  let systemConfigurationApi: Mocked<SystemConfigurationApi>;
 
   const buildElement = (overrides: Partial<LayoutElement> = {}): LayoutElement => ({
     elementType: ElementType.Layout,
@@ -34,11 +35,17 @@ describe('AbstractCustomLayoutTests', () => {
     schemaApi = {
       validateElementOptions: vi.fn(),
     } as unknown as Mocked<SchemaApi>;
+    systemConfigurationApi = {
+      getLanguageCode: vi.fn().mockReturnValue('en'),
+    } as unknown as Mocked<SystemConfigurationApi>;
 
     await TestBed.configureTestingModule({
       imports: [TestCustomLayout],
       schemas: [NO_ERRORS_SCHEMA],
-      providers: [{ provide: SchemaApi, useValue: schemaApi }],
+      providers: [
+        { provide: SchemaApi, useValue: schemaApi },
+        { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TestCustomLayout);

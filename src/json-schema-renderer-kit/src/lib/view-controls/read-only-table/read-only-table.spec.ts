@@ -5,6 +5,7 @@ import {
   ControlReadyApi,
   ElementType,
   SchemaApi,
+  SystemConfigurationApi,
   ViewDataApi,
 } from '@macrdona/json-schema-renderer-core';
 import { type Mocked, vi } from 'vitest';
@@ -15,6 +16,7 @@ describe('ReadOnlyTableTests', () => {
   let schemaApi: Mocked<SchemaApi>;
   let controlReadyApi: Mocked<ControlReadyApi>;
   let viewDataApi: Mocked<ViewDataApi>;
+  let systemConfigurationApi: Mocked<SystemConfigurationApi>;
 
   const controlId = 'table';
 
@@ -47,6 +49,9 @@ describe('ReadOnlyTableTests', () => {
       markReady: vi.fn(),
     } as unknown as Mocked<ControlReadyApi>;
     viewDataApi = {} as unknown as Mocked<ViewDataApi>;
+    systemConfigurationApi = {
+      getLanguageCode: vi.fn().mockReturnValue('en'),
+    } as unknown as Mocked<SystemConfigurationApi>;
 
     await TestBed.configureTestingModule({
       imports: [ReadOnlyTable],
@@ -55,6 +60,7 @@ describe('ReadOnlyTableTests', () => {
         { provide: SchemaApi, useValue: schemaApi },
         { provide: ControlReadyApi, useValue: controlReadyApi },
         { provide: ViewDataApi, useValue: viewDataApi },
+        { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
       ],
     }).compileComponents();
   });

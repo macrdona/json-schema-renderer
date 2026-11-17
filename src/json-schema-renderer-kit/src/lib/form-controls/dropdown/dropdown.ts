@@ -4,6 +4,7 @@ import {
   AbstractCustomFormControl,
   JsonSchema,
   JsonSchemaType,
+  TranslatePipe,
 } from '@macrdona/json-schema-renderer-core';
 import { readOptionalString, readString, readStringArray } from '../../shared';
 
@@ -11,7 +12,7 @@ const DEFAULT_CHOICES: readonly string[] = ['Option 1', 'Option 2'];
 
 @Component({
   selector: 'jsr-dropdown',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, TranslatePipe],
   templateUrl: './dropdown.html',
   styleUrl: './dropdown.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

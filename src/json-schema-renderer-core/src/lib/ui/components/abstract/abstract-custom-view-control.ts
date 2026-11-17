@@ -1,6 +1,11 @@
-import { AfterViewInit, Directive, effect, inject, input } from '@angular/core';
+import { AfterViewInit, computed, Directive, effect, inject, input } from '@angular/core';
 import { ControlElement, JsonSchema } from '../../../domain/models';
-import { ControlReadyApi, SchemaApi, ViewDataApi } from '../../../domain/services';
+import {
+  ControlReadyApi,
+  SchemaApi,
+  SystemConfigurationApi,
+  ViewDataApi,
+} from '../../../domain/services';
 
 @Directive()
 export abstract class AbstractCustomViewControl implements AfterViewInit {
@@ -8,10 +13,12 @@ export abstract class AbstractCustomViewControl implements AfterViewInit {
 
   abstract readonly optionsSchema: JsonSchema;
 
-  readonly viewDataApi = inject(ViewDataApi);
-
-  private readonly schemaApi = inject(SchemaApi);
+  protected readonly viewDataApi = inject(ViewDataApi);
+  protected readonly schemaApi = inject(SchemaApi);
   protected readonly controlReadyApi = inject(ControlReadyApi);
+  private readonly systemConfigurationApi = inject(SystemConfigurationApi);
+
+  protected readonly languageCode = computed(() => this.systemConfigurationApi.getLanguageCode());
 
   constructor() {
     effect(() => {

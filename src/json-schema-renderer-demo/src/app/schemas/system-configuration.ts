@@ -4,3 +4,9 @@ export const demoSystemConfiguration: Partial<SystemConfiguration> = {
   languageCode: 'en',
   logLevel: LogLevel.Warn,
 };
+
+export const demoValidationSystemConfiguration: Partial<SystemConfiguration> = {
+  languageCode: 'en',
+  logLevel: LogLevel.Warn,
+  enableFormDataValidation: true,
+};

@@ -6,6 +6,7 @@ import {
   createError,
   isEmptyValue,
   isPrimitiveArraySchema,
+  isSingleItemsArraySchema,
   valuesEqual,
   type ValidatorTranslation,
 } from './validator-utils';
@@ -25,8 +26,8 @@ const UniqueItemsMessageKey: ValidatorTranslation = {
 
 export const minItemsValidator = asCustomValidatorToken(
   ValidationErrorType.MinItems,
-  ({ schema, rootSchema }): CustomValidatorFn => {
-    const applies = isPrimitiveArraySchema(schema, rootSchema) && schema.minItems !== undefined;
+  ({ schema }): CustomValidatorFn => {
+    const applies = isSingleItemsArraySchema(schema) && schema.minItems !== undefined;
     const minItems = schema.minItems;
 
     return (value) => {
@@ -45,8 +46,8 @@ export const minItemsValidator = asCustomValidatorToken(
 
 export const maxItemsValidator = asCustomValidatorToken(
   ValidationErrorType.MaxItems,
-  ({ schema, rootSchema }): CustomValidatorFn => {
-    const applies = isPrimitiveArraySchema(schema, rootSchema) && schema.maxItems !== undefined;
+  ({ schema }): CustomValidatorFn => {
+    const applies = isSingleItemsArraySchema(schema) && schema.maxItems !== undefined;
     const maxItems = schema.maxItems;
 
     return (value) => {

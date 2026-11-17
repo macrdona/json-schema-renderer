@@ -4,12 +4,13 @@ import {
   AbstractCustomFormControl,
   JsonSchema,
   JsonSchemaType,
+  TranslatePipe,
 } from '@macrdona/json-schema-renderer-core';
 import { readOptionalString, readString } from '../../shared';
 
 @Component({
   selector: 'jsr-checkbox',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, TranslatePipe],
   templateUrl: './checkbox.html',
   styleUrl: './checkbox.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -92,8 +92,17 @@ export function isPrimitiveType(type: JsonSchemaType): boolean {
   );
 }
 
-export function isPrimitiveArraySchema(schema: JsonSchema, rootSchema: JsonSchema): boolean {
+export function isSingleItemsArraySchema(schema: JsonSchema): boolean {
   if (primaryType(schema) !== JsonSchemaType.Array) {
+    return false;
+  }
+
+  const items = schema.items;
+  return items !== undefined && !Array.isArray(items);
+}
+
+export function isPrimitiveArraySchema(schema: JsonSchema, rootSchema: JsonSchema): boolean {
+  if (!isSingleItemsArraySchema(schema)) {
     return false;
   }
 

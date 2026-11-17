@@ -1,13 +1,17 @@
 import { AfterViewInit, computed, Directive, effect, inject, input, signal } from '@angular/core';
-import { type FormControlStatus } from '@angular/forms';
-import { FormControlStatuses } from '../../../domain/constants';
+import { StatusChangeEvent, TouchedChangeEvent } from '@angular/forms';
 import {
   CustomValidationError,
   ControlElement,
   JsonSchema,
   JsonSchemaRendererError,
 } from '../../../domain/models';
-import { ControlReadyApi, FormDataApi, SchemaApi } from '../../../domain/services';
+import {
+  ControlReadyApi,
+  FormDataApi,
+  SchemaApi,
+  SystemConfigurationApi,
+} from '../../../domain/services';
 
 const MissingControlMessage = (controlId: string): string =>
   `Control id "${controlId}" was not found as a form control or form array.`;
@@ -18,10 +22,12 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
 
   abstract readonly optionsSchema: JsonSchema;
 
-  readonly formDataApi = inject(FormDataApi);
+  protected readonly formDataApi = inject(FormDataApi);
   protected readonly controlReadyApi = inject(ControlReadyApi);
+  protected readonly schemaApi = inject(SchemaApi);
+  private readonly systemConfigurationApi = inject(SystemConfigurationApi);
 
-  private readonly schemaApi = inject(SchemaApi);
+  protected readonly languageCode = computed(() => this.systemConfigurationApi.getLanguageCode());
   protected readonly controlErrors = signal<CustomValidationError[]>([]);
   protected readonly isInvalid = computed(() => this.controlErrors().length > 0);
 
@@ -52,18 +58,23 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
         return;
       }
 
-      const syncErrors = (status: FormControlStatus): void => {
-        this.controlErrors.set(
-          status === FormControlStatuses.Invalid ? this.formDataApi.getErrors(controlId) : [],
-        );
-      };
-
       const control = this.formDataApi.getForm().get(controlId);
-      if (control !== null) {
-        syncErrors(control.status);
+      if (control === null) {
+        return;
       }
 
-      const subscription = this.formDataApi.statusChanges(controlId).subscribe(syncErrors);
+      const syncErrors = (): void => {
+        const shouldShow = control.invalid && control.touched;
+        this.controlErrors.set(shouldShow ? this.formDataApi.getErrors(controlId) : []);
+      };
+
+      syncErrors();
+
+      const subscription = control.events.subscribe((event) => {
+        if (event instanceof StatusChangeEvent || event instanceof TouchedChangeEvent) {
+          syncErrors();
+        }
+      });
       onCleanup(() => subscription.unsubscribe());
     });
   }

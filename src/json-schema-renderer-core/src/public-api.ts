@@ -50,11 +50,14 @@ export type {
 } from './lib/domain';
 export {
   ControlReadyApi,
+  CUSTOM_VALIDATORS_TOKENS,
+  DefaultTranslationService,
   ElementChangeApi,
   FormDataApi,
-  CUSTOM_VALIDATORS_TOKENS,
   SchemaApi,
   SchemaUtils,
+  SystemConfigurationApi,
+  TranslationService,
   ViewDataApi,
 } from './lib/domain';
 export {
@@ -75,4 +78,4 @@ export type {
   CustomLayoutToken,
   CustomViewControlToken,
 } from './lib/ui';
-export { JsonSchemaForm, JsonSchemaView, UiElementMap } from './lib/ui';
+export { JsonSchemaForm, JsonSchemaView, TranslatePipe, UiElementMap } from './lib/ui';

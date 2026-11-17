@@ -9,6 +9,7 @@ import {
   FormControlStatuses,
   FormDataApi,
   SchemaApi,
+  SystemConfigurationApi,
   TranslatableType,
 } from '@macrdona/json-schema-renderer-core';
 import { Subject } from 'rxjs';
@@ -19,6 +20,7 @@ describe('CheckboxGroupTests', () => {
   let fixture: ComponentFixture<CheckboxGroup>;
   let formDataApi: Mocked<FormDataApi>;
   let schemaApi: Mocked<SchemaApi>;
+  let systemConfigurationApi: Mocked<SystemConfigurationApi>;
   let controlReadyApi: Mocked<ControlReadyApi>;
   let statusChanges$: Subject<string>;
 
@@ -54,7 +56,8 @@ describe('CheckboxGroupTests', () => {
 
     if (config.errors) {
       formDataApi.getErrors.mockReturnValue(config.errors);
-      statusChanges$.next(FormControlStatuses.Invalid);
+      array.setErrors({ invalid: true });
+      array.markAsTouched();
       fixture.detectChanges();
     }
 
@@ -89,6 +92,9 @@ describe('CheckboxGroupTests', () => {
     schemaApi = {
       validateElementOptions: vi.fn(),
     } as unknown as Mocked<SchemaApi>;
+    systemConfigurationApi = {
+      getLanguageCode: vi.fn().mockReturnValue('en'),
+    } as unknown as Mocked<SystemConfigurationApi>;
     controlReadyApi = {
       markReady: vi.fn(),
     } as unknown as Mocked<ControlReadyApi>;
@@ -100,6 +106,7 @@ describe('CheckboxGroupTests', () => {
         { provide: FormDataApi, useValue: formDataApi },
         { provide: SchemaApi, useValue: schemaApi },
         { provide: ControlReadyApi, useValue: controlReadyApi },
+        { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
       ],
     }).compileComponents();
   });
@@ -214,9 +221,9 @@ describe('CheckboxGroupTests', () => {
   });
 
   it('should remove the errors when the control becomes valid', () => {
-    render({ errors: [buildError('minItems', 'Select at least one.')] });
+    const array = render({ errors: [buildError('minItems', 'Select at least one.')] });
 
-    statusChanges$.next(FormControlStatuses.Valid);
+    array.setErrors(null);
     fixture.detectChanges();
 
     expect(query(`#${controlId}-error`)).toBeNull();
@@ -300,6 +307,14 @@ describe('CheckboxGroupTests', () => {
 
     expect(formDataApi.addArrayValue).toHaveBeenCalledWith(controlId, 'Sports');
     expect(array.value).toEqual(['Sports']);
+  });
+
+  it('should mark the form array as touched when a checkbox changes', () => {
+    const array = render({ options: { choices: ['News', 'Sports'] } });
+
+    toggle(0, true);
+
+    expect(array.touched).toBe(true);
   });
 
   it('should not add the choice again when it is already selected and the checkbox is checked', () => {

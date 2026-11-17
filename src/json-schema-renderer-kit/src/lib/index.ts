@@ -6,6 +6,7 @@ export {
   EditableTable,
   RadioGroup,
   TextInput,
+  TextInputType,
 } from './form-controls';
 export { ColumnLayout, RowLayout } from './layouts';
 export { provideJsonSchemaRendererKit } from './provide-json-schema-renderer-kit';

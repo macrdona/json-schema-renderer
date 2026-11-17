@@ -6,6 +6,7 @@ import {
   FormValidationErrorKey,
   JsonSchema,
   JsonSchemaType,
+  TranslatePipe,
 } from '@macrdona/json-schema-renderer-core';
 import { readString } from '../../shared';
 
@@ -21,7 +22,7 @@ const EmptyRow = {
 
 @Component({
   selector: 'jsr-editable-table',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, TranslatePipe],
   templateUrl: './editable-table.html',
   styleUrl: './editable-table.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -68,7 +69,7 @@ export class EditableTable extends AbstractCustomFormControl {
     }
 
     const control = row.get(property);
-    return control?.errors != null;
+    return control?.errors != null && control.touched;
   }
 
   protected cellErrors(rowIndex: number, property: string): CustomValidationError[] {
@@ -77,7 +78,12 @@ export class EditableTable extends AbstractCustomFormControl {
       return [];
     }
 
-    const value = row.get(property)?.errors?.[FormValidationErrorKey.CustomValidationErrors];
+    const control = row.get(property);
+    if (control === null || !control.touched) {
+      return [];
+    }
+
+    const value = control.errors?.[FormValidationErrorKey.CustomValidationErrors];
     if (!Array.isArray(value)) {
       return [];
     }

@@ -11,5 +11,17 @@ export {
   EmploymentType,
 } from './control-actions';
 export type { EmploymentType as EmploymentTypeValue } from './control-actions';
+export {
+  ValidationConstCode,
+  ValidationPlan,
+  ValidationTopic,
+  emptyValidationFormData,
+  formValidationDefinition,
+  validValidationFormData,
+} from './form-validation';
+export type {
+  ValidationPlan as ValidationPlanValue,
+  ValidationTopic as ValidationTopicValue,
+} from './form-validation';
 export { toggleSections } from './toggle-sections';
 export type { ToggleSectionFixture } from './toggle-sections';

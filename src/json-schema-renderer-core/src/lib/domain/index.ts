@@ -54,6 +54,7 @@ export {
   ControlActionService,
   ControlReadyApi,
   ControlReadyService,
+  DefaultTranslationService,
   ElementChangeApi,
   ElementChangeService,
   FormDataApi,
@@ -64,7 +65,9 @@ export {
   SchemaService,
   SchemaUtils,
   SupplementalDataService,
+  SystemConfigurationApi,
   SystemConfigurationService,
+  TranslationService,
   ViewDataApi,
   ViewDataService,
 } from './services';

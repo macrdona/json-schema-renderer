@@ -2,7 +2,12 @@ import { ChangeDetectionStrategy, Component, NO_ERRORS_SCHEMA } from '@angular/c
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { type Mocked, vi } from 'vitest';
 import { ControlElement, ElementType, JsonSchema, JsonSchemaType } from '../../../domain/models';
-import { ControlReadyApi, SchemaApi, ViewDataApi } from '../../../domain/services';
+import {
+  ControlReadyApi,
+  SchemaApi,
+  SystemConfigurationApi,
+  ViewDataApi,
+} from '../../../domain/services';
 import { AbstractCustomViewControl } from './abstract-custom-view-control';
 
 @Component({
@@ -17,6 +22,8 @@ class TestCustomViewControl extends AbstractCustomViewControl {
       label: { type: JsonSchemaType.String },
     },
   };
+
+  readonly exposedViewDataApi = this.viewDataApi;
 }
 
 describe('AbstractCustomViewControlTests', () => {
@@ -24,6 +31,7 @@ describe('AbstractCustomViewControlTests', () => {
   let viewDataApi: Mocked<ViewDataApi>;
   let schemaApi: Mocked<SchemaApi>;
   let controlReadyApi: Mocked<ControlReadyApi>;
+  let systemConfigurationApi: Mocked<SystemConfigurationApi>;
 
   const buildElement = (overrides: Partial<ControlElement> = {}): ControlElement => ({
     elementType: ElementType.Control,
@@ -42,6 +50,9 @@ describe('AbstractCustomViewControlTests', () => {
     controlReadyApi = {
       markReady: vi.fn(),
     } as unknown as Mocked<ControlReadyApi>;
+    systemConfigurationApi = {
+      getLanguageCode: vi.fn().mockReturnValue('en'),
+    } as unknown as Mocked<SystemConfigurationApi>;
 
     await TestBed.configureTestingModule({
       imports: [TestCustomViewControl],
@@ -50,6 +61,7 @@ describe('AbstractCustomViewControlTests', () => {
         { provide: ViewDataApi, useValue: viewDataApi },
         { provide: SchemaApi, useValue: schemaApi },
         { provide: ControlReadyApi, useValue: controlReadyApi },
+        { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
       ],
     }).compileComponents();
 
@@ -70,7 +82,7 @@ describe('AbstractCustomViewControlTests', () => {
 
       fixture.detectChanges();
 
-      expect(fixture.componentInstance.viewDataApi).toBe(viewDataApi);
+      expect(fixture.componentInstance.exposedViewDataApi).toBe(viewDataApi);
     });
 
     it('should validate element options when options are present', () => {

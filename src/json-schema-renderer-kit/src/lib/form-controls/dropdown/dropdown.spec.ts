@@ -9,6 +9,7 @@ import {
   FormControlStatuses,
   FormDataApi,
   SchemaApi,
+  SystemConfigurationApi,
   TranslatableType,
 } from '@macrdona/json-schema-renderer-core';
 import { Subject } from 'rxjs';
@@ -19,6 +20,7 @@ describe('DropdownTests', () => {
   let fixture: ComponentFixture<Dropdown>;
   let formDataApi: Mocked<FormDataApi>;
   let schemaApi: Mocked<SchemaApi>;
+  let systemConfigurationApi: Mocked<SystemConfigurationApi>;
   let controlReadyApi: Mocked<ControlReadyApi>;
   let statusChanges$: Subject<string>;
 
@@ -48,7 +50,8 @@ describe('DropdownTests', () => {
 
     if (config.errors) {
       formDataApi.getErrors.mockReturnValue(config.errors);
-      statusChanges$.next(FormControlStatuses.Invalid);
+      control.setErrors({ invalid: true });
+      control.markAsTouched();
       fixture.detectChanges();
     }
 
@@ -74,6 +77,9 @@ describe('DropdownTests', () => {
     schemaApi = {
       validateElementOptions: vi.fn(),
     } as unknown as Mocked<SchemaApi>;
+    systemConfigurationApi = {
+      getLanguageCode: vi.fn().mockReturnValue('en'),
+    } as unknown as Mocked<SystemConfigurationApi>;
     controlReadyApi = {
       markReady: vi.fn(),
     } as unknown as Mocked<ControlReadyApi>;
@@ -85,6 +91,7 @@ describe('DropdownTests', () => {
         { provide: FormDataApi, useValue: formDataApi },
         { provide: SchemaApi, useValue: schemaApi },
         { provide: ControlReadyApi, useValue: controlReadyApi },
+        { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
       ],
     }).compileComponents();
   });
@@ -220,9 +227,9 @@ describe('DropdownTests', () => {
   });
 
   it('should remove the errors when the control becomes valid', () => {
-    render({ errors: [buildError('required', 'Select a country.')] });
+    const control = render({ errors: [buildError('required', 'Select a country.')] });
 
-    statusChanges$.next(FormControlStatuses.Valid);
+    control.setErrors(null);
     fixture.detectChanges();
 
     expect(query(`#${controlId}-error`)).toBeNull();

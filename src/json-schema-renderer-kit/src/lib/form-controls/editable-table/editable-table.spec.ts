@@ -10,6 +10,7 @@ import {
   FormDataApi,
   FormValidationErrorKey,
   SchemaApi,
+  SystemConfigurationApi,
   TranslatableType,
 } from '@macrdona/json-schema-renderer-core';
 import { Subject } from 'rxjs';
@@ -27,6 +28,7 @@ describe('EditableTableTests', () => {
   let fixture: ComponentFixture<EditableTable>;
   let formDataApi: Mocked<FormDataApi>;
   let schemaApi: Mocked<SchemaApi>;
+  let systemConfigurationApi: Mocked<SystemConfigurationApi>;
   let controlReadyApi: Mocked<ControlReadyApi>;
   let statusChanges$: Subject<string>;
 
@@ -39,17 +41,23 @@ describe('EditableTableTests', () => {
     [FormValidationErrorKey.CustomValidationErrors]: errors,
   });
 
-  const buildRow = (config: RowConfig): FormGroup =>
-    new FormGroup({
-      item: new FormControl(
-        config.item ?? '',
-        config.itemErrors ? () => config.itemErrors as ValidationErrors : null,
-      ),
-      quantity: new FormControl(
-        config.quantity ?? 1,
-        config.quantityErrors ? () => config.quantityErrors as ValidationErrors : null,
-      ),
-    });
+  const buildRow = (config: RowConfig): FormGroup => {
+    const item = new FormControl(
+      config.item ?? '',
+      config.itemErrors ? () => config.itemErrors as ValidationErrors : null,
+    );
+    const quantity = new FormControl(
+      config.quantity ?? 1,
+      config.quantityErrors ? () => config.quantityErrors as ValidationErrors : null,
+    );
+    if (config.itemErrors) {
+      item.markAsTouched();
+    }
+    if (config.quantityErrors) {
+      quantity.markAsTouched();
+    }
+    return new FormGroup({ item, quantity });
+  };
 
   const render = (
     config: {
@@ -79,7 +87,8 @@ describe('EditableTableTests', () => {
 
     if (config.errors) {
       formDataApi.getErrors.mockReturnValue(config.errors);
-      statusChanges$.next(FormControlStatuses.Invalid);
+      array.setErrors({ invalid: true });
+      array.markAsTouched();
       fixture.detectChanges();
     }
 
@@ -118,6 +127,9 @@ describe('EditableTableTests', () => {
     schemaApi = {
       validateElementOptions: vi.fn(),
     } as unknown as Mocked<SchemaApi>;
+    systemConfigurationApi = {
+      getLanguageCode: vi.fn().mockReturnValue('en'),
+    } as unknown as Mocked<SystemConfigurationApi>;
     controlReadyApi = {
       markReady: vi.fn(),
     } as unknown as Mocked<ControlReadyApi>;
@@ -129,6 +141,7 @@ describe('EditableTableTests', () => {
         { provide: FormDataApi, useValue: formDataApi },
         { provide: SchemaApi, useValue: schemaApi },
         { provide: ControlReadyApi, useValue: controlReadyApi },
+        { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
       ],
     }).compileComponents();
   });
@@ -207,9 +220,9 @@ describe('EditableTableTests', () => {
   });
 
   it('should remove the table error when the control becomes valid', () => {
-    render({ errors: [buildError('minItems', 'Add at least two rows.')] });
+    const array = render({ errors: [buildError('minItems', 'Add at least two rows.')] });
 
-    statusChanges$.next(FormControlStatuses.Valid);
+    array.setErrors(null);
     fixture.detectChanges();
 
     expect(query(`#${controlId}-error`)).toBeNull();

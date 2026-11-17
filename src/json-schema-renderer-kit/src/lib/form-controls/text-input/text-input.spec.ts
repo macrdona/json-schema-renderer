@@ -9,16 +9,19 @@ import {
   FormControlStatuses,
   FormDataApi,
   SchemaApi,
+  SystemConfigurationApi,
   TranslatableType,
 } from '@macrdona/json-schema-renderer-core';
 import { Subject } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
 import { TextInput } from './text-input';
+import { TextInputType } from './text-input-type';
 
 describe('TextInputTests', () => {
   let fixture: ComponentFixture<TextInput>;
   let formDataApi: Mocked<FormDataApi>;
   let schemaApi: Mocked<SchemaApi>;
+  let systemConfigurationApi: Mocked<SystemConfigurationApi>;
   let controlReadyApi: Mocked<ControlReadyApi>;
   let statusChanges$: Subject<string>;
 
@@ -48,7 +51,8 @@ describe('TextInputTests', () => {
 
     if (config.errors) {
       formDataApi.getErrors.mockReturnValue(config.errors);
-      statusChanges$.next(FormControlStatuses.Invalid);
+      control.setErrors({ invalid: true });
+      control.markAsTouched();
       fixture.detectChanges();
     }
 
@@ -69,6 +73,9 @@ describe('TextInputTests', () => {
     schemaApi = {
       validateElementOptions: vi.fn(),
     } as unknown as Mocked<SchemaApi>;
+    systemConfigurationApi = {
+      getLanguageCode: vi.fn().mockReturnValue('en'),
+    } as unknown as Mocked<SystemConfigurationApi>;
     controlReadyApi = {
       markReady: vi.fn(),
     } as unknown as Mocked<ControlReadyApi>;
@@ -80,6 +87,7 @@ describe('TextInputTests', () => {
         { provide: FormDataApi, useValue: formDataApi },
         { provide: SchemaApi, useValue: schemaApi },
         { provide: ControlReadyApi, useValue: controlReadyApi },
+        { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
       ],
     }).compileComponents();
   });
@@ -128,6 +136,22 @@ describe('TextInputTests', () => {
     input.dispatchEvent(new Event('input'));
 
     expect(control.value).toBe('Grace');
+  });
+
+  it('should render a static number input when the type option is number', () => {
+    render({ options: { type: TextInputType.Number } });
+
+    expect(query<HTMLInputElement>('input')?.type).toBe('number');
+  });
+
+  it('should write number input changes as numbers', () => {
+    const control = render({ options: { type: TextInputType.Number }, value: null });
+    const input = query<HTMLInputElement>('input') as HTMLInputElement;
+
+    input.value = '22';
+    input.dispatchEvent(new Event('input'));
+
+    expect(control.value).toBe(22);
   });
 
   it('should render the placeholder option when provided', () => {
@@ -200,9 +224,9 @@ describe('TextInputTests', () => {
   });
 
   it('should remove the errors when the control becomes valid', () => {
-    render({ errors: [buildError('required', 'This field is required.')] });
+    const control = render({ errors: [buildError('required', 'This field is required.')] });
 
-    statusChanges$.next(FormControlStatuses.Valid);
+    control.setErrors(null);
     fixture.detectChanges();
 
     expect(query(`#${controlId}-error`)).toBeNull();

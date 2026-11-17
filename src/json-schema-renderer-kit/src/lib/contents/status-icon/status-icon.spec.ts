@@ -1,6 +1,11 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ContentElement, ElementType, SchemaApi } from '@macrdona/json-schema-renderer-core';
+import {
+  ContentElement,
+  ElementType,
+  SchemaApi,
+  SystemConfigurationApi,
+} from '@macrdona/json-schema-renderer-core';
 import { type Mocked, vi } from 'vitest';
 import { StatusKind } from '../../shared';
 import { StatusIcon } from './status-icon';
@@ -8,6 +13,7 @@ import { StatusIcon } from './status-icon';
 describe('StatusIconTests', () => {
   let fixture: ComponentFixture<StatusIcon>;
   let schemaApi: Mocked<SchemaApi>;
+  let systemConfigurationApi: Mocked<SystemConfigurationApi>;
 
   const textClasses = ['text-info', 'text-warning', 'text-success', 'text-danger'];
 
@@ -34,11 +40,17 @@ describe('StatusIconTests', () => {
     schemaApi = {
       validateElementOptions: vi.fn(),
     } as unknown as Mocked<SchemaApi>;
+    systemConfigurationApi = {
+      getLanguageCode: vi.fn().mockReturnValue('en'),
+    } as unknown as Mocked<SystemConfigurationApi>;
 
     await TestBed.configureTestingModule({
       imports: [StatusIcon],
       schemas: [NO_ERRORS_SCHEMA],
-      providers: [{ provide: SchemaApi, useValue: schemaApi }],
+      providers: [
+        { provide: SchemaApi, useValue: schemaApi },
+        { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
+      ],
     }).compileComponents();
   });
 

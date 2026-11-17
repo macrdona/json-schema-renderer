@@ -34,5 +34,10 @@ export class LandingPage {
         'Drive setValue, clearValue, copyValue, disable, and enable from the view model.',
       path: DemoRoutePath.ControlActions,
     },
+    {
+      title: DemoNavLabel.FormValidation,
+      description: 'Exercise kit validators and inspect form submit results.',
+      path: DemoRoutePath.FormValidation,
+    },
   ] as const;
 }

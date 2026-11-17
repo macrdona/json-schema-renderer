@@ -9,6 +9,7 @@ import {
   FormControlStatuses,
   FormDataApi,
   SchemaApi,
+  SystemConfigurationApi,
   TranslatableType,
 } from '@macrdona/json-schema-renderer-core';
 import { Subject } from 'rxjs';
@@ -19,6 +20,7 @@ describe('RadioGroupTests', () => {
   let fixture: ComponentFixture<RadioGroup>;
   let formDataApi: Mocked<FormDataApi>;
   let schemaApi: Mocked<SchemaApi>;
+  let systemConfigurationApi: Mocked<SystemConfigurationApi>;
   let controlReadyApi: Mocked<ControlReadyApi>;
   let statusChanges$: Subject<string>;
 
@@ -48,7 +50,8 @@ describe('RadioGroupTests', () => {
 
     if (config.errors) {
       formDataApi.getErrors.mockReturnValue(config.errors);
-      statusChanges$.next(FormControlStatuses.Invalid);
+      control.setErrors({ invalid: true });
+      control.markAsTouched();
       fixture.detectChanges();
     }
 
@@ -72,6 +75,9 @@ describe('RadioGroupTests', () => {
     schemaApi = {
       validateElementOptions: vi.fn(),
     } as unknown as Mocked<SchemaApi>;
+    systemConfigurationApi = {
+      getLanguageCode: vi.fn().mockReturnValue('en'),
+    } as unknown as Mocked<SystemConfigurationApi>;
     controlReadyApi = {
       markReady: vi.fn(),
     } as unknown as Mocked<ControlReadyApi>;
@@ -83,6 +89,7 @@ describe('RadioGroupTests', () => {
         { provide: FormDataApi, useValue: formDataApi },
         { provide: SchemaApi, useValue: schemaApi },
         { provide: ControlReadyApi, useValue: controlReadyApi },
+        { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
       ],
     }).compileComponents();
   });
@@ -212,9 +219,9 @@ describe('RadioGroupTests', () => {
   });
 
   it('should remove the errors when the control becomes valid', () => {
-    render({ errors: [buildError('required', 'Choose a plan.')] });
+    const control = render({ errors: [buildError('required', 'Choose a plan.')] });
 
-    statusChanges$.next(FormControlStatuses.Valid);
+    control.setErrors(null);
     fixture.detectChanges();
 
     expect(query(`#${controlId}-error`)).toBeNull();

@@ -1,12 +1,18 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ContentElement, ElementType, SchemaApi } from '@macrdona/json-schema-renderer-core';
+import {
+  ContentElement,
+  ElementType,
+  SchemaApi,
+  SystemConfigurationApi,
+} from '@macrdona/json-schema-renderer-core';
 import { type Mocked, vi } from 'vitest';
 import { Banner, BannerVariant } from './banner';
 
 describe('BannerTests', () => {
   let fixture: ComponentFixture<Banner>;
   let schemaApi: Mocked<SchemaApi>;
+  let systemConfigurationApi: Mocked<SystemConfigurationApi>;
 
   const glyphMarkers = {
     info: 'M10 9v5',
@@ -36,11 +42,17 @@ describe('BannerTests', () => {
     schemaApi = {
       validateElementOptions: vi.fn(),
     } as unknown as Mocked<SchemaApi>;
+    systemConfigurationApi = {
+      getLanguageCode: vi.fn().mockReturnValue('en'),
+    } as unknown as Mocked<SystemConfigurationApi>;
 
     await TestBed.configureTestingModule({
       imports: [Banner],
       schemas: [NO_ERRORS_SCHEMA],
-      providers: [{ provide: SchemaApi, useValue: schemaApi }],
+      providers: [
+        { provide: SchemaApi, useValue: schemaApi },
+        { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
+      ],
     }).compileComponents();
   });
 

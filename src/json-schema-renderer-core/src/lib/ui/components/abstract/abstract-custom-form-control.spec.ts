@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl } from '@angular/forms';
-import { Subject } from 'rxjs';
+import { Subscription } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
-import { FormControlStatuses, TranslatableType } from '../../../domain/constants';
+import { TranslatableType } from '../../../domain/constants';
 import {
   ControlElement,
   CustomValidationError,
@@ -12,7 +12,12 @@ import {
   JsonSchemaRendererError,
   JsonSchemaType,
 } from '../../../domain/models';
-import { ControlReadyApi, FormDataApi, SchemaApi } from '../../../domain/services';
+import {
+  ControlReadyApi,
+  FormDataApi,
+  SchemaApi,
+  SystemConfigurationApi,
+} from '../../../domain/services';
 import { AbstractCustomFormControl } from './abstract-custom-form-control';
 
 @Component({
@@ -28,6 +33,7 @@ class TestCustomFormControl extends AbstractCustomFormControl {
     },
   };
 
+  readonly exposedFormDataApi = this.formDataApi;
   readonly exposedControlErrors = this.controlErrors;
   readonly exposedIsInvalid = this.isInvalid;
 }
@@ -37,7 +43,8 @@ describe('AbstractCustomFormControlTests', () => {
   let formDataApi: Mocked<FormDataApi>;
   let schemaApi: Mocked<SchemaApi>;
   let controlReadyApi: Mocked<ControlReadyApi>;
-  let statusChanges$: Subject<string>;
+  let systemConfigurationApi: Mocked<SystemConfigurationApi>;
+  let control: FormControl;
 
   const buildElement = (overrides: Partial<ControlElement> = {}): ControlElement => ({
     elementType: ElementType.Control,
@@ -52,21 +59,14 @@ describe('AbstractCustomFormControlTests', () => {
       translation: 'required',
     });
 
-  const buildInvalidControl = (): FormControl => {
-    const control = new FormControl(null);
-    control.setErrors({ required: true });
-    return control;
-  };
-
   beforeEach(async () => {
-    statusChanges$ = new Subject<string>();
+    control = new FormControl(null);
     formDataApi = {
       hasControl: vi.fn().mockReturnValue(true),
       getForm: vi.fn().mockReturnValue({
-        get: vi.fn().mockReturnValue(new FormControl(null)),
+        get: vi.fn().mockReturnValue(control),
       }),
       getErrors: vi.fn().mockReturnValue([]),
-      statusChanges: vi.fn().mockReturnValue(statusChanges$),
     } as unknown as Mocked<FormDataApi>;
     schemaApi = {
       validateElementOptions: vi.fn(),
@@ -74,6 +74,9 @@ describe('AbstractCustomFormControlTests', () => {
     controlReadyApi = {
       markReady: vi.fn(),
     } as unknown as Mocked<ControlReadyApi>;
+    systemConfigurationApi = {
+      getLanguageCode: vi.fn().mockReturnValue('en'),
+    } as unknown as Mocked<SystemConfigurationApi>;
 
     await TestBed.configureTestingModule({
       imports: [TestCustomFormControl],
@@ -82,6 +85,7 @@ describe('AbstractCustomFormControlTests', () => {
         { provide: FormDataApi, useValue: formDataApi },
         { provide: SchemaApi, useValue: schemaApi },
         { provide: ControlReadyApi, useValue: controlReadyApi },
+        { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
       ],
     }).compileComponents();
 
@@ -102,7 +106,7 @@ describe('AbstractCustomFormControlTests', () => {
 
       fixture.detectChanges();
 
-      expect(fixture.componentInstance.formDataApi).toBe(formDataApi);
+      expect(fixture.componentInstance.exposedFormDataApi).toBe(formDataApi);
     });
 
     it('should validate element options when options are present', () => {
@@ -155,20 +159,23 @@ describe('AbstractCustomFormControlTests', () => {
       );
     });
 
-    it('should not subscribe to status changes when the control id is missing', () => {
-      formDataApi.hasControl.mockReturnValue(false);
-      fixture.componentRef.setInput('uiElement', buildElement({ controlId: 'profile' }));
+    it('should keep control errors empty when the control is invalid but untouched', () => {
+      const errors = [buildError()];
+      control.setErrors({ required: true });
+      formDataApi.getErrors.mockReturnValue(errors);
+      fixture.componentRef.setInput('uiElement', buildElement({ controlId: 'name' }));
 
-      expect(() => fixture.detectChanges()).toThrow();
+      fixture.detectChanges();
 
-      expect(formDataApi.statusChanges).not.toHaveBeenCalled();
+      expect(formDataApi.getErrors).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.exposedControlErrors()).toEqual([]);
+      expect(fixture.componentInstance.exposedIsInvalid()).toBe(false);
     });
 
-    it('should sync control errors on initial sync when the control is INVALID', () => {
+    it('should sync control errors on initial sync when the control is invalid and touched', () => {
       const errors = [buildError()];
-      formDataApi.getForm.mockReturnValue({
-        get: vi.fn().mockReturnValue(buildInvalidControl()),
-      } as never);
+      control.setErrors({ required: true });
+      control.markAsTouched();
       formDataApi.getErrors.mockReturnValue(errors);
       fixture.componentRef.setInput('uiElement', buildElement({ controlId: 'name' }));
 
@@ -179,7 +186,7 @@ describe('AbstractCustomFormControlTests', () => {
       expect(fixture.componentInstance.exposedIsInvalid()).toBe(true);
     });
 
-    it('should keep control errors empty on initial sync when the control is VALID', () => {
+    it('should keep control errors empty on initial sync when the control is valid', () => {
       fixture.componentRef.setInput('uiElement', buildElement());
 
       fixture.detectChanges();
@@ -198,46 +205,60 @@ describe('AbstractCustomFormControlTests', () => {
       fixture.detectChanges();
 
       expect(formDataApi.getErrors).not.toHaveBeenCalled();
-      expect(formDataApi.statusChanges).toHaveBeenCalledWith('name');
       expect(fixture.componentInstance.exposedControlErrors()).toEqual([]);
     });
 
-    it('should sync control errors when status changes to INVALID', () => {
+    it('should sync control errors when an invalid control becomes touched', () => {
       const errors = [buildError()];
       formDataApi.getErrors.mockReturnValue(errors);
+      control.setErrors({ required: true });
       fixture.componentRef.setInput('uiElement', buildElement({ controlId: 'name' }));
       fixture.detectChanges();
 
-      statusChanges$.next(FormControlStatuses.Invalid);
+      control.markAsTouched();
 
       expect(formDataApi.getErrors).toHaveBeenCalledWith('name');
       expect(fixture.componentInstance.exposedControlErrors()).toEqual(errors);
     });
 
-    it('should clear control errors when status changes to VALID', () => {
-      formDataApi.getErrors.mockReturnValue([buildError()]);
+    it('should sync control errors when a touched control becomes invalid', () => {
+      const errors = [buildError()];
+      formDataApi.getErrors.mockReturnValue(errors);
+      control.markAsTouched();
+      fixture.componentRef.setInput('uiElement', buildElement({ controlId: 'name' }));
+      fixture.detectChanges();
+
+      control.setErrors({ required: true });
+
+      expect(formDataApi.getErrors).toHaveBeenCalledWith('name');
+      expect(fixture.componentInstance.exposedControlErrors()).toEqual(errors);
+    });
+
+    it('should clear control errors when status changes to valid', () => {
+      const errors = [buildError()];
+      formDataApi.getErrors.mockReturnValue(errors);
+      control.setErrors({ required: true });
+      control.markAsTouched();
       fixture.componentRef.setInput('uiElement', buildElement());
       fixture.detectChanges();
-      statusChanges$.next(FormControlStatuses.Invalid);
 
-      statusChanges$.next(FormControlStatuses.Valid);
+      control.setErrors(null);
 
       expect(fixture.componentInstance.exposedControlErrors()).toEqual([]);
     });
 
-    test.each([{ status: FormControlStatuses.Pending }, { status: FormControlStatuses.Disabled }])(
-      'should clear control errors when status changes to $status',
-      ({ status }) => {
-        formDataApi.getErrors.mockReturnValue([buildError()]);
-        fixture.componentRef.setInput('uiElement', buildElement());
-        fixture.detectChanges();
-        statusChanges$.next(FormControlStatuses.Invalid);
+    it('should clear control errors when the control is disabled', () => {
+      const errors = [buildError()];
+      formDataApi.getErrors.mockReturnValue(errors);
+      control.setErrors({ required: true });
+      control.markAsTouched();
+      fixture.componentRef.setInput('uiElement', buildElement());
+      fixture.detectChanges();
 
-        statusChanges$.next(status);
+      control.disable();
 
-        expect(fixture.componentInstance.exposedControlErrors()).toEqual([]);
-      },
-    );
+      expect(fixture.componentInstance.exposedControlErrors()).toEqual([]);
+    });
 
     it('should update isInvalid based on control errors', () => {
       formDataApi.getErrors.mockReturnValue([buildError()]);
@@ -245,9 +266,10 @@ describe('AbstractCustomFormControlTests', () => {
       fixture.detectChanges();
       const initial = fixture.componentInstance.exposedIsInvalid();
 
-      statusChanges$.next(FormControlStatuses.Invalid);
+      control.setErrors({ required: true });
+      control.markAsTouched();
       const afterInvalid = fixture.componentInstance.exposedIsInvalid();
-      statusChanges$.next(FormControlStatuses.Valid);
+      control.setErrors(null);
       const afterValid = fixture.componentInstance.exposedIsInvalid();
 
       expect(initial).toBe(false);
@@ -255,22 +277,31 @@ describe('AbstractCustomFormControlTests', () => {
       expect(afterValid).toBe(false);
     });
 
-    it('should unsubscribe from status changes when destroyed', () => {
-      formDataApi.getErrors.mockReturnValue([buildError()]);
+    it('should unsubscribe from control events when destroyed', () => {
       fixture.componentRef.setInput('uiElement', buildElement());
       fixture.detectChanges();
+      let observed = false;
+      const subscription: Subscription = control.events.subscribe(() => {
+        observed = true;
+      });
+      subscription.unsubscribe();
 
       fixture.destroy();
+      control.setErrors({ required: true });
 
-      expect(statusChanges$.observed).toBe(false);
+      expect(observed).toBe(false);
+      expect(fixture.componentInstance.exposedControlErrors()).toEqual([]);
     });
 
-    it('should resubscribe to status changes when the control id changes', () => {
-      const nameStatus$ = new Subject<string>();
-      const emailStatus$ = new Subject<string>();
+    it('should resubscribe to control events when the control id changes', () => {
+      const nameControl = new FormControl(null);
+      const emailControl = new FormControl(null);
       const errors = [buildError()];
-      formDataApi.statusChanges.mockImplementation(
-        (controlId: string) => (controlId === 'name' ? nameStatus$ : emailStatus$) as never,
+      formDataApi.getForm.mockImplementation(
+        () =>
+          ({
+            get: (controlId: string) => (controlId === 'name' ? nameControl : emailControl),
+          }) as never,
       );
       formDataApi.getErrors.mockReturnValue(errors);
       fixture.componentRef.setInput('uiElement', buildElement({ controlId: 'name' }));
@@ -279,14 +310,12 @@ describe('AbstractCustomFormControlTests', () => {
       fixture.componentRef.setInput('uiElement', buildElement({ controlId: 'email' }));
       fixture.detectChanges();
 
-      expect(nameStatus$.observed).toBe(false);
-      expect(emailStatus$.observed).toBe(true);
-      expect(formDataApi.statusChanges).toHaveBeenLastCalledWith('email');
-
-      nameStatus$.next(FormControlStatuses.Invalid);
+      nameControl.setErrors({ required: true });
+      nameControl.markAsTouched();
       expect(fixture.componentInstance.exposedControlErrors()).toEqual([]);
 
-      emailStatus$.next(FormControlStatuses.Invalid);
+      emailControl.setErrors({ required: true });
+      emailControl.markAsTouched();
       expect(formDataApi.getErrors).toHaveBeenLastCalledWith('email');
       expect(fixture.componentInstance.exposedControlErrors()).toEqual(errors);
     });

@@ -1,0 +1,64 @@
+<section aria-labelledby="form-validation-heading">
+  <h1 id="form-validation-heading" class="h3 mb-2">{{ DemoPageTitle.FormValidation }}</h1>
+  <p class="text-body-secondary mb-3">
+    Submit to exercise kit validators and inspect the form submit result.
+  </p>
+  <p class="small text-body-secondary" role="status" data-testid="form-validation-ready">
+    Form state:
+    {{ isReady() ? ReadyStateLabel.Ready : ReadyStateLabel.Loading }}
+  </p>
+
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    <button
+      type="button"
+      class="btn btn-primary"
+      data-testid="form-validation-submit"
+      [disabled]="!isReady()"
+      (click)="onSubmit()"
+    >
+      {{ SubmitActionLabel.Submit }}
+    </button>
+    <button
+      type="button"
+      class="btn btn-outline-secondary"
+      data-testid="form-validation-load-valid"
+      (click)="loadValidValues()"
+    >
+      {{ SubmitActionLabel.LoadValid }}
+    </button>
+    <button
+      type="button"
+      class="btn btn-outline-secondary"
+      data-testid="form-validation-load-empty"
+      (click)="loadEmptyValues()"
+    >
+      {{ SubmitActionLabel.LoadEmpty }}
+    </button>
+  </div>
+
+  @if (submitResult(); as result) {
+    <div
+      class="alert"
+      [class.alert-success]="result.status === FormSubmitStatus.Valid"
+      [class.alert-danger]="result.status === FormSubmitStatus.Invalid"
+      role="status"
+      data-testid="form-validation-result"
+    >
+      <p class="mb-1 fw-semibold">{{ SubmitResultLabel.Status }}: {{ result.status }}</p>
+      <pre class="mb-0 small" data-testid="form-validation-result-body">{{ result | json }}</pre>
+    </div>
+  } @else {
+    <p class="small text-body-secondary" data-testid="form-validation-result-empty">
+      {{ SubmitResultLabel.None }}
+    </p>
+  }
+
+  @if (showForm()) {
+    <json-schema-form
+      [formDefinition]="formDefinition"
+      [systemConfiguration]="systemConfiguration"
+      [formData]="formData()"
+      (formReady)="onFormReady()"
+    />
+  }
+</section>

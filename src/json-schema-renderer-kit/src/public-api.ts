@@ -18,6 +18,7 @@ export {
   RowLayout,
   StatusIcon,
   TextInput,
+  TextInputType,
   ValidationErrorType,
   ValidationFormat,
   constValidator,

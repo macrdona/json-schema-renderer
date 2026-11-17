@@ -1,6 +1,6 @@
-import { Directive, effect, inject, input } from '@angular/core';
+import { computed, Directive, effect, inject, input } from '@angular/core';
 import { JsonSchema, LayoutElement } from '../../../domain/models';
-import { SchemaApi } from '../../../domain/services';
+import { SchemaApi, SystemConfigurationApi } from '../../../domain/services';
 
 @Directive()
 export abstract class AbstractCustomLayout {
@@ -8,7 +8,10 @@ export abstract class AbstractCustomLayout {
 
   abstract readonly optionsSchema: JsonSchema;
 
-  private readonly schemaApi = inject(SchemaApi);
+  protected readonly schemaApi = inject(SchemaApi);
+  private readonly systemConfigurationApi = inject(SystemConfigurationApi);
+
+  protected readonly languageCode = computed(() => this.systemConfigurationApi.getLanguageCode());
 
   constructor() {
     effect(() => {

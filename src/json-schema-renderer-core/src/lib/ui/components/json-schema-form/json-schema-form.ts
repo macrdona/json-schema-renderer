@@ -30,6 +30,7 @@ import {
   SchemaApi,
   SchemaService,
   SupplementalDataService,
+  SystemConfigurationApi,
   SystemConfigurationService,
 } from '../../../domain/services';
 import { UiElementMap } from '../ui-element-map/ui-element-map';
@@ -41,6 +42,7 @@ import { UiElementMap } from '../ui-element-map/ui-element-map';
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     SystemConfigurationService,
+    SystemConfigurationApi,
     LoggerService,
     SchemaApi,
     ControlReadyService,

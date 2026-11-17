@@ -15,7 +15,7 @@
   @if (isInvalid()) {
     <div [id]="errorId()" class="invalid-feedback">
       @for (error of controlErrors(); track error.type) {
-        <div>{{ error.message.translation }}</div>
+        <div>{{ error.message | translate: languageCode() }}</div>
       }
     </div>
   }

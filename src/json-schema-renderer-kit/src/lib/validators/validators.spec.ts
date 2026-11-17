@@ -323,10 +323,7 @@ describe('KitValidatorsTests', () => {
       const error = validate(value);
 
       expect(error?.message).toEqual(
-        translation(
-          `Value must be of type ${type}.`,
-          `El valor debe ser de tipo ${type}.`,
-        ),
+        translation(`Value must be of type ${type}.`, `El valor debe ser de tipo ${type}.`),
       );
     });
 
@@ -759,9 +756,7 @@ describe('KitValidatorsTests', () => {
       const error = validate(value);
 
       expect(error?.type).toBe(ValidationErrorType.ExclusiveMaximum);
-      expect(error?.message).toEqual(
-        translation('Must be less than 3.', 'Debe ser menor que 3.'),
-      );
+      expect(error?.message).toEqual(translation('Must be less than 3.', 'Debe ser menor que 3.'));
     });
 
     test.each([
@@ -917,15 +912,26 @@ describe('KitValidatorsTests', () => {
       expect(validate(value)).toBeNull();
     });
 
-    test.each([
-      {
-        label: 'object items',
+    test('should invalidate object arrays below minItems', () => {
+      const validate = minItemsValidator.func({
         schema: {
           type: JsonSchemaType.Array,
           items: { type: JsonSchemaType.Object },
-          minItems: 2,
+          minItems: 1,
         },
-      },
+        rootSchema,
+        propertyId: 'items',
+      });
+
+      const error = validate([]);
+
+      expect(error?.type).toBe(ValidationErrorType.MinItems);
+      expect(error?.message).toEqual(
+        translation('Must contain at least 1 items.', 'Debe contener al menos 1 elementos.'),
+      );
+    });
+
+    test.each([
       {
         label: 'tuple items',
         schema: {
@@ -986,7 +992,7 @@ describe('KitValidatorsTests', () => {
       expect(validate(value)).toBeNull();
     });
 
-    test('should skip arrays of objects', () => {
+    test('should invalidate object arrays above maxItems', () => {
       const validate = maxItemsValidator.func({
         schema: {
           type: JsonSchemaType.Array,
@@ -997,7 +1003,12 @@ describe('KitValidatorsTests', () => {
         propertyId: 'rows',
       });
 
-      expect(validate([{}, {}])).toBeNull();
+      const error = validate([{}, {}]);
+
+      expect(error?.type).toBe(ValidationErrorType.MaxItems);
+      expect(error?.message).toEqual(
+        translation('Must contain at most 1 items.', 'Debe contener como máximo 1 elementos.'),
+      );
     });
   });
 

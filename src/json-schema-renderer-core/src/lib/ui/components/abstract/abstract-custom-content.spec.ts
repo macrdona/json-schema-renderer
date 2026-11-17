@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, NO_ERRORS_SCHEMA } from '@angular/c
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { type Mocked, vi } from 'vitest';
 import { ContentElement, ElementType, JsonSchema, JsonSchemaType } from '../../../domain/models';
-import { SchemaApi } from '../../../domain/services';
+import { SchemaApi, SystemConfigurationApi } from '../../../domain/services';
 import { AbstractCustomContent } from './abstract-custom-content';
 
 @Component({
@@ -22,6 +22,7 @@ class TestCustomContent extends AbstractCustomContent {
 describe('AbstractCustomContentTests', () => {
   let fixture: ComponentFixture<TestCustomContent>;
   let schemaApi: Mocked<SchemaApi>;
+  let systemConfigurationApi: Mocked<SystemConfigurationApi>;
 
   const buildElement = (overrides: Partial<ContentElement> = {}): ContentElement => ({
     elementType: ElementType.Content,
@@ -33,11 +34,17 @@ describe('AbstractCustomContentTests', () => {
     schemaApi = {
       validateElementOptions: vi.fn(),
     } as unknown as Mocked<SchemaApi>;
+    systemConfigurationApi = {
+      getLanguageCode: vi.fn().mockReturnValue('en'),
+    } as unknown as Mocked<SystemConfigurationApi>;
 
     await TestBed.configureTestingModule({
       imports: [TestCustomContent],
       schemas: [NO_ERRORS_SCHEMA],
-      providers: [{ provide: SchemaApi, useValue: schemaApi }],
+      providers: [
+        { provide: SchemaApi, useValue: schemaApi },
+        { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TestCustomContent);

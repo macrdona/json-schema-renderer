@@ -4,6 +4,7 @@ import {
   ElementType,
   LayoutElement,
   SchemaApi,
+  SystemConfigurationApi,
   UiElementMap,
   UiSchema,
 } from '@macrdona/json-schema-renderer-core';
@@ -13,6 +14,7 @@ import { RowLayout } from './row-layout';
 describe('RowLayoutTests', () => {
   let fixture: ComponentFixture<RowLayout>;
   let schemaApi: Mocked<SchemaApi>;
+  let systemConfigurationApi: Mocked<SystemConfigurationApi>;
 
   const paragraph = (text: string): UiSchema => ({
     elementType: ElementType.Content,
@@ -45,6 +47,9 @@ describe('RowLayoutTests', () => {
     schemaApi = {
       validateElementOptions: vi.fn(),
     } as unknown as Mocked<SchemaApi>;
+    systemConfigurationApi = {
+      getLanguageCode: vi.fn().mockReturnValue('en'),
+    } as unknown as Mocked<SystemConfigurationApi>;
 
     TestBed.overrideComponent(RowLayout, {
       remove: { imports: [UiElementMap] },
@@ -53,7 +58,10 @@ describe('RowLayoutTests', () => {
     await TestBed.configureTestingModule({
       imports: [RowLayout],
       schemas: [NO_ERRORS_SCHEMA],
-      providers: [{ provide: SchemaApi, useValue: schemaApi }],
+      providers: [
+        { provide: SchemaApi, useValue: schemaApi },
+        { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
+      ],
     }).compileComponents();
   });
 
