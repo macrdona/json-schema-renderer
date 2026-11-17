@@ -393,17 +393,14 @@ describe('KitValidatorsTests', () => {
       expect(validate('Ad')).toBeNull();
     });
 
-    test.each([
-      { label: 'empty string', value: '' },
-      { label: 'short string', value: 'A' },
-    ])('should invalidate $label with a message containing minLength', ({ value }) => {
+    test('should invalidate short strings with a message containing minLength', () => {
       const validate = minLengthValidator.func({
         schema: { type: JsonSchemaType.String, minLength: 2 },
         rootSchema,
         propertyId: 'name',
       });
 
-      const error = validate(value);
+      const error = validate('A');
 
       expect(error?.type).toBe(ValidationErrorType.MinLength);
       expect(error?.message).toEqual(
@@ -414,6 +411,7 @@ describe('KitValidatorsTests', () => {
     test.each([
       { label: 'null', value: null },
       { label: 'undefined', value: undefined },
+      { label: 'empty string', value: '' },
       { label: 'number', value: 1 },
     ])('should skip $label values', ({ value }) => {
       const validate = minLengthValidator.func({

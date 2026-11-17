@@ -1,9 +1,8 @@
 import { inject, Injectable } from '@angular/core';
 import { TranslatableType } from '../../constants';
-import { JsonSchemaRendererError, type Translatable } from '../../models';
+import { type Translatable } from '../../models';
 
-const MissingTranslationMessage = (languageCode: string): string =>
-  `No translation found for language code "${languageCode}".`;
+const EmptyString = '';
 
 @Injectable({
   providedIn: 'root',
@@ -21,10 +20,6 @@ export class DefaultTranslationService extends TranslationService {
     }
 
     const localized = translatable.translation[languageCode];
-    if (typeof localized === 'string') {
-      return localized;
-    }
-
-    throw new JsonSchemaRendererError(MissingTranslationMessage(languageCode));
+    return typeof localized === 'string' ? localized : EmptyString;
   }
 }

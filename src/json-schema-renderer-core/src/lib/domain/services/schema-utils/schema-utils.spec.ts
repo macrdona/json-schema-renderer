@@ -190,6 +190,35 @@ describe('SchemaUtilsTests', () => {
     });
   });
 
+  describe('isValidIndexedPropertyId', () => {
+    test.each([
+      { propertyId: 'name' },
+      { propertyId: 'personalInfo.firstName' },
+      { propertyId: 'tags.0' },
+      { propertyId: 'orders.0.total' },
+      { propertyId: 'orders.12.items.3' },
+      { propertyId: 'first-name.1' },
+    ])('should accept the property id "$propertyId"', ({ propertyId }) => {
+      expect(service.isValidIndexedPropertyId(propertyId)).toBe(true);
+    });
+
+    test.each([
+      { propertyId: '' },
+      { propertyId: '0' },
+      { propertyId: '0.name' },
+      { propertyId: '0name' },
+      { propertyId: '.name' },
+      { propertyId: 'name.' },
+      { propertyId: 'a..b' },
+      { propertyId: 'a.-1' },
+      { propertyId: 'a.1 ' },
+      { propertyId: 'a[0]' },
+      { propertyId: 'a.0b' },
+    ])('should reject the property id "$propertyId"', ({ propertyId }) => {
+      expect(service.isValidIndexedPropertyId(propertyId)).toBe(false);
+    });
+  });
+
   describe('parseValue', () => {
     test.each([
       { value: 'hello', expected: 'hello' },

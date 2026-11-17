@@ -2,7 +2,7 @@ import { Injectable, NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, test } from 'vitest';
 import { TranslatableType } from '../../constants';
-import { JsonSchemaRendererError, type Translatable } from '../../models';
+import { type Translatable } from '../../models';
 import { DefaultTranslationService, TranslationService } from './translation-service';
 
 describe('DefaultTranslationServiceTests', () => {
@@ -40,7 +40,7 @@ describe('DefaultTranslationServiceTests', () => {
     });
 
     test.each([{ languageCode: 'fr' }, { languageCode: 'de' }])(
-      'should throw when language code $languageCode is missing',
+      'should return an empty string when language code $languageCode is missing',
       ({ languageCode }) => {
         const translatable: Translatable = {
           type: TranslatableType.TranslationObject,
@@ -50,21 +50,17 @@ describe('DefaultTranslationServiceTests', () => {
           },
         };
 
-        expect(() => service.resolve(translatable, languageCode)).toThrow(
-          new JsonSchemaRendererError(`No translation found for language code "${languageCode}".`),
-        );
+        expect(service.resolve(translatable, languageCode)).toBe('');
       },
     );
 
-    it('should throw when a TranslationObject has no translations', () => {
+    it('should return an empty string when a TranslationObject has no translations', () => {
       const translatable: Translatable = {
         type: TranslatableType.TranslationObject,
         translation: {},
       };
 
-      expect(() => service.resolve(translatable, 'en')).toThrow(
-        new JsonSchemaRendererError('No translation found for language code "en".'),
-      );
+      expect(service.resolve(translatable, 'en')).toBe('');
     });
   });
 });

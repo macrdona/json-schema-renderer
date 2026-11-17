@@ -4,6 +4,8 @@ import {
   DestroyRef,
   inject,
   input,
+  OnDestroy,
+  OnInit,
   output,
   signal,
 } from '@angular/core';
@@ -52,7 +54,7 @@ import { UiElementMap } from '../ui-element-map/ui-element-map';
     class: 'json-schema-view',
   },
 })
-export class JsonSchemaView {
+export class JsonSchemaView implements OnInit, OnDestroy {
   readonly viewDefinition = input.required<ViewDefinition>();
   readonly systemConfiguration = input.required<Partial<SystemConfiguration>>();
   readonly supplementalData = input<Record<string, unknown> | null>();
@@ -70,7 +72,7 @@ export class JsonSchemaView {
   private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
 
-  private ngOnInit(): void {
+  ngOnInit(): void {
     this.systemConfigurationService.initialize(this.systemConfiguration(), RenderType.View);
     this.logger.debug('Configuration validated.');
 
@@ -106,7 +108,7 @@ export class JsonSchemaView {
     this.logger.debug('View initialization completed.');
   }
 
-  private ngOnDestroy(): void {
+  ngOnDestroy(): void {
     this.schemaService.clear(this.systemConfigurationService.getInstanceId());
   }
 }

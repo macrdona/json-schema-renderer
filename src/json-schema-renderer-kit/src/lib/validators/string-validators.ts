@@ -29,7 +29,7 @@ export const minLengthValidator = asCustomValidatorToken(
     const minLength = schema.minLength;
 
     return (value) => {
-      if (!applies || minLength === undefined || typeof value !== 'string') {
+      if (!applies || minLength === undefined || isEmptyValue(value) || typeof value !== 'string') {
         return null;
       }
 

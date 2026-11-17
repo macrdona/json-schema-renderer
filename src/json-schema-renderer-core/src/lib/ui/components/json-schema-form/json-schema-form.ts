@@ -5,6 +5,8 @@ import {
   effect,
   inject,
   input,
+  OnDestroy,
+  OnInit,
   output,
   signal,
 } from '@angular/core';
@@ -61,7 +63,7 @@ import { UiElementMap } from '../ui-element-map/ui-element-map';
     class: 'json-schema-form',
   },
 })
-export class JsonSchemaForm {
+export class JsonSchemaForm implements OnInit, OnDestroy {
   readonly formDefinition = input.required<FormDefinition>();
   readonly systemConfiguration = input.required<Partial<SystemConfiguration>>();
   readonly supplementalData = input<Record<string, unknown> | null>();
@@ -91,7 +93,7 @@ export class JsonSchemaForm {
     });
   }
 
-  private ngOnInit(): void {
+  ngOnInit(): void {
     this.systemConfigurationService.initialize(this.systemConfiguration(), RenderType.Form);
     this.logger.debug('Configuration validated.');
 
@@ -131,7 +133,7 @@ export class JsonSchemaForm {
     return this.formService.submit();
   }
 
-  private ngOnDestroy(): void {
+  ngOnDestroy(): void {
     this.schemaService.clear(this.systemConfigurationService.getInstanceId());
   }
 }

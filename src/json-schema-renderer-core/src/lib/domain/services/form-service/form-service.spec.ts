@@ -939,20 +939,17 @@ describe('FormServiceTests', () => {
       expect(service.getForm().get('profile')?.errors).toBeNull();
     });
 
-    it('should append to the errors produced by validators', async () => {
+    it('should replace the errors produced by validators', async () => {
       const validated = await createValidatedService({ validators: [minLengthValidator] });
       validated.initialize({ name: 'A' });
       const serverError = createError('server', 'Server.');
 
       validated.applyExternalErrors([{ controlId: 'name', error: serverError }]);
 
-      expect(validated.getErrors('name')).toEqual([
-        createError('minLength', 'Too short.'),
-        serverError,
-      ]);
+      expect(validated.getErrors('name')).toEqual([serverError]);
     });
 
-    it('should preserve other error keys on the control', () => {
+    it('should replace other error keys on the control', () => {
       service.initialize(data);
       const serverError = createError('server', 'Server.');
       (service.getForm().get('name') as FormControl).setErrors({ required: true });
@@ -960,26 +957,56 @@ describe('FormServiceTests', () => {
       service.applyExternalErrors([{ controlId: 'name', error: serverError }]);
 
       expect(service.getError('name')).toEqual({
-        required: true,
         [FormValidationErrorKey.CustomValidationErrors]: [serverError],
       });
     });
 
-    it('should warn without throwing when the control id is not a valid property id', () => {
-      const logger = TestBed.inject(LoggerService);
-      const warn = vi.spyOn(logger, 'warn');
+    it('should replace previously applied external errors', () => {
       service.initialize(data);
+      const first = createError('first', 'First.');
+      const second = createError('second', 'Second.');
+      service.applyExternalErrors([{ controlId: 'name', error: first }]);
 
-      const act = (): void =>
-        service.applyExternalErrors([
-          { controlId: 'items.0.title', error: createError('server', 'Server.') },
-        ]);
+      service.applyExternalErrors([{ controlId: 'name', error: second }]);
 
-      expect(act).not.toThrow();
-      expect(warn).toHaveBeenCalledWith(
-        'External validation error for control id "items.0.title" was omitted because no matching form control or form array was found.',
-      );
+      expect(service.getErrors('name')).toEqual([second]);
     });
+
+    test.each([{ controlId: 'items.0.title' }, { controlId: 'tags.0' }])(
+      'should set errors on the indexed control id "$controlId"',
+      ({ controlId }) => {
+        service.initialize(data);
+        const serverError = createError('server', 'Server.');
+
+        service.applyExternalErrors([{ controlId, error: serverError }]);
+
+        expect(service.getForm().get(controlId)?.errors).toEqual({
+          [FormValidationErrorKey.CustomValidationErrors]: [serverError],
+        });
+        expect(service.getForm().get(controlId)?.touched).toBe(true);
+      },
+    );
+
+    test.each([
+      { controlId: '0.name' },
+      { controlId: 'items..title' },
+      { controlId: 'items.5.title' },
+    ])(
+      'should warn without throwing when the control id "$controlId" cannot be applied',
+      ({ controlId }) => {
+        const logger = TestBed.inject(LoggerService);
+        const warn = vi.spyOn(logger, 'warn');
+        service.initialize(data);
+
+        const act = (): void =>
+          service.applyExternalErrors([{ controlId, error: createError('server', 'Server.') }]);
+
+        expect(act).not.toThrow();
+        expect(warn).toHaveBeenCalledWith(
+          `External validation error for control id "${controlId}" was omitted because no matching form control or form array was found.`,
+        );
+      },
+    );
 
     it('should set errors on a nested control and mark it touched', () => {
       service.initialize(data);

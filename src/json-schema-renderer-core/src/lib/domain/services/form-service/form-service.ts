@@ -540,26 +540,31 @@ export class FormService {
   }
 
   applyExternalErrors(errors: readonly ExternalValidationError[]): void {
+    const errorsByControl = new Map<FormControl | FormArray, CustomValidationError[]>();
+
     for (const entry of errors) {
-      if (
-        !this.schemaUtils.isValidPropertyId(entry.controlId) ||
-        !this.hasControl(entry.controlId)
-      ) {
+      const control = this.findExternalErrorControl(entry.controlId);
+      if (control === null) {
         this.logger.warn(ExternalErrorOmittedWarning(entry.controlId));
         continue;
       }
 
-      const control = this.getControl(entry.controlId);
-      const nextErrors: ValidationErrors = {
-        ...(control.errors ?? {}),
-        [FormValidationErrorKey.CustomValidationErrors]: [
-          ...this.readCustomErrors(control.errors),
-          entry.error,
-        ],
-      };
-      control.setErrors(nextErrors);
+      errorsByControl.set(control, [...(errorsByControl.get(control) ?? []), entry.error]);
+    }
+
+    for (const [control, controlErrors] of errorsByControl) {
+      control.setErrors({ [FormValidationErrorKey.CustomValidationErrors]: controlErrors });
       control.markAsTouched();
     }
+  }
+
+  private findExternalErrorControl(controlId: string): FormControl | FormArray | null {
+    if (!this.schemaUtils.isValidIndexedPropertyId(controlId)) {
+      return null;
+    }
+
+    const control = this.getForm().get(controlId);
+    return control instanceof FormControl || control instanceof FormArray ? control : null;
   }
 
   submit(): FormSubmitResult {
