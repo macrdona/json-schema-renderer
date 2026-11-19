@@ -195,6 +195,8 @@ describe('KitValidatorsTests', () => {
       { label: 'missing parent segment', propertyId: 'missing.city' },
       { label: 'unknown parent segment', propertyId: 'profile.address.city' },
       { label: 'empty property id', propertyId: '' },
+      { label: 'leading index', propertyId: '0.name' },
+      { label: 'leading-zero index', propertyId: 'items.01.name' },
     ])('should skip when the parent is unresolvable ($label)', ({ propertyId }) => {
       const validate = requiredValidator.func({
         schema: { type: JsonSchemaType.String },
@@ -215,8 +217,39 @@ describe('KitValidatorsTests', () => {
       expect(validate('')).toBeNull();
     });
 
+    test.each([
+      { propertyId: 'items.item' },
+      { propertyId: 'items.0.item' },
+      { propertyId: 'items.name' },
+      { propertyId: 'items.0.name' },
+    ])('should invalidate empty array item properties for "$propertyId"', ({ propertyId }) => {
+      const validate = requiredValidator.func({
+        schema: { type: JsonSchemaType.String, minLength: 1 },
+        rootSchema: {
+          type: JsonSchemaType.Object,
+          properties: {
+            items: {
+              type: JsonSchemaType.Array,
+              items: {
+                type: JsonSchemaType.Object,
+                required: ['item', 'name', 'quantity'],
+                properties: {
+                  item: { type: JsonSchemaType.String, minLength: 1 },
+                  name: { type: JsonSchemaType.String, minLength: 1 },
+                  quantity: { type: JsonSchemaType.Integer, minimum: 1 },
+                },
+              },
+            },
+          },
+        },
+        propertyId,
+      });
+
+      expect(validate('')?.type).toBe(ValidationErrorType.Required);
+    });
+
     test.each([{ propertyId: 'items.item' }, { propertyId: 'items.0.item' }])(
-      'should invalidate empty array item properties for "$propertyId"',
+      'should accept filled array item properties listed as required for "$propertyId"',
       ({ propertyId }) => {
         const validate = requiredValidator.func({
           schema: { type: JsonSchemaType.String, minLength: 1 },
@@ -227,12 +260,80 @@ describe('KitValidatorsTests', () => {
                 type: JsonSchemaType.Array,
                 items: {
                   type: JsonSchemaType.Object,
-                  required: ['item', 'quantity'],
-                  properties: {
-                    item: { type: JsonSchemaType.String, minLength: 1 },
-                    quantity: { type: JsonSchemaType.Integer, minimum: 1 },
-                  },
+                  required: ['item'],
+                  properties: { item: { type: JsonSchemaType.String } },
                 },
+              },
+            },
+          },
+          propertyId,
+        });
+
+        expect(validate('Notebook')).toBeNull();
+      },
+    );
+
+    test.each([{ propertyId: 'items.item' }, { propertyId: 'items.0.item' }])(
+      'should skip array item properties that are not listed as required for "$propertyId"',
+      ({ propertyId }) => {
+        const validate = requiredValidator.func({
+          schema: { type: JsonSchemaType.String },
+          rootSchema: {
+            type: JsonSchemaType.Object,
+            properties: {
+              items: {
+                type: JsonSchemaType.Array,
+                items: {
+                  type: JsonSchemaType.Object,
+                  properties: { item: { type: JsonSchemaType.String } },
+                },
+              },
+            },
+          },
+          propertyId,
+        });
+
+        expect(validate('')).toBeNull();
+      },
+    );
+
+    test.each([{ propertyId: 'tags' }, { propertyId: 'tags.0' }])(
+      'should skip empty primitive array values for "$propertyId" when the array is required',
+      ({ propertyId }) => {
+        const validate = requiredValidator.func({
+          schema: {
+            type: JsonSchemaType.Array,
+            items: { type: JsonSchemaType.String },
+          },
+          rootSchema: {
+            type: JsonSchemaType.Object,
+            required: ['tags'],
+            properties: {
+              tags: {
+                type: JsonSchemaType.Array,
+                items: { type: JsonSchemaType.String },
+              },
+            },
+          },
+          propertyId,
+        });
+
+        expect(validate([])).toBeNull();
+      },
+    );
+
+    test.each([{ propertyId: 'tags' }, { propertyId: 'tags.0' }])(
+      'should invalidate empty primitive array item values for "$propertyId" when the array is required',
+      ({ propertyId }) => {
+        const validate = requiredValidator.func({
+          schema: { type: JsonSchemaType.String },
+          rootSchema: {
+            type: JsonSchemaType.Object,
+            required: ['tags'],
+            properties: {
+              tags: {
+                type: JsonSchemaType.Array,
+                items: { type: JsonSchemaType.String },
               },
             },
           },
@@ -242,49 +343,6 @@ describe('KitValidatorsTests', () => {
         expect(validate('')?.type).toBe(ValidationErrorType.Required);
       },
     );
-
-    test('should accept filled array item properties listed as required', () => {
-      const validate = requiredValidator.func({
-        schema: { type: JsonSchemaType.String, minLength: 1 },
-        rootSchema: {
-          type: JsonSchemaType.Object,
-          properties: {
-            items: {
-              type: JsonSchemaType.Array,
-              items: {
-                type: JsonSchemaType.Object,
-                required: ['item'],
-                properties: { item: { type: JsonSchemaType.String } },
-              },
-            },
-          },
-        },
-        propertyId: 'items.item',
-      });
-
-      expect(validate('Notebook')).toBeNull();
-    });
-
-    test('should skip array item properties that are not listed as required', () => {
-      const validate = requiredValidator.func({
-        schema: { type: JsonSchemaType.String },
-        rootSchema: {
-          type: JsonSchemaType.Object,
-          properties: {
-            items: {
-              type: JsonSchemaType.Array,
-              items: {
-                type: JsonSchemaType.Object,
-                properties: { item: { type: JsonSchemaType.String } },
-              },
-            },
-          },
-        },
-        propertyId: 'items.item',
-      });
-
-      expect(validate('')).toBeNull();
-    });
 
     test('should skip when the parent $ref cannot be resolved', () => {
       const validate = requiredValidator.func({

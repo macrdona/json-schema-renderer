@@ -125,6 +125,14 @@ describe('SchemaUtilsTests', () => {
       expect(service.getPropertyType({ type: JsonSchemaType.String })).toBe(JsonSchemaType.String);
     });
 
+    it('should return the type from a one-element type array', () => {
+      const schema: JsonSchema = { type: [JsonSchemaType.String] };
+
+      const result = service.getPropertyType(schema);
+
+      expect(result).toBe(JsonSchemaType.String);
+    });
+
     it('should return the non-null type from a union', () => {
       expect(service.getPropertyType({ type: [JsonSchemaType.String, JsonSchemaType.Null] })).toBe(
         JsonSchemaType.String,
@@ -214,8 +222,26 @@ describe('SchemaUtilsTests', () => {
       { propertyId: 'a.1 ' },
       { propertyId: 'a[0]' },
       { propertyId: 'a.0b' },
+      { propertyId: 'lines.01.sku' },
+      { propertyId: 'tags.00' },
+      { propertyId: 'orders.01.total' },
     ])('should reject the property id "$propertyId"', ({ propertyId }) => {
       expect(service.isValidIndexedPropertyId(propertyId)).toBe(false);
+    });
+  });
+
+  describe('stripIndexSegments', () => {
+    test.each([
+      { propertyId: 'lines.sku', expected: 'lines.sku' },
+      { propertyId: 'lines.0.sku', expected: 'lines.sku' },
+      { propertyId: 'lines.1.sku', expected: 'lines.sku' },
+      { propertyId: 'lines.10.sku', expected: 'lines.sku' },
+      { propertyId: 'lines.01.sku', expected: 'lines.sku' },
+      { propertyId: 'lines.0', expected: 'lines' },
+      { propertyId: 'orders.12.items.3.name', expected: 'orders.items.name' },
+      { propertyId: 'name', expected: 'name' },
+    ])('should strip indexes from "$propertyId"', ({ propertyId, expected }) => {
+      expect(service.stripIndexSegments(propertyId)).toBe(expected);
     });
   });
 
@@ -529,6 +555,14 @@ describe('SchemaUtilsTests', () => {
       type: JsonSchemaType.Object,
       definitions: {
         name: { type: JsonSchemaType.String, title: 'Name' },
+        line: {
+          type: JsonSchemaType.Object,
+          required: ['sku'],
+          properties: {
+            sku: { type: JsonSchemaType.String, minLength: 3 },
+            quantity: { type: JsonSchemaType.Integer, minimum: 1 },
+          },
+        },
       },
       properties: {
         personalInfo: {
@@ -550,6 +584,10 @@ describe('SchemaUtilsTests', () => {
             },
           },
         },
+        lines: {
+          type: JsonSchemaType.Array,
+          items: { $ref: '#/definitions/line' },
+        },
       },
     };
 
@@ -560,27 +598,135 @@ describe('SchemaUtilsTests', () => {
       });
     });
 
-    it('should resolve a primitive array item schema', () => {
+    it('should resolve an array path to the array schema', () => {
+      expect(service.resolvePropertySchema(rootSchema, 'tags')).toEqual({
+        type: JsonSchemaType.Array,
+        items: { type: JsonSchemaType.String },
+      });
       expect(service.resolvePropertySchema(rootSchema, 'tags.0')).toEqual({
-        type: JsonSchemaType.String,
+        type: JsonSchemaType.Array,
+        items: { type: JsonSchemaType.String },
+      });
+      expect(service.resolvePropertySchema(rootSchema, 'lines.0')).toEqual({
+        type: JsonSchemaType.Array,
+        items: { $ref: '#/definitions/line' },
       });
     });
 
-    it('should resolve an object array item property schema', () => {
+    it('should resolve object array item properties with or without indexes', () => {
+      expect(service.resolvePropertySchema(rootSchema, 'orders.total')).toEqual({
+        type: JsonSchemaType.Number,
+      });
       expect(service.resolvePropertySchema(rootSchema, 'orders.0.total')).toEqual({
         type: JsonSchemaType.Number,
       });
+      expect(service.resolvePropertySchema(rootSchema, 'lines.sku')).toEqual({
+        type: JsonSchemaType.String,
+        minLength: 3,
+      });
+      expect(service.resolvePropertySchema(rootSchema, 'lines.1.sku')).toEqual({
+        type: JsonSchemaType.String,
+        minLength: 3,
+      });
+      expect(service.resolvePropertySchema(rootSchema, 'lines.01.quantity')).toEqual({
+        type: JsonSchemaType.Integer,
+        minimum: 1,
+      });
     });
 
-    it('should throw when a property path is missing', () => {
+    it('should throw when a property path is missing and name the original path', () => {
       expect(() => service.resolvePropertySchema(rootSchema, 'missing.path')).toThrow(
         new JsonSchemaRendererError('Unable to find property schema for "missing.path".'),
       );
+      expect(() => service.resolvePropertySchema(rootSchema, 'lines.0.price')).toThrow(
+        new JsonSchemaRendererError('Unable to find property schema for "lines.0.price".'),
+      );
+      expect(() => service.resolvePropertySchema(rootSchema, 'lines.price')).toThrow(
+        new JsonSchemaRendererError('Unable to find property schema for "lines.price".'),
+      );
     });
 
-    it('should throw when an index is applied to a non-array property', () => {
-      expect(() => service.resolvePropertySchema(rootSchema, 'personalInfo.0')).toThrow(
-        new JsonSchemaRendererError('Unable to find property schema for "personalInfo.0".'),
+    it('should treat an index on a non-array property as a stripped no-op', () => {
+      expect(service.resolvePropertySchema(rootSchema, 'personalInfo.0')).toEqual({
+        type: JsonSchemaType.Object,
+        properties: {
+          firstName: { $ref: '#/definitions/name' },
+        },
+      });
+    });
+  });
+
+  describe('resolveParentPropertySchema', () => {
+    const rootSchema: JsonSchema = {
+      type: JsonSchemaType.Object,
+      required: ['customerName', 'lines'],
+      properties: {
+        customerName: { type: JsonSchemaType.String },
+        address: {
+          type: JsonSchemaType.Object,
+          required: ['street'],
+          properties: {
+            street: { type: JsonSchemaType.String, minLength: 3 },
+          },
+        },
+        lines: {
+          type: JsonSchemaType.Array,
+          items: {
+            type: JsonSchemaType.Object,
+            required: ['sku'],
+            properties: {
+              sku: { type: JsonSchemaType.String, minLength: 3 },
+              quantity: { type: JsonSchemaType.Integer, minimum: 1 },
+            },
+          },
+        },
+      },
+    };
+
+    it('should resolve the root schema as the parent of a top-level property', () => {
+      expect(service.resolveParentPropertySchema(rootSchema, 'customerName')).toEqual(
+        service.resolveSchema(rootSchema, rootSchema),
+      );
+    });
+
+    it('should resolve nested object parents', () => {
+      expect(service.resolveParentPropertySchema(rootSchema, 'address.street')).toEqual({
+        type: JsonSchemaType.Object,
+        required: ['street'],
+        properties: {
+          street: { type: JsonSchemaType.String, minLength: 3 },
+        },
+      });
+    });
+
+    it('should resolve array item object schemas as parents of item properties', () => {
+      expect(service.resolveParentPropertySchema(rootSchema, 'lines.sku')).toEqual({
+        type: JsonSchemaType.Object,
+        required: ['sku'],
+        properties: {
+          sku: { type: JsonSchemaType.String, minLength: 3 },
+          quantity: { type: JsonSchemaType.Integer, minimum: 1 },
+        },
+      });
+      expect(service.resolveParentPropertySchema(rootSchema, 'lines.1.sku')).toEqual({
+        type: JsonSchemaType.Object,
+        required: ['sku'],
+        properties: {
+          sku: { type: JsonSchemaType.String, minLength: 3 },
+          quantity: { type: JsonSchemaType.Integer, minimum: 1 },
+        },
+      });
+    });
+
+    test.each([
+      { propertyId: '' },
+      { propertyId: '.' },
+      { propertyId: '.address' },
+      { propertyId: 'address.' },
+      { propertyId: 'address..street' },
+    ])('should throw when "$propertyId" contains an empty path segment', ({ propertyId }) => {
+      expect(() => service.resolveParentPropertySchema(rootSchema, propertyId)).toThrow(
+        new JsonSchemaRendererError(`Unable to find property schema for "${propertyId}".`),
       );
     });
   });
