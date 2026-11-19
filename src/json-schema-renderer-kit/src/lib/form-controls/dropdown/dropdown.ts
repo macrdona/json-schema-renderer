@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import {
   AbstractCustomFormControl,
   JsonSchema,
@@ -9,10 +8,11 @@ import {
 import { readOptionalString, readString, readStringArray } from '../../shared';
 
 const DEFAULT_CHOICES: readonly string[] = ['Option 1', 'Option 2'];
+const EmptyString = '';
 
 @Component({
   selector: 'jsr-dropdown',
-  imports: [ReactiveFormsModule, TranslatePipe],
+  imports: [TranslatePipe],
   templateUrl: './dropdown.html',
   styleUrl: './dropdown.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -45,9 +45,10 @@ export class Dropdown extends AbstractCustomFormControl {
   protected readonly choices = computed(() =>
     readStringArray(this.uiElement().options, 'choices', DEFAULT_CHOICES),
   );
-  protected readonly control = computed(
-    () => this.formDataApi.getForm().get(this.uiElement().controlId) as FormControl,
-  );
+  protected readonly selectedValue = computed(() => {
+    const value = this.controlValue();
+    return typeof value === 'string' ? value : EmptyString;
+  });
   protected readonly describedBy = computed(() => {
     const ids: string[] = [];
     if (this.helpText()) {
@@ -58,4 +59,19 @@ export class Dropdown extends AbstractCustomFormControl {
     }
     return ids.length > 0 ? ids.join(' ') : null;
   });
+
+  protected onChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    const controlId = this.uiElement().controlId;
+    if (value.length === 0) {
+      this.formDataApi.clearValue(controlId);
+      return;
+    }
+
+    this.formDataApi.updateValue(controlId, value);
+  }
+
+  protected onBlur(): void {
+    this.formDataApi.markAsTouched(this.uiElement().controlId);
+  }
 }

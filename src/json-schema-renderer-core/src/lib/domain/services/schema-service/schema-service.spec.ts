@@ -470,4 +470,122 @@ describe('SchemaServiceTests', () => {
       );
     });
   });
+
+  describe('getArrayPropertyItemSchema', () => {
+    const definition: FormDefinition = {
+      jsonSchema: {
+        type: JsonSchemaType.Object,
+        definitions: {
+          name: { type: JsonSchemaType.String, title: 'Name' },
+        },
+        properties: {
+          personalInfo: {
+            type: JsonSchemaType.Object,
+            properties: {
+              firstName: { $ref: '#/definitions/name' },
+            },
+          },
+          tags: {
+            type: JsonSchemaType.Array,
+            items: { type: JsonSchemaType.String },
+          },
+          orders: {
+            type: JsonSchemaType.Array,
+            items: {
+              type: JsonSchemaType.Object,
+              properties: {
+                total: { type: JsonSchemaType.Number },
+              },
+            },
+          },
+        },
+      },
+      uiSchema: {
+        elementType: ElementType.Layout,
+        layoutSelector: 'vertical-layout',
+        elements: [],
+      },
+    };
+
+    it('should return a resolved primitive array item schema', () => {
+      service.initialize(instanceId, definition);
+
+      expect(service.getArrayPropertyItemSchema(instanceId, 'tags.0')).toEqual({
+        type: JsonSchemaType.String,
+      });
+    });
+
+    it('should return a resolved object array item property schema', () => {
+      service.initialize(instanceId, definition);
+
+      expect(service.getArrayPropertyItemSchema(instanceId, 'orders.0.total')).toEqual({
+        type: JsonSchemaType.Number,
+      });
+    });
+
+    it('should return a defensive copy of the resolved array item schema', () => {
+      service.initialize(instanceId, definition);
+
+      const result = service.getArrayPropertyItemSchema(instanceId, 'tags.0');
+      result.type = JsonSchemaType.Number;
+
+      expect(service.getArrayPropertyItemSchema(instanceId, 'tags.0')).toEqual({
+        type: JsonSchemaType.String,
+      });
+    });
+
+    it('should throw when an index is applied to a non-array property', () => {
+      service.initialize(instanceId, definition);
+
+      expect(() => service.getArrayPropertyItemSchema(instanceId, 'personalInfo.0')).toThrow(
+        new JsonSchemaRendererError('Unable to find property schema for "personalInfo.0".'),
+      );
+    });
+
+    it('should throw when a property path is missing', () => {
+      service.initialize(instanceId, definition);
+
+      expect(() => service.getArrayPropertyItemSchema(instanceId, 'missing.0.path')).toThrow(
+        new JsonSchemaRendererError('Unable to find property schema for "missing.0.path".'),
+      );
+    });
+
+    it('should throw when schemas are not initialized for the instance id', () => {
+      expect(() => service.getArrayPropertyItemSchema(instanceId, 'tags.0')).toThrow(
+        new JsonSchemaRendererError('Schemas have not been initialized.'),
+      );
+    });
+
+    it('should throw when the instance id was cleared', () => {
+      service.initialize(instanceId, definition);
+      service.clear(instanceId);
+
+      expect(() => service.getArrayPropertyItemSchema(instanceId, 'tags.0')).toThrow(
+        new JsonSchemaRendererError('Schemas have not been initialized.'),
+      );
+    });
+
+    test.each([
+      { propertyId: '' },
+      { propertyId: '.a' },
+      { propertyId: 'a..b' },
+      { propertyId: '0.name' },
+    ])('should throw when "$propertyId" is not a valid indexed property id', ({ propertyId }) => {
+      service.initialize(instanceId, definition);
+
+      expect(() => service.getArrayPropertyItemSchema(instanceId, propertyId)).toThrow(
+        new JsonSchemaRendererError(`Property id "${propertyId}" is invalid.`),
+      );
+    });
+
+    it('should resolve array item schemas against the requested instance id only', () => {
+      const otherInstanceId = 'instance-2';
+      service.initialize(instanceId, definition);
+      service.initialize(otherInstanceId, validDefinition);
+
+      expect(() => service.getArrayPropertyItemSchema(otherInstanceId, 'tags.0')).toThrow(
+        new JsonSchemaRendererError('Unable to find property schema for "tags.0".'),
+      );
+    });
+  });
 });

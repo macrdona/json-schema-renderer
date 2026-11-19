@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { FormArray, FormControl, FormGroup, type ValidationErrors } from '@angular/forms';
 import { vi } from 'vitest';
 import {
+  FormControlStatuses,
   FormSubmitStatus,
   FormValidationErrorKey,
   LogLevel,
@@ -373,12 +374,8 @@ describe('FormServiceTests', () => {
 
       validated.initialize({ name: 'A', tags: [] });
 
-      expect(validated.getError('name')).toEqual({
-        [FormValidationErrorKey.CustomValidationErrors]: [createError('minLength', 'Too short.')],
-      });
-      expect(validated.getError('tags')).toEqual({
-        [FormValidationErrorKey.CustomValidationErrors]: [createError('nonEmptyArray', 'Empty.')],
-      });
+      expect(validated.getErrors('name')).toEqual([createError('minLength', 'Too short.')]);
+      expect(validated.getErrors('tags')).toEqual([createError('nonEmptyArray', 'Empty.')]);
       expect((validated.getForm().get('tags') as FormArray).validator).not.toBeNull();
     });
 
@@ -430,12 +427,10 @@ describe('FormServiceTests', () => {
 
       validated.initialize({ name: 'Ada' });
 
-      expect(validated.getError('name')).toEqual({
-        [FormValidationErrorKey.CustomValidationErrors]: [
-          createError('first', 'first failed.'),
-          createError('second', 'second failed.'),
-        ],
-      });
+      expect(validated.getErrors('name')).toEqual([
+        createError('first', 'first failed.'),
+        createError('second', 'second failed.'),
+      ]);
     });
 
     it('should collect only the errors from failing validators', async () => {
@@ -445,9 +440,7 @@ describe('FormServiceTests', () => {
 
       validated.initialize({ name: 'Ada' });
 
-      expect(validated.getError('name')).toEqual({
-        [FormValidationErrorKey.CustomValidationErrors]: [createError('first', 'first failed.')],
-      });
+      expect(validated.getErrors('name')).toEqual([createError('first', 'first failed.')]);
     });
 
     it('should leave controls valid when every validator passes', async () => {
@@ -457,8 +450,8 @@ describe('FormServiceTests', () => {
 
       validated.initialize({ name: 'Ada', tags: ['ab'] });
 
-      expect(validated.getError('name')).toBeNull();
-      expect(validated.getError('tags')).toBeNull();
+      expect(validated.getErrors('name')).toEqual([]);
+      expect(validated.getErrors('tags')).toEqual([]);
       expect(validated.getForm().valid).toBe(true);
     });
 
@@ -472,7 +465,7 @@ describe('FormServiceTests', () => {
       validated.initialize({ name: 'A', tags: ['b'] });
 
       expect(recording.func).not.toHaveBeenCalled();
-      expect(validated.getError('name')).toBeNull();
+      expect(validated.getErrors('name')).toEqual([]);
       expect((validated.getForm().get('tags') as FormArray).validator).toBeNull();
     });
 
@@ -481,7 +474,7 @@ describe('FormServiceTests', () => {
 
       validated.initialize({ name: 'A', tags: ['b'] });
 
-      expect(validated.getError('name')).toBeNull();
+      expect(validated.getErrors('name')).toEqual([]);
       expect(validated.getForm().get('name')?.validator).toBeNull();
       expect((validated.getForm().get('tags') as FormArray).validator).toBeNull();
     });
@@ -491,7 +484,7 @@ describe('FormServiceTests', () => {
 
       validated.initialize({ name: 'A', tags: ['b'] });
 
-      expect(validated.getError('name')).toBeNull();
+      expect(validated.getErrors('name')).toEqual([]);
       expect(validated.getForm().get('name')?.validator).toBeNull();
       expect((validated.getForm().get('tags') as FormArray).validator).toBeNull();
     });
@@ -510,13 +503,18 @@ describe('FormServiceTests', () => {
       expect(service.hasControl('Property')).toBe(false);
       expect(service.hasControl('Property.ChildProperty')).toBe(false);
       expect(service.hasControl('missing')).toBe(false);
+      expect(service.hasControl('tags.0')).toBe(true);
+      expect(service.hasControl('items.0.title')).toBe(true);
+      expect(service.hasControl('items.0.scores')).toBe(true);
+      expect(service.hasControl('items.0')).toBe(false);
+      expect(service.hasControl('tags.5')).toBe(false);
     });
 
-    it('should throw when the control id does not match the property id pattern', () => {
+    it('should throw when the control id does not match the indexed property id pattern', () => {
       service.initialize(data);
 
-      expect(() => service.hasControl('items.0.title')).toThrow(
-        new JsonSchemaRendererError('Control id "items.0.title" is invalid.'),
+      expect(() => service.hasControl('0.name')).toThrow(
+        new JsonSchemaRendererError('Control id "0.name" is invalid.'),
       );
     });
   });
@@ -544,13 +542,23 @@ describe('FormServiceTests', () => {
   });
 
   describe('getValue', () => {
-    it('should return the raw value of a control or array', () => {
+    it('should return the value of a control or array', () => {
       service.initialize(data);
-      service.disable('name');
 
       expect(service.getValue('name')).toBe('Ada');
       expect(service.getValue('items')).toEqual([{ title: 'One', scores: [1.5] }]);
       expect(service.getValue('Property.ChildProperty.ChildProperty')).toBe('nested');
+      expect(service.getValue('tags.0')).toBe('a');
+      expect(service.getValue('items.0.title')).toBe('One');
+    });
+
+    it('should not return a value when the control is disabled', () => {
+      service.initialize(data);
+
+      service.disable('name');
+
+      expect(service.getValue('name')).toBeNull();
+      expect(service.getForm().get('name')?.value).toBeNull();
     });
 
     it('should throw when the control id does not exist', () => {
@@ -561,27 +569,6 @@ describe('FormServiceTests', () => {
           'Control id "profile" was not found as a form control or form array.',
         ),
       );
-    });
-  });
-
-  describe('getError', () => {
-    it('should return the control error', () => {
-      service.initialize(data);
-      (service.getForm().get('name') as FormControl).setErrors({ required: true });
-
-      expect(service.getError('name')).toEqual({ required: true });
-      expect(service.getError('tags')).toBeNull();
-    });
-
-    it('should return the raw custom validation errors shape from a real validator', async () => {
-      const validated = await createValidatedService({ validators: [minLengthValidator] });
-      validated.initialize({ name: 'A' });
-
-      const result = validated.getError('name');
-
-      expect(result).toEqual({
-        [FormValidationErrorKey.CustomValidationErrors]: [createError('minLength', 'Too short.')],
-      });
     });
   });
 
@@ -658,6 +645,23 @@ describe('FormServiceTests', () => {
       const result = validated.getErrors('tags');
 
       expect(result).toEqual([createError('nonEmptyArray', 'Empty.')]);
+    });
+
+    it('should return custom validation errors for an indexed primitive array item', async () => {
+      const validated = await createValidatedService({ validators: [minLengthValidator] });
+      validated.initialize({ tags: ['ok', 'x'] });
+
+      expect(validated.getErrors('tags.0')).toEqual([]);
+      expect(validated.getErrors('tags.1')).toEqual([createError('minLength', 'Too short.')]);
+    });
+
+    it('should return custom validation errors for an indexed object array property', async () => {
+      const validated = await createValidatedService({ validators: [minLengthValidator] });
+      validated.initialize({ items: [{ title: 'x' }] });
+
+      expect(validated.getErrors('items.0.title')).toEqual([
+        createError('minLength', 'Too short.'),
+      ]);
     });
   });
 
@@ -739,6 +743,24 @@ describe('FormServiceTests', () => {
         new JsonSchemaRendererError('Control id "tags" is not a form control.'),
       );
     });
+
+    it('should parse and update an indexed primitive array item', () => {
+      service.initialize(data);
+
+      service.updateValue('tags.0', 'z');
+
+      expect(service.getValue('tags.0')).toBe('z');
+      expect(service.getValue('tags')).toEqual(['z']);
+    });
+
+    it('should parse and update an indexed object array property', () => {
+      service.initialize(data);
+
+      service.updateValue('items.0.title', 'Two');
+
+      expect(service.getValue('items.0.title')).toBe('Two');
+      expect(service.getValue('items')).toEqual([{ title: 'Two', scores: [1.5] }]);
+    });
   });
 
   describe('clearValue', () => {
@@ -764,12 +786,24 @@ describe('FormServiceTests', () => {
   });
 
   describe('disable', () => {
-    it('should disable the control', () => {
+    it('should clear the control value and disable it', () => {
       service.initialize(data);
 
       service.disable('name');
 
       expect(service.getForm().get('name')?.disabled).toBe(true);
+      expect(service.getForm().get('name')?.value).toBeNull();
+      expect(service.getValue('name')).toBeNull();
+    });
+
+    it('should clear a form array and disable it', () => {
+      service.initialize(data);
+
+      service.disable('tags');
+
+      expect(service.getForm().get('tags')?.disabled).toBe(true);
+      expect((service.getForm().get('tags') as FormArray).length).toBe(0);
+      expect(service.getValue('tags')).toBeNull();
     });
   });
 
@@ -876,6 +910,122 @@ describe('FormServiceTests', () => {
     });
   });
 
+  describe('markAsDirty', () => {
+    it('should mark the control as dirty', () => {
+      service.initialize(data);
+
+      service.markAsDirty('name');
+
+      expect(service.isDirty('name')).toBe(true);
+      expect(service.getForm().get('name')?.dirty).toBe(true);
+    });
+
+    it('should mark a form array as dirty', () => {
+      service.initialize(data);
+
+      service.markAsDirty('tags');
+
+      expect(service.isDirty('tags')).toBe(true);
+    });
+  });
+
+  describe('markAsTouched', () => {
+    it('should mark the control as touched', () => {
+      service.initialize(data);
+
+      service.markAsTouched('name');
+
+      expect(service.isTouched('name')).toBe(true);
+      expect(service.getForm().get('name')?.touched).toBe(true);
+    });
+
+    it('should mark a form array as touched', () => {
+      service.initialize(data);
+
+      service.markAsTouched('tags');
+
+      expect(service.isTouched('tags')).toBe(true);
+    });
+  });
+
+  describe('isInvalid', () => {
+    it('should report whether the control is invalid', async () => {
+      const validated = await createValidatedService({ validators: [minLengthValidator] });
+      validated.initialize({ name: 'A' });
+
+      expect(validated.isInvalid('name')).toBe(true);
+
+      validated.updateValue('name', 'Ada');
+
+      expect(validated.isInvalid('name')).toBe(false);
+    });
+  });
+
+  describe('isTouched', () => {
+    it('should report whether the control is touched', () => {
+      service.initialize(data);
+
+      expect(service.isTouched('name')).toBe(false);
+
+      service.markAsTouched('name');
+
+      expect(service.isTouched('name')).toBe(true);
+    });
+  });
+
+  describe('isDirty', () => {
+    it('should report whether the control is dirty', () => {
+      service.initialize(data);
+
+      expect(service.isDirty('name')).toBe(false);
+
+      service.markAsDirty('name');
+
+      expect(service.isDirty('name')).toBe(true);
+    });
+  });
+
+  describe('isDisabled', () => {
+    it('should report whether the control is disabled', () => {
+      service.initialize(data);
+
+      expect(service.isDisabled('name')).toBe(false);
+
+      service.disable('name');
+
+      expect(service.isDisabled('name')).toBe(true);
+    });
+  });
+
+  describe('getStatus', () => {
+    it('should return the control status', async () => {
+      const validated = await createValidatedService({ validators: [minLengthValidator] });
+      validated.initialize({ name: 'Ada' });
+
+      expect(validated.getStatus('name')).toBe(FormControlStatuses.Valid);
+
+      validated.updateValue('name', 'A');
+
+      expect(validated.getStatus('name')).toBe(FormControlStatuses.Invalid);
+
+      validated.disable('name');
+
+      expect(validated.getStatus('name')).toBe(FormControlStatuses.Disabled);
+    });
+  });
+
+  describe('events', () => {
+    it('should emit when the control value changes', () => {
+      service.initialize(data);
+      const events: unknown[] = [];
+      service.events('name').subscribe((event) => events.push(event));
+
+      service.updateValue('name', 'Grace');
+
+      expect(events.length).toBeGreaterThan(0);
+    });
+  });
+
   describe('getForm', () => {
     it('should return the root form group', () => {
       service.initialize(data);
@@ -909,12 +1059,8 @@ describe('FormServiceTests', () => {
         { controlId: 'tags', error: tagsError },
       ]);
 
-      expect(service.getError('name')).toEqual({
-        [FormValidationErrorKey.CustomValidationErrors]: [nameError],
-      });
-      expect(service.getError('tags')).toEqual({
-        [FormValidationErrorKey.CustomValidationErrors]: [tagsError],
-      });
+      expect(service.getErrors('name')).toEqual([nameError]);
+      expect(service.getErrors('tags')).toEqual([tagsError]);
       expect((service.getForm().get('name') as FormControl).touched).toBe(true);
     });
 
@@ -956,9 +1102,7 @@ describe('FormServiceTests', () => {
 
       service.applyExternalErrors([{ controlId: 'name', error: serverError }]);
 
-      expect(service.getError('name')).toEqual({
-        [FormValidationErrorKey.CustomValidationErrors]: [serverError],
-      });
+      expect(service.getErrors('name')).toEqual([serverError]);
     });
 
     it('should replace previously applied external errors', () => {
@@ -980,9 +1124,7 @@ describe('FormServiceTests', () => {
 
         service.applyExternalErrors([{ controlId, error: serverError }]);
 
-        expect(service.getForm().get(controlId)?.errors).toEqual({
-          [FormValidationErrorKey.CustomValidationErrors]: [serverError],
-        });
+        expect(service.getErrors(controlId)).toEqual([serverError]);
         expect(service.getForm().get(controlId)?.touched).toBe(true);
       },
     );
@@ -1023,7 +1165,7 @@ describe('FormServiceTests', () => {
 
       service.applyExternalErrors([]);
 
-      expect(service.getError('name')).toBeNull();
+      expect(service.getErrors('name')).toEqual([]);
       expect(service.getForm().touched).toBe(false);
     });
 
@@ -1066,9 +1208,8 @@ describe('FormServiceTests', () => {
       });
     });
 
-    it('should return cleaned raw data when valid and cleanup is enabled', () => {
+    it('should return cleaned data when valid and cleanup is enabled', () => {
       service.initialize(data);
-      service.disable('name');
       service.clearValue('age');
       (service.getForm().get('profile.city') as FormControl).setValue('');
       service.addArrayValue('tags', '');
@@ -1082,6 +1223,23 @@ describe('FormServiceTests', () => {
           tags: ['a'],
           items: [{ title: 'One', scores: [1.5] }],
           Property: { ChildProperty: {} },
+        },
+      });
+    });
+
+    it('should omit disabled controls from submitted data', () => {
+      service.initialize(data);
+
+      service.disable('name');
+
+      expect(service.submit()).toEqual({
+        status: FormSubmitStatus.Valid,
+        data: {
+          age: 36,
+          profile: { city: 'London' },
+          tags: ['a'],
+          items: [{ title: 'One', scores: [1.5] }],
+          Property: { ChildProperty: { ChildProperty: 'nested' } },
         },
       });
     });
@@ -1152,7 +1310,7 @@ describe('FormServiceTests', () => {
       expect(result).not.toHaveProperty('data');
     });
 
-    it('should return raw data when valid and cleanup is disabled', async () => {
+    it('should return data when valid and cleanup is disabled', async () => {
       const validated = await createValidatedService({
         validators: [minLengthValidator],
         enableFormDataCleanup: false,

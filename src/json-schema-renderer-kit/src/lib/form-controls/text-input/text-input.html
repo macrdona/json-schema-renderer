@@ -1,13 +1,15 @@
 <div class="mb-3">
   <label [attr.for]="inputId()" class="form-label">{{ label() }}</label>
-  <!-- Static type="number" so Angular selects NumberValueAccessor (dynamic [type] keeps string values). -->
   @if (isNumberInput()) {
     <input
       [id]="inputId()"
       type="number"
       class="form-control"
       [class.is-invalid]="isInvalid()"
-      [formControl]="control()"
+      [value]="displayValue()"
+      [disabled]="isControlDisabled()"
+      (input)="onInput($event)"
+      (blur)="onBlur()"
       [attr.placeholder]="placeholder() || null"
       [attr.aria-describedby]="describedBy()"
       [attr.aria-invalid]="isInvalid() ? true : null"
@@ -18,7 +20,10 @@
       [type]="inputType()"
       class="form-control"
       [class.is-invalid]="isInvalid()"
-      [formControl]="control()"
+      [value]="displayValue()"
+      [disabled]="isControlDisabled()"
+      (input)="onInput($event)"
+      (blur)="onBlur()"
       [attr.placeholder]="placeholder() || null"
       [attr.aria-describedby]="describedBy()"
       [attr.aria-invalid]="isInvalid() ? true : null"

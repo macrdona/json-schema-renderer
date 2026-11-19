@@ -1,14 +1,11 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { FormArray, FormControl, FormGroup, ValidationErrors } from '@angular/forms';
 import {
   ControlElement,
   ControlReadyApi,
   CustomValidationError,
   ElementType,
-  FormControlStatuses,
   FormDataApi,
-  FormValidationErrorKey,
   SchemaApi,
   SystemConfigurationApi,
   TranslatableType,
@@ -20,8 +17,10 @@ import { EditableTable } from './editable-table';
 interface RowConfig {
   item?: string;
   quantity?: number;
-  itemErrors?: ValidationErrors;
-  quantityErrors?: ValidationErrors;
+  itemErrors?: CustomValidationError[];
+  quantityErrors?: CustomValidationError[];
+  itemInvalid?: boolean;
+  quantityInvalid?: boolean;
 }
 
 describe('EditableTableTests', () => {
@@ -30,34 +29,19 @@ describe('EditableTableTests', () => {
   let schemaApi: Mocked<SchemaApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
   let controlReadyApi: Mocked<ControlReadyApi>;
-  let statusChanges$: Subject<string>;
+  let events$: Subject<unknown>;
+  let rows: Record<string, unknown>[];
+  let invalidIds: Set<string>;
+  let touchedIds: Set<string>;
+  let errorsById: Map<string, CustomValidationError[]>;
 
   const controlId = 'items';
 
   const buildError = (type: string, translation: string): CustomValidationError =>
     new CustomValidationError(type, { type: TranslatableType.TranslationKey, translation });
 
-  const customErrors = (...errors: unknown[]): ValidationErrors => ({
-    [FormValidationErrorKey.CustomValidationErrors]: errors,
-  });
-
-  const buildRow = (config: RowConfig): FormGroup => {
-    const item = new FormControl(
-      config.item ?? '',
-      config.itemErrors ? () => config.itemErrors as ValidationErrors : null,
-    );
-    const quantity = new FormControl(
-      config.quantity ?? 1,
-      config.quantityErrors ? () => config.quantityErrors as ValidationErrors : null,
-    );
-    if (config.itemErrors) {
-      item.markAsTouched();
-    }
-    if (config.quantityErrors) {
-      quantity.markAsTouched();
-    }
-    return new FormGroup({ item, quantity });
-  };
+  const cellId = (rowIndex: number, property: string): string =>
+    `${controlId}.${rowIndex}.${property}`;
 
   const render = (
     config: {
@@ -65,16 +49,42 @@ describe('EditableTableTests', () => {
       rows?: RowConfig[];
       errors?: CustomValidationError[];
     } = {},
-  ): FormArray => {
-    const array = new FormArray((config.rows ?? []).map(buildRow));
-    formDataApi.getForm.mockReturnValue(new FormGroup({ [controlId]: array }));
-    formDataApi.addArrayValue.mockImplementation((_id, value) => {
-      const row = value as { item: string; quantity: number };
-      array.push(buildRow(row));
+  ): void => {
+    rows = (config.rows ?? []).map((row) => ({
+      item: row.item ?? '',
+      quantity: row.quantity ?? 1,
+    }));
+    invalidIds = new Set<string>();
+    touchedIds = new Set<string>();
+    errorsById = new Map<string, CustomValidationError[]>();
+    (config.rows ?? []).forEach((row, index) => {
+      if (row.itemErrors || row.itemInvalid) {
+        invalidIds.add(cellId(index, 'item'));
+        touchedIds.add(cellId(index, 'item'));
+        errorsById.set(cellId(index, 'item'), row.itemErrors ?? []);
+      }
+      if (row.quantityErrors || row.quantityInvalid) {
+        invalidIds.add(cellId(index, 'quantity'));
+        touchedIds.add(cellId(index, 'quantity'));
+        errorsById.set(cellId(index, 'quantity'), row.quantityErrors ?? []);
+      }
     });
-    formDataApi.removeArrayValue.mockImplementation((_id, index) => {
-      array.removeAt(index);
+    formDataApi.getValue.mockImplementation(() => rows);
+    formDataApi.hasControl.mockImplementation((id: string) => {
+      if (id === controlId) {
+        return true;
+      }
+
+      const match = /^items\.(\d+)\.(item|quantity)$/.exec(id);
+      if (match === null) {
+        return false;
+      }
+
+      return Number(match[1]) < rows.length;
     });
+    formDataApi.isInvalid.mockImplementation((id: string) => invalidIds.has(id));
+    formDataApi.isTouched.mockImplementation((id: string) => touchedIds.has(id));
+    formDataApi.getErrors.mockImplementation((id: string) => errorsById.get(id) ?? []);
     const element: ControlElement = {
       elementType: ElementType.Control,
       controlId,
@@ -86,13 +96,18 @@ describe('EditableTableTests', () => {
     fixture.detectChanges();
 
     if (config.errors) {
-      formDataApi.getErrors.mockReturnValue(config.errors);
-      array.setErrors({ invalid: true });
-      array.markAsTouched();
+      formDataApi.getErrors.mockImplementation((id: string) =>
+        id === controlId ? (config.errors ?? []) : (errorsById.get(id) ?? []),
+      );
+      formDataApi.isInvalid.mockImplementation(
+        (id: string) => id === controlId || invalidIds.has(id),
+      );
+      formDataApi.isTouched.mockImplementation(
+        (id: string) => id === controlId || touchedIds.has(id),
+      );
+      events$.next({});
       fixture.detectChanges();
     }
-
-    return array;
   };
 
   const query = <T extends Element>(selector: string): T | null =>
@@ -115,14 +130,36 @@ describe('EditableTableTests', () => {
   };
 
   beforeEach(async () => {
-    statusChanges$ = new Subject<string>();
+    events$ = new Subject<unknown>();
+    rows = [];
+    invalidIds = new Set<string>();
+    touchedIds = new Set<string>();
+    errorsById = new Map<string, CustomValidationError[]>();
     formDataApi = {
       hasControl: vi.fn().mockReturnValue(true),
-      getForm: vi.fn(),
+      getValue: vi.fn().mockImplementation(() => rows),
       getErrors: vi.fn().mockReturnValue([]),
-      statusChanges: vi.fn().mockReturnValue(statusChanges$),
-      addArrayValue: vi.fn(),
-      removeArrayValue: vi.fn(),
+      isInvalid: vi.fn().mockReturnValue(false),
+      isTouched: vi.fn().mockReturnValue(false),
+      isDisabled: vi.fn().mockReturnValue(false),
+      events: vi.fn().mockReturnValue(events$),
+      addArrayValue: vi.fn().mockImplementation((_id: string, value: unknown) => {
+        rows = [...rows, value as Record<string, unknown>];
+        events$.next({});
+      }),
+      removeArrayValue: vi.fn().mockImplementation((_id: string, index: number) => {
+        rows = rows.filter((_, entryIndex) => entryIndex !== index);
+        events$.next({});
+      }),
+      updateValue: vi.fn().mockImplementation((id: string, value: unknown) => {
+        const [, index, property] = id.split('.');
+        rows = rows.map((row, entryIndex) =>
+          entryIndex === Number(index) ? { ...row, [property as string]: value } : row,
+        );
+        events$.next({});
+      }),
+      clearValue: vi.fn(),
+      markAsTouched: vi.fn(),
     } as unknown as Mocked<FormDataApi>;
     schemaApi = {
       validateElementOptions: vi.fn(),
@@ -187,14 +224,23 @@ describe('EditableTableTests', () => {
     expect(labels).toEqual([`${controlId}-item-0`, `${controlId}-qty-0`]);
   });
 
-  it('should write cell edits to the row controls', () => {
-    const array = render({ rows: [{ item: 'Notebook', quantity: 3 }] });
+  it('should write cell edits through the form data api', () => {
+    render({ rows: [{ item: 'Notebook', quantity: 3 }] });
     const input = query<HTMLInputElement>(`#${controlId}-item-0`) as HTMLInputElement;
 
     input.value = 'Pen';
     input.dispatchEvent(new Event('input'));
 
-    expect(array.at(0).value).toEqual({ item: 'Pen', quantity: 3 });
+    expect(formDataApi.updateValue).toHaveBeenCalledWith(`${controlId}.0.item`, 'Pen');
+  });
+
+  it('should mark a cell as touched on blur', () => {
+    render({ rows: [{ item: 'Notebook', quantity: 3 }] });
+    const input = query<HTMLInputElement>(`#${controlId}-item-0`) as HTMLInputElement;
+
+    input.dispatchEvent(new Event('blur'));
+
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(`${controlId}.0.item`);
   });
 
   it('should not render the table error when the control is valid', () => {
@@ -220,9 +266,11 @@ describe('EditableTableTests', () => {
   });
 
   it('should remove the table error when the control becomes valid', () => {
-    const array = render({ errors: [buildError('minItems', 'Add at least two rows.')] });
+    render({ errors: [buildError('minItems', 'Add at least two rows.')] });
 
-    array.setErrors(null);
+    formDataApi.isInvalid.mockReturnValue(false);
+    formDataApi.getErrors.mockReturnValue([]);
+    events$.next({});
     fixture.detectChanges();
 
     expect(query(`#${controlId}-error`)).toBeNull();
@@ -278,11 +326,11 @@ describe('EditableTableTests', () => {
   });
 
   it('should remove the row from the form array and stop rendering it', () => {
-    const array = render({ rows: [{ item: 'Notebook' }, { item: 'Pen' }, { item: 'Ruler' }] });
+    render({ rows: [{ item: 'Notebook' }, { item: 'Pen' }, { item: 'Ruler' }] });
 
     click(queryAll('button[aria-label="Remove row"]')[1]);
 
-    expect(array.value.map((row: { item: string }) => row.item)).toEqual(['Notebook', 'Ruler']);
+    expect(rows.map((row) => row['item'])).toEqual(['Notebook', 'Ruler']);
     expect(bodyRows().length).toBe(2);
   });
 
@@ -307,7 +355,7 @@ describe('EditableTableTests', () => {
 
   it('should flag only the invalid item cell', () => {
     render({
-      rows: [{ item: '', itemErrors: customErrors(buildError('required', 'Item is required.')) }],
+      rows: [{ item: '', itemErrors: [buildError('required', 'Item is required.')] }],
     });
 
     const item = query(`#${controlId}-item-0`);
@@ -324,7 +372,7 @@ describe('EditableTableTests', () => {
       rows: [
         {
           quantity: 0,
-          quantityErrors: customErrors(buildError('minimum', 'Minimum is 1.')),
+          quantityErrors: [buildError('minimum', 'Minimum is 1.')],
         },
       ],
     });
@@ -339,10 +387,7 @@ describe('EditableTableTests', () => {
 
   it('should flag only the row that has errors', () => {
     render({
-      rows: [
-        { item: 'Notebook' },
-        { itemErrors: customErrors(buildError('required', 'Item is required.')) },
-      ],
+      rows: [{ item: 'Notebook' }, { itemErrors: [buildError('required', 'Item is required.')] }],
     });
 
     expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(false);
@@ -350,7 +395,7 @@ describe('EditableTableTests', () => {
   });
 
   it('should flag a cell whose errors are not custom validation errors', () => {
-    render({ rows: [{ itemErrors: { required: true } }] });
+    render({ rows: [{ itemInvalid: true }] });
 
     expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(true);
   });
@@ -359,10 +404,10 @@ describe('EditableTableTests', () => {
     render({
       rows: [
         {
-          itemErrors: customErrors(
+          itemErrors: [
             buildError('required', 'Item is required.'),
             buildError('minLength', 'Item is too short.'),
-          ),
+          ],
         },
       ],
     });
@@ -377,7 +422,7 @@ describe('EditableTableTests', () => {
     render({
       rows: [
         {
-          quantityErrors: customErrors(buildError('minimum', 'Minimum is 1.')),
+          quantityErrors: [buildError('minimum', 'Minimum is 1.')],
         },
       ],
     });
@@ -389,8 +434,8 @@ describe('EditableTableTests', () => {
   it('should render errors independently for each row', () => {
     render({
       rows: [
-        { itemErrors: customErrors(buildError('required', 'Row one.')) },
-        { itemErrors: customErrors(buildError('required', 'Row two.')) },
+        { itemErrors: [buildError('required', 'Row one.')] },
+        { itemErrors: [buildError('required', 'Row two.')] },
       ],
     });
 
@@ -398,35 +443,8 @@ describe('EditableTableTests', () => {
     expect(cellMessages(`${controlId}-item-1`)).toEqual(['Row two.']);
   });
 
-  it('should ignore entries that are not custom validation error instances', () => {
-    render({
-      rows: [
-        {
-          itemErrors: customErrors(
-            { type: 'plain', message: { translation: 'Plain object.' } },
-            buildError('required', 'Item is required.'),
-          ),
-        },
-      ],
-    });
-
-    expect(cellMessages(`${controlId}-item-0`)).toEqual(['Item is required.']);
-  });
-
-  test.each([
-    { label: 'a string', value: 'oops' },
-    { label: 'an object', value: { type: 'required' } },
-    { label: 'null', value: null },
-  ])('should render no messages when the custom errors value is $label', ({ value }) => {
-    render({
-      rows: [{ itemErrors: { [FormValidationErrorKey.CustomValidationErrors]: value } }],
-    });
-
-    expect(cellMessages(`${controlId}-item-0`)).toEqual([]);
-  });
-
-  it('should render no messages when the cell errors use another key', () => {
-    render({ rows: [{ itemErrors: { required: true } }] });
+  it('should render no messages when the cell is invalid without custom errors', () => {
+    render({ rows: [{ itemInvalid: true }] });
 
     expect(cellMessages(`${controlId}-item-0`)).toEqual([]);
   });

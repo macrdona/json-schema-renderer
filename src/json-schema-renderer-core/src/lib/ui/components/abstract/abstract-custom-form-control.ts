@@ -1,5 +1,4 @@
 import { AfterViewInit, computed, Directive, effect, inject, input, signal } from '@angular/core';
-import { StatusChangeEvent, TouchedChangeEvent } from '@angular/forms';
 import {
   CustomValidationError,
   ControlElement,
@@ -30,6 +29,8 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
   protected readonly languageCode = computed(() => this.systemConfigurationApi.getLanguageCode());
   protected readonly controlErrors = signal<CustomValidationError[]>([]);
   protected readonly isInvalid = computed(() => this.controlErrors().length > 0);
+  protected readonly controlValue = signal<unknown>(undefined);
+  protected readonly isControlDisabled = signal(false);
 
   constructor() {
     effect(() => {
@@ -58,22 +59,18 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
         return;
       }
 
-      const control = this.formDataApi.getForm().get(controlId);
-      if (control === null) {
-        return;
-      }
-
-      const syncErrors = (): void => {
-        const shouldShow = control.invalid && control.touched;
-        this.controlErrors.set(shouldShow ? this.formDataApi.getErrors(controlId) : []);
+      const syncControl = (): void => {
+        this.controlValue.set(this.formDataApi.getValue(controlId));
+        this.isControlDisabled.set(this.formDataApi.isDisabled(controlId));
+        const showErrors =
+          this.formDataApi.isInvalid(controlId) && this.formDataApi.isTouched(controlId);
+        this.controlErrors.set(showErrors ? this.formDataApi.getErrors(controlId) : []);
       };
 
-      syncErrors();
+      syncControl();
 
-      const subscription = control.events.subscribe((event) => {
-        if (event instanceof StatusChangeEvent || event instanceof TouchedChangeEvent) {
-          syncErrors();
-        }
+      const subscription = this.formDataApi.events(controlId).subscribe(() => {
+        syncControl();
       });
       onCleanup(() => subscription.unsubscribe());
     });

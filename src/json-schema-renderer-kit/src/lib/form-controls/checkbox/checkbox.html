@@ -4,7 +4,10 @@
     class="form-check-input"
     type="checkbox"
     [class.is-invalid]="isInvalid()"
-    [formControl]="control()"
+    [checked]="isChecked()"
+    [disabled]="isControlDisabled()"
+    (change)="onChange($event)"
+    (blur)="onBlur()"
     [attr.aria-describedby]="describedBy()"
     [attr.aria-invalid]="isInvalid() ? true : null"
   />

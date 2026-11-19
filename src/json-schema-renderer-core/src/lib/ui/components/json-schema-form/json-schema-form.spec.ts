@@ -99,7 +99,6 @@ describe('JsonSchemaFormTests', () => {
       initialize: vi.fn(),
       hasControl: vi.fn(),
       getValue: vi.fn(),
-      getError: vi.fn(),
       valueChanges: vi.fn(),
       statusChanges: vi.fn(),
       updateValue: vi.fn(),
@@ -109,7 +108,6 @@ describe('JsonSchemaFormTests', () => {
       updateArrayValue: vi.fn(),
       addArrayValue: vi.fn(),
       removeArrayValue: vi.fn(),
-      getForm: vi.fn(),
       applyExternalErrors: vi.fn(),
       submit: vi.fn(),
     } as unknown as Mocked<FormService>;

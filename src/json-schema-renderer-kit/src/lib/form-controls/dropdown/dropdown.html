@@ -4,13 +4,16 @@
     [id]="selectId()"
     class="form-select"
     [class.is-invalid]="isInvalid()"
-    [formControl]="control()"
+    [value]="selectedValue()"
+    [disabled]="isControlDisabled()"
+    (change)="onChange($event)"
+    (blur)="onBlur()"
     [attr.aria-describedby]="describedBy()"
     [attr.aria-invalid]="isInvalid() ? true : null"
   >
-    <option [ngValue]="null" disabled>{{ placeholder() }}</option>
+    <option value="" disabled [selected]="selectedValue().length === 0">{{ placeholder() }}</option>
     @for (choice of choices(); track $index) {
-      <option [ngValue]="choice">{{ choice }}</option>
+      <option [value]="choice" [selected]="selectedValue() === choice">{{ choice }}</option>
     }
   </select>
   @if (helpText()) {

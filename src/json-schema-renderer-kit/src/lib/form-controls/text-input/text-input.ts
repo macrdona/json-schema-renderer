@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import {
   AbstractCustomFormControl,
   JsonSchema,
@@ -9,9 +8,11 @@ import {
 import { readEnum, readOptionalString, readString } from '../../shared';
 import { TEXT_INPUT_TYPES, TextInputType } from './text-input-type';
 
+const EmptyString = '';
+
 @Component({
   selector: 'jsr-text-input',
-  imports: [ReactiveFormsModule, TranslatePipe],
+  imports: [TranslatePipe],
   templateUrl: './text-input.html',
   styleUrl: './text-input.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -39,15 +40,16 @@ export class TextInput extends AbstractCustomFormControl {
     readOptionalString(this.uiElement().options, 'helpText'),
   );
   protected readonly placeholder = computed(() =>
-    readString(this.uiElement().options, 'placeholder', ''),
+    readString(this.uiElement().options, 'placeholder', EmptyString),
   );
   protected readonly inputType = computed(() =>
     readEnum(this.uiElement().options, 'type', TEXT_INPUT_TYPES, TextInputType.Text),
   );
   protected readonly isNumberInput = computed(() => this.inputType() === TextInputType.Number);
-  protected readonly control = computed(
-    () => this.formDataApi.getForm().get(this.uiElement().controlId) as FormControl,
-  );
+  protected readonly displayValue = computed(() => {
+    const value = this.controlValue();
+    return value === null || value === undefined ? EmptyString : String(value);
+  });
   protected readonly describedBy = computed(() => {
     const ids: string[] = [];
     if (this.helpText()) {
@@ -58,4 +60,28 @@ export class TextInput extends AbstractCustomFormControl {
     }
     return ids.length > 0 ? ids.join(' ') : null;
   });
+
+  protected onInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const controlId = this.uiElement().controlId;
+    if (input.value.length === 0) {
+      this.formDataApi.clearValue(controlId);
+      return;
+    }
+
+    if (this.isNumberInput()) {
+      if (!Number.isFinite(input.valueAsNumber)) {
+        return;
+      }
+
+      this.formDataApi.updateValue(controlId, input.valueAsNumber);
+      return;
+    }
+
+    this.formDataApi.updateValue(controlId, input.value);
+  }
+
+  protected onBlur(): void {
+    this.formDataApi.markAsTouched(this.uiElement().controlId);
+  }
 }

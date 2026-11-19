@@ -1,6 +1,6 @@
-<div class="table-card mb-3" [formGroup]="form()">
+<div class="table-card mb-3">
   <div class="table-responsive">
-    <table class="table table-edit" [formArrayName]="tableId()">
+    <table class="table table-edit">
       <caption>
         {{
           caption()
@@ -15,7 +15,7 @@
       </thead>
       <tbody>
         @for (row of rows(); track $index) {
-          <tr [formGroupName]="$index">
+          <tr>
             <td>
               <label class="visually-hidden" [attr.for]="tableId() + '-item-' + $index">Item</label>
               <input
@@ -23,7 +23,10 @@
                 class="form-control"
                 type="text"
                 [class.is-invalid]="cellInvalid($index, ItemProperty.Item)"
-                [formControlName]="ItemProperty.Item"
+                [value]="cellValue($index, ItemProperty.Item)"
+                [disabled]="isControlDisabled()"
+                (input)="onCellInput($index, ItemProperty.Item, $event)"
+                (blur)="onCellBlur($index, ItemProperty.Item)"
                 [attr.aria-invalid]="cellInvalid($index, ItemProperty.Item) ? true : null"
               />
               @if (cellInvalid($index, ItemProperty.Item)) {
@@ -44,7 +47,10 @@
                 type="number"
                 min="1"
                 [class.is-invalid]="cellInvalid($index, ItemProperty.Quantity)"
-                [formControlName]="ItemProperty.Quantity"
+                [value]="cellValue($index, ItemProperty.Quantity)"
+                [disabled]="isControlDisabled()"
+                (input)="onCellInput($index, ItemProperty.Quantity, $event)"
+                (blur)="onCellBlur($index, ItemProperty.Quantity)"
                 [attr.aria-invalid]="cellInvalid($index, ItemProperty.Quantity) ? true : null"
               />
               @if (cellInvalid($index, ItemProperty.Quantity)) {
@@ -61,6 +67,7 @@
                 class="btn btn-outline-danger btn-sm btn-icon"
                 aria-label="Remove row"
                 title="Remove row"
+                [disabled]="isControlDisabled()"
                 (click)="removeRow($index)"
               >
                 <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
@@ -74,7 +81,12 @@
       <tbody class="table-add">
         <tr>
           <td colspan="3">
-            <button type="button" class="btn btn-add-row" (click)="addRow()">
+            <button
+              type="button"
+              class="btn btn-add-row"
+              [disabled]="isControlDisabled()"
+              (click)="addRow()"
+            >
               <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
                 <path d="M10 4.5v11M4.5 10h11" />
               </svg>

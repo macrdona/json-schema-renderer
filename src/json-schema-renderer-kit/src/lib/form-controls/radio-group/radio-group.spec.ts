@@ -1,12 +1,10 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { FormControl, FormGroup } from '@angular/forms';
 import {
   ControlElement,
   ControlReadyApi,
   CustomValidationError,
   ElementType,
-  FormControlStatuses,
   FormDataApi,
   SchemaApi,
   SystemConfigurationApi,
@@ -22,7 +20,7 @@ describe('RadioGroupTests', () => {
   let schemaApi: Mocked<SchemaApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
   let controlReadyApi: Mocked<ControlReadyApi>;
-  let statusChanges$: Subject<string>;
+  let events$: Subject<unknown>;
 
   const controlId = 'plan';
 
@@ -35,9 +33,8 @@ describe('RadioGroupTests', () => {
       value?: string | null;
       errors?: CustomValidationError[];
     } = {},
-  ): FormControl => {
-    const control = new FormControl(config.value ?? null);
-    formDataApi.getForm.mockReturnValue(new FormGroup({ [controlId]: control }));
+  ): void => {
+    formDataApi.getValue.mockReturnValue(config.value ?? null);
     const element: ControlElement = {
       elementType: ElementType.Control,
       controlId,
@@ -50,12 +47,11 @@ describe('RadioGroupTests', () => {
 
     if (config.errors) {
       formDataApi.getErrors.mockReturnValue(config.errors);
-      control.setErrors({ invalid: true });
-      control.markAsTouched();
+      formDataApi.isInvalid.mockReturnValue(true);
+      formDataApi.isTouched.mockReturnValue(true);
+      events$.next({});
       fixture.detectChanges();
     }
-
-    return control;
   };
 
   const query = <T extends Element>(selector: string): T | null =>
@@ -65,12 +61,17 @@ describe('RadioGroupTests', () => {
     Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<T>(selector));
 
   beforeEach(async () => {
-    statusChanges$ = new Subject<string>();
+    events$ = new Subject<unknown>();
     formDataApi = {
       hasControl: vi.fn().mockReturnValue(true),
-      getForm: vi.fn(),
+      getValue: vi.fn().mockReturnValue(null),
       getErrors: vi.fn().mockReturnValue([]),
-      statusChanges: vi.fn().mockReturnValue(statusChanges$),
+      isInvalid: vi.fn().mockReturnValue(false),
+      isTouched: vi.fn().mockReturnValue(false),
+      isDisabled: vi.fn().mockReturnValue(false),
+      events: vi.fn().mockReturnValue(events$),
+      updateValue: vi.fn(),
+      markAsTouched: vi.fn(),
     } as unknown as Mocked<FormDataApi>;
     schemaApi = {
       validateElementOptions: vi.fn(),
@@ -158,14 +159,23 @@ describe('RadioGroupTests', () => {
     expect(checked).toEqual([false, true]);
   });
 
-  it('should write radio selection to the form control', () => {
-    const control = render({ options: { choices: ['Free', 'Pro'] } });
+  it('should write radio selection through the form data api', () => {
+    render({ options: { choices: ['Free', 'Pro'] } });
     const radio = queryAll<HTMLInputElement>('input[type="radio"]')[1];
 
     radio.checked = true;
     radio.dispatchEvent(new Event('change'));
 
-    expect(control.value).toBe('Pro');
+    expect(formDataApi.updateValue).toHaveBeenCalledWith(controlId, 'Pro');
+  });
+
+  it('should mark the control as touched on blur', () => {
+    render({ options: { choices: ['Free', 'Pro'] } });
+    const radio = queryAll<HTMLInputElement>('input[type="radio"]')[0];
+
+    radio.dispatchEvent(new Event('blur'));
+
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
   });
 
   it('should render the help text when provided', () => {
@@ -219,9 +229,11 @@ describe('RadioGroupTests', () => {
   });
 
   it('should remove the errors when the control becomes valid', () => {
-    const control = render({ errors: [buildError('required', 'Choose a plan.')] });
+    render({ errors: [buildError('required', 'Choose a plan.')] });
 
-    control.setErrors(null);
+    formDataApi.isInvalid.mockReturnValue(false);
+    formDataApi.getErrors.mockReturnValue([]);
+    events$.next({});
     fixture.detectChanges();
 
     expect(query(`#${controlId}-error`)).toBeNull();

@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
-import { FormGroup, type FormControlStatus, type ValidationErrors } from '@angular/forms';
+import { type FormControlStatus } from '@angular/forms';
 import { type Observable } from 'rxjs';
-import { type CustomValidationError, type ExternalValidationError } from '../../models';
+import { type CustomValidationError } from '../../models';
 import { FormService } from '../form-service/form-service';
 
 @Injectable()
@@ -24,20 +24,12 @@ export class FormDataApi {
     return this.formService.getValue(controlId);
   }
 
-  getError(controlId: string): ValidationErrors | null {
-    return this.formService.getError(controlId);
-  }
-
   getErrors(controlId: string): CustomValidationError[] {
     return this.formService.getErrors(controlId);
   }
 
-  valueChanges(controlId: string): Observable<unknown> {
-    return this.formService.valueChanges(controlId);
-  }
-
-  statusChanges(controlId: string): Observable<FormControlStatus> {
-    return this.formService.statusChanges(controlId);
+  events(controlId: string): Observable<unknown> {
+    return this.formService.events(controlId);
   }
 
   updateValue(controlId: string, value: unknown): void {
@@ -56,6 +48,34 @@ export class FormDataApi {
     this.formService.enable(controlId);
   }
 
+  markAsDirty(controlId: string): void {
+    this.formService.markAsDirty(controlId);
+  }
+
+  markAsTouched(controlId: string): void {
+    this.formService.markAsTouched(controlId);
+  }
+
+  isInvalid(controlId: string): boolean {
+    return this.formService.isInvalid(controlId);
+  }
+
+  isTouched(controlId: string): boolean {
+    return this.formService.isTouched(controlId);
+  }
+
+  isDirty(controlId: string): boolean {
+    return this.formService.isDirty(controlId);
+  }
+
+  isDisabled(controlId: string): boolean {
+    return this.formService.isDisabled(controlId);
+  }
+
+  getStatus(controlId: string): FormControlStatus {
+    return this.formService.getStatus(controlId);
+  }
+
   updateArrayValue(controlId: string, index: number, value: unknown): void {
     this.formService.updateArrayValue(controlId, index, value);
   }
@@ -66,13 +86,5 @@ export class FormDataApi {
 
   removeArrayValue(controlId: string, index: number): void {
     this.formService.removeArrayValue(controlId, index);
-  }
-
-  getForm(): FormGroup {
-    return this.formService.getForm();
-  }
-
-  applyExternalErrors(errors: readonly ExternalValidationError[]): void {
-    this.formService.applyExternalErrors(errors);
   }
 }
