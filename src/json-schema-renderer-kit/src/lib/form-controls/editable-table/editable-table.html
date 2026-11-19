@@ -14,7 +14,7 @@
         </tr>
       </thead>
       <tbody>
-        @for (row of rows(); track $index) {
+        @for (row of rowViews(); track $index) {
           <tr>
             <td>
               <label class="visually-hidden" [attr.for]="tableId() + '-item-' + $index">Item</label>
@@ -22,16 +22,16 @@
                 [id]="tableId() + '-item-' + $index"
                 class="form-control"
                 type="text"
-                [class.is-invalid]="cellInvalid($index, ItemProperty.Item)"
-                [value]="cellValue($index, ItemProperty.Item)"
+                [class.is-invalid]="row.item.invalid"
+                [value]="row.itemValue"
                 [disabled]="isControlDisabled()"
                 (input)="onCellInput($index, ItemProperty.Item, $event)"
                 (blur)="onCellBlur($index, ItemProperty.Item)"
-                [attr.aria-invalid]="cellInvalid($index, ItemProperty.Item) ? true : null"
+                [attr.aria-invalid]="row.item.invalid ? true : null"
               />
-              @if (cellInvalid($index, ItemProperty.Item)) {
+              @if (row.item.invalid) {
                 <div class="invalid-feedback text-start">
-                  @for (error of cellErrors($index, ItemProperty.Item); track error.type) {
+                  @for (error of row.item.errors; track error.type) {
                     <div>{{ error.message | translate: languageCode() }}</div>
                   }
                 </div>
@@ -46,16 +46,16 @@
                 class="form-control text-end"
                 type="number"
                 min="1"
-                [class.is-invalid]="cellInvalid($index, ItemProperty.Quantity)"
-                [value]="cellValue($index, ItemProperty.Quantity)"
+                [class.is-invalid]="row.quantity.invalid"
+                [value]="row.quantityValue"
                 [disabled]="isControlDisabled()"
                 (input)="onCellInput($index, ItemProperty.Quantity, $event)"
                 (blur)="onCellBlur($index, ItemProperty.Quantity)"
-                [attr.aria-invalid]="cellInvalid($index, ItemProperty.Quantity) ? true : null"
+                [attr.aria-invalid]="row.quantity.invalid ? true : null"
               />
-              @if (cellInvalid($index, ItemProperty.Quantity)) {
+              @if (row.quantity.invalid) {
                 <div class="invalid-feedback text-start">
-                  @for (error of cellErrors($index, ItemProperty.Quantity); track error.type) {
+                  @for (error of row.quantity.errors; track error.type) {
                     <div>{{ error.message | translate: languageCode() }}</div>
                   }
                 </div>

@@ -1,8 +1,16 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import {
+  FormControl,
+  FormSubmittedEvent,
+  PristineChangeEvent,
+  StatusChangeEvent,
+  TouchedChangeEvent,
+  ValueChangeEvent,
+} from '@angular/forms';
+import { firstValueFrom, of } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
-import { FormControlStatuses, TranslatableType } from '../../constants';
+import { FormControlEventType, FormControlStatuses, TranslatableType } from '../../constants';
 import { CustomValidationError } from '../../models';
 import { FormService } from '../form-service/form-service';
 import { FormDataApi } from './form-data-api';
@@ -95,12 +103,45 @@ describe('FormDataApiTests', () => {
   });
 
   describe('events', () => {
-    it('should delegate to FormService', () => {
-      const events = of({});
-      formService.events.mockReturnValue(events);
+    const control = new FormControl('Ada');
 
-      expect(service.events('name')).toBe(events);
-      expect(formService.events).toHaveBeenCalledWith('name');
+    test.each([
+      {
+        event: new ValueChangeEvent('Grace', control),
+        expected: { type: FormControlEventType.ValueChange, value: 'Grace' },
+      },
+      {
+        event: new StatusChangeEvent(FormControlStatuses.Invalid, control),
+        expected: { type: FormControlEventType.StatusChange, status: FormControlStatuses.Invalid },
+      },
+      {
+        event: new TouchedChangeEvent(true, control),
+        expected: { type: FormControlEventType.TouchedChange, touched: true },
+      },
+      {
+        event: new PristineChangeEvent(false, control),
+        expected: { type: FormControlEventType.PristineChange, pristine: false },
+      },
+    ])(
+      'should map $expected.type events without exposing the form control',
+      async ({ event, expected }) => {
+        formService.events.mockReturnValue(of(event));
+
+        const mapped = await firstValueFrom(service.events('name'));
+
+        expect(formService.events).toHaveBeenCalledWith('name');
+        expect(mapped).toEqual(expected);
+        expect(mapped).not.toHaveProperty('source');
+      },
+    );
+
+    it('should omit events that only expose the form control', () => {
+      formService.events.mockReturnValue(of(new FormSubmittedEvent(control)));
+      const events: unknown[] = [];
+
+      service.events('name').subscribe((entry) => events.push(entry));
+
+      expect(events).toEqual([]);
     });
   });
 

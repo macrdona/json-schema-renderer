@@ -35,6 +35,10 @@ export class Checkbox extends AbstractCustomFormControl {
     readOptionalString(this.uiElement().options, 'helpText'),
   );
   protected readonly isChecked = computed(() => this.controlValue() === true);
+  protected readonly isControlDisabled = computed(() => {
+    this.controlSynced();
+    return this.formDataApi.isDisabled(this.uiElement().controlId);
+  });
   protected readonly describedBy = computed(() => {
     const ids: string[] = [];
     if (this.helpText()) {

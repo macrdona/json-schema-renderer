@@ -1,4 +1,5 @@
 export { ConditionOperator } from './condition-operator';
+export { FormControlEventType } from './form-control-event-type';
 export { FormControlStatuses } from './form-control-statuses';
 export { FormSubmitStatus } from './form-submit-status';
 export { FormValidationErrorKey } from './form-validation-error-key';

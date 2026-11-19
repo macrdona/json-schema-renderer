@@ -28,7 +28,6 @@ import { SystemConfigurationService } from '../system-configuration-service/syst
 
 const ObjectParseMessage = 'Unable to parse value as object.';
 const ArrayParseMessage = 'Unable to parse value as array.';
-const ArrayItemsMessage = 'Array schema items must be a single schema.';
 const UnsupportedArrayItemsMessage = 'Array items type must be primitive or object.';
 const UninitializedMessage = 'Form data has not been initialized.';
 const AlreadyInitializedMessage = 'Form data has already been initialized.';
@@ -260,7 +259,7 @@ export class FormService {
   }
 
   private arrayItemSchema(rootSchema: JsonSchema, controlId: string): JsonSchema {
-    return this.resolveItemsSchema(rootSchema, this.propertySchema(controlId));
+    return this.schemaUtils.resolveItemsSchema(rootSchema, this.propertySchema(controlId));
   }
 
   private assertIndex(array: FormArray, controlId: string, index: number): void {
@@ -270,12 +269,10 @@ export class FormService {
   }
 
   private propertySchema(propertyId: string): JsonSchema {
-    const instanceId = this.systemConfigurationService.getInstanceId();
-    if (this.schemaUtils.isValidPropertyId(propertyId)) {
-      return this.schemaService.getPropertySchema(instanceId, propertyId);
-    }
-
-    return this.schemaService.getArrayPropertyItemSchema(instanceId, propertyId);
+    return this.schemaService.getPropertySchema(
+      this.systemConfigurationService.getInstanceId(),
+      propertyId,
+    );
   }
 
   // #endregion
@@ -350,7 +347,7 @@ export class FormService {
     propertyId: string,
   ): FormArray {
     const entries = this.readArrayValue(rootSchema, schema, value);
-    const itemSchema = this.resolveItemsSchema(rootSchema, schema);
+    const itemSchema = this.schemaUtils.resolveItemsSchema(rootSchema, schema);
     const itemType = this.schemaUtils.getPropertyType(itemSchema);
 
     if (itemType === JsonSchemaType.Object) {
@@ -449,15 +446,6 @@ export class FormService {
     }
 
     return value;
-  }
-
-  private resolveItemsSchema(rootSchema: JsonSchema, schema: JsonSchema): JsonSchema {
-    const items = schema.items;
-    if (items === undefined || Array.isArray(items)) {
-      throw new JsonSchemaRendererError(ArrayItemsMessage);
-    }
-
-    return this.schemaUtils.resolveSchema(rootSchema, items);
   }
 
   private createValidators(

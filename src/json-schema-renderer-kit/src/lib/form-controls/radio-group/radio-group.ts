@@ -40,6 +40,10 @@ export class RadioGroup extends AbstractCustomFormControl {
   protected readonly choices = computed(() =>
     readStringArray(this.uiElement().options, 'choices', DEFAULT_CHOICES),
   );
+  protected readonly isControlDisabled = computed(() => {
+    this.controlSynced();
+    return this.formDataApi.isDisabled(this.uiElement().controlId);
+  });
   protected readonly describedBy = computed(() => {
     const ids: string[] = [];
     if (this.helpText()) {

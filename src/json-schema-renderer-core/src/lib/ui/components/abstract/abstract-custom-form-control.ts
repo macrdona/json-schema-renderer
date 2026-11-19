@@ -30,7 +30,8 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
   protected readonly controlErrors = signal<CustomValidationError[]>([]);
   protected readonly isInvalid = computed(() => this.controlErrors().length > 0);
   protected readonly controlValue = signal<unknown>(undefined);
-  protected readonly isControlDisabled = signal(false);
+  private readonly controlSyncedState = signal(0);
+  protected readonly controlSynced = this.controlSyncedState.asReadonly();
 
   constructor() {
     effect(() => {
@@ -61,10 +62,10 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
 
       const syncControl = (): void => {
         this.controlValue.set(this.formDataApi.getValue(controlId));
-        this.isControlDisabled.set(this.formDataApi.isDisabled(controlId));
         const showErrors =
           this.formDataApi.isInvalid(controlId) && this.formDataApi.isTouched(controlId);
         this.controlErrors.set(showErrors ? this.formDataApi.getErrors(controlId) : []);
+        this.controlSyncedState.update((count) => count + 1);
       };
 
       syncControl();

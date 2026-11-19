@@ -12,7 +12,6 @@ import { LanguageCode } from './language-code';
 
 const schemaUtils = new SchemaUtils();
 const PropertyPathSeparator = '.';
-const IndexSegmentPattern = /^\d+$/;
 
 export type ValidatorTranslation = Readonly<Partial<Record<LanguageCode, string>>>;
 
@@ -30,8 +29,14 @@ export function resolveParentPropertySchema(
   }
 
   const segments = propertyId.split(PropertyPathSeparator);
-  const parent = walkPropertySchema(rootSchema, segments.slice(0, -1));
-  if (parent === null) {
+  const parentSegments = segments.slice(0, -1);
+  let parent: JsonSchema;
+  try {
+    parent =
+      parentSegments.length === 0
+        ? schemaUtils.resolveSchema(rootSchema, rootSchema)
+        : schemaUtils.resolvePropertySchema(rootSchema, parentSegments.join(PropertyPathSeparator));
+  } catch {
     return null;
   }
 
@@ -40,48 +45,6 @@ export function resolveParentPropertySchema(
   }
 
   return resolveItemsSchema(parent, rootSchema);
-}
-
-function walkPropertySchema(
-  rootSchema: JsonSchema,
-  segments: readonly string[],
-): JsonSchema | null {
-  let current = rootSchema;
-
-  for (const segment of segments) {
-    try {
-      current = schemaUtils.resolveSchema(rootSchema, current);
-    } catch {
-      return null;
-    }
-
-    if (IndexSegmentPattern.test(segment)) {
-      if (primaryType(current) !== JsonSchemaType.Array) {
-        return null;
-      }
-
-      const items = resolveItemsSchema(current, rootSchema);
-      if (items === null) {
-        return null;
-      }
-
-      current = items;
-      continue;
-    }
-
-    const properties = current.properties;
-    if (properties === undefined || properties[segment] === undefined) {
-      return null;
-    }
-
-    current = properties[segment]!;
-  }
-
-  try {
-    return schemaUtils.resolveSchema(rootSchema, current);
-  } catch {
-    return null;
-  }
 }
 
 export function isRequiredProperty(rootSchema: JsonSchema, propertyId: string): boolean {
@@ -156,13 +119,8 @@ export function isPrimitiveArraySchema(schema: JsonSchema, rootSchema: JsonSchem
 }
 
 export function resolveItemsSchema(schema: JsonSchema, rootSchema: JsonSchema): JsonSchema | null {
-  const items = schema.items;
-  if (items === undefined || Array.isArray(items)) {
-    return null;
-  }
-
   try {
-    return schemaUtils.resolveSchema(rootSchema, items);
+    return schemaUtils.resolveItemsSchema(rootSchema, schema);
   } catch {
     return null;
   }

@@ -1,7 +1,14 @@
 import { inject, Injectable } from '@angular/core';
-import { type FormControlStatus } from '@angular/forms';
-import { type Observable } from 'rxjs';
-import { type CustomValidationError } from '../../models';
+import {
+  PristineChangeEvent,
+  StatusChangeEvent,
+  TouchedChangeEvent,
+  ValueChangeEvent,
+  type FormControlStatus,
+} from '@angular/forms';
+import { filter, map, type Observable } from 'rxjs';
+import { FormControlEventType } from '../../constants';
+import { type CustomValidationError, type FormControlEvent } from '../../models';
 import { FormService } from '../form-service/form-service';
 
 @Injectable()
@@ -28,8 +35,11 @@ export class FormDataApi {
     return this.formService.getErrors(controlId);
   }
 
-  events(controlId: string): Observable<unknown> {
-    return this.formService.events(controlId);
+  events(controlId: string): Observable<FormControlEvent> {
+    return this.formService.events(controlId).pipe(
+      map((event) => this.toFormControlEvent(event)),
+      filter((event): event is FormControlEvent => event !== null),
+    );
   }
 
   updateValue(controlId: string, value: unknown): void {
@@ -86,5 +96,25 @@ export class FormDataApi {
 
   removeArrayValue(controlId: string, index: number): void {
     this.formService.removeArrayValue(controlId, index);
+  }
+
+  private toFormControlEvent(event: unknown): FormControlEvent | null {
+    if (event instanceof ValueChangeEvent) {
+      return { type: FormControlEventType.ValueChange, value: event.value };
+    }
+
+    if (event instanceof StatusChangeEvent) {
+      return { type: FormControlEventType.StatusChange, status: event.status };
+    }
+
+    if (event instanceof TouchedChangeEvent) {
+      return { type: FormControlEventType.TouchedChange, touched: event.touched };
+    }
+
+    if (event instanceof PristineChangeEvent) {
+      return { type: FormControlEventType.PristineChange, pristine: event.pristine };
+    }
+
+    return null;
   }
 }

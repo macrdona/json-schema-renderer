@@ -13,6 +13,8 @@ const ItemProperty = {
   Quantity: 'quantity',
 } as const;
 
+type ItemProperty = (typeof ItemProperty)[keyof typeof ItemProperty];
+
 const EmptyRow = {
   [ItemProperty.Item]: '',
   [ItemProperty.Quantity]: 1,
@@ -20,6 +22,18 @@ const EmptyRow = {
 
 const PropertyPathSeparator = '.';
 const EmptyString = '';
+
+type CellView = {
+  invalid: boolean;
+  errors: CustomValidationError[];
+};
+
+const EmptyCellView: CellView = {
+  invalid: false,
+  errors: [],
+};
+
+type CellStates = Readonly<Record<ItemProperty, CellView>>;
 
 @Component({
   selector: 'jsr-editable-table',
@@ -45,9 +59,33 @@ export class EditableTable extends AbstractCustomFormControl {
   protected readonly caption = computed(() =>
     readString(this.uiElement().options, 'caption', 'Sample rows. Edit any cell.'),
   );
+  protected readonly isControlDisabled = computed(() => {
+    this.controlSynced();
+    return this.formDataApi.isDisabled(this.uiElement().controlId);
+  });
   protected readonly rows = computed(() => {
     const value = this.controlValue();
     return Array.isArray(value) ? value : [];
+  });
+  private readonly cellStates = computed(() => {
+    this.controlSynced();
+    return this.rows().map((_, index) => ({
+      [ItemProperty.Item]: this.readCellView(index, ItemProperty.Item),
+      [ItemProperty.Quantity]: this.readCellView(index, ItemProperty.Quantity),
+    }));
+  });
+  protected readonly rowViews = computed(() => {
+    const states = this.cellStates();
+    return this.rows().map((row, index) => {
+      const record = this.isPlainObject(row) ? row : {};
+      const cellState = states[index];
+      return {
+        itemValue: this.displayValue(record[ItemProperty.Item]),
+        quantityValue: this.displayValue(record[ItemProperty.Quantity]),
+        item: cellState?.[ItemProperty.Item] ?? EmptyCellView,
+        quantity: cellState?.[ItemProperty.Quantity] ?? EmptyCellView,
+      };
+    });
   });
 
   protected addRow(): void {
@@ -58,34 +96,7 @@ export class EditableTable extends AbstractCustomFormControl {
     this.formDataApi.removeArrayValue(this.uiElement().controlId, index);
   }
 
-  protected cellInvalid(rowIndex: number, property: string): boolean {
-    const controlId = this.cellControlId(rowIndex, property);
-    if (!this.formDataApi.hasControl(controlId)) {
-      return false;
-    }
-
-    return this.formDataApi.isInvalid(controlId) && this.formDataApi.isTouched(controlId);
-  }
-
-  protected cellErrors(rowIndex: number, property: string): CustomValidationError[] {
-    if (!this.cellInvalid(rowIndex, property)) {
-      return [];
-    }
-
-    return this.formDataApi.getErrors(this.cellControlId(rowIndex, property));
-  }
-
-  protected cellValue(rowIndex: number, property: string): string {
-    const row = this.rows()[rowIndex];
-    if (!this.isPlainObject(row)) {
-      return EmptyString;
-    }
-
-    const value = row[property];
-    return value === null || value === undefined ? EmptyString : String(value);
-  }
-
-  protected onCellInput(rowIndex: number, property: string, event: Event): void {
+  protected onCellInput(rowIndex: number, property: ItemProperty, event: Event): void {
     const input = event.target as HTMLInputElement;
     const controlId = this.cellControlId(rowIndex, property);
     if (input.value.length === 0) {
@@ -101,7 +112,7 @@ export class EditableTable extends AbstractCustomFormControl {
     this.formDataApi.updateValue(controlId, value);
   }
 
-  protected onCellBlur(rowIndex: number, property: string): void {
+  protected onCellBlur(rowIndex: number, property: ItemProperty): void {
     const controlId = this.cellControlId(rowIndex, property);
     if (!this.formDataApi.hasControl(controlId)) {
       return;
@@ -110,7 +121,24 @@ export class EditableTable extends AbstractCustomFormControl {
     this.formDataApi.markAsTouched(controlId);
   }
 
-  private cellControlId(rowIndex: number, property: string): string {
+  private readCellView(rowIndex: number, property: ItemProperty): CellView {
+    const controlId = this.cellControlId(rowIndex, property);
+    if (!this.formDataApi.hasControl(controlId)) {
+      return EmptyCellView;
+    }
+
+    const invalid = this.formDataApi.isInvalid(controlId) && this.formDataApi.isTouched(controlId);
+    return {
+      invalid,
+      errors: invalid ? this.formDataApi.getErrors(controlId) : [],
+    };
+  }
+
+  private displayValue(value: unknown): string {
+    return value === null || value === undefined ? EmptyString : String(value);
+  }
+
+  private cellControlId(rowIndex: number, property: ItemProperty): string {
     return `${this.uiElement().controlId}${PropertyPathSeparator}${rowIndex}${PropertyPathSeparator}${property}`;
   }
 

@@ -45,6 +45,10 @@ export class Dropdown extends AbstractCustomFormControl {
   protected readonly choices = computed(() =>
     readStringArray(this.uiElement().options, 'choices', DEFAULT_CHOICES),
   );
+  protected readonly isControlDisabled = computed(() => {
+    this.controlSynced();
+    return this.formDataApi.isDisabled(this.uiElement().controlId);
+  });
   protected readonly selectedValue = computed(() => {
     const value = this.controlValue();
     return typeof value === 'string' ? value : EmptyString;

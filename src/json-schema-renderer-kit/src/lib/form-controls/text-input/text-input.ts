@@ -46,6 +46,10 @@ export class TextInput extends AbstractCustomFormControl {
     readEnum(this.uiElement().options, 'type', TEXT_INPUT_TYPES, TextInputType.Text),
   );
   protected readonly isNumberInput = computed(() => this.inputType() === TextInputType.Number);
+  protected readonly isControlDisabled = computed(() => {
+    this.controlSynced();
+    return this.formDataApi.isDisabled(this.uiElement().controlId);
+  });
   protected readonly displayValue = computed(() => {
     const value = this.controlValue();
     return value === null || value === undefined ? EmptyString : String(value);

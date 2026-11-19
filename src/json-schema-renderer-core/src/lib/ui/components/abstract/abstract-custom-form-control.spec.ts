@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, NO_ERRORS_SCHEMA } from '@angular/c
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, Subscription } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
-import { TranslatableType } from '../../../domain/constants';
+import { FormControlEventType, TranslatableType } from '../../../domain/constants';
 import {
   ControlElement,
   CustomValidationError,
   ElementType,
   JsonSchema,
+  FormControlEvent,
   JsonSchemaRendererError,
   JsonSchemaType,
 } from '../../../domain/models';
@@ -36,7 +37,7 @@ class TestCustomFormControl extends AbstractCustomFormControl {
   readonly exposedControlErrors = this.controlErrors;
   readonly exposedIsInvalid = this.isInvalid;
   readonly exposedControlValue = this.controlValue;
-  readonly exposedIsControlDisabled = this.isControlDisabled;
+  readonly exposedControlSynced = this.controlSynced;
 }
 
 describe('AbstractCustomFormControlTests', () => {
@@ -45,7 +46,12 @@ describe('AbstractCustomFormControlTests', () => {
   let schemaApi: Mocked<SchemaApi>;
   let controlReadyApi: Mocked<ControlReadyApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
-  let events$: Subject<unknown>;
+  let events$: Subject<FormControlEvent>;
+
+  const emitEvent = (): FormControlEvent => ({
+    type: FormControlEventType.ValueChange,
+    value: null,
+  });
 
   const buildElement = (overrides: Partial<ControlElement> = {}): ControlElement => ({
     elementType: ElementType.Control,
@@ -61,7 +67,7 @@ describe('AbstractCustomFormControlTests', () => {
     });
 
   beforeEach(async () => {
-    events$ = new Subject<unknown>();
+    events$ = new Subject<FormControlEvent>();
     formDataApi = {
       hasControl: vi.fn().mockReturnValue(true),
       getValue: vi.fn().mockReturnValue(null),
@@ -200,15 +206,24 @@ describe('AbstractCustomFormControlTests', () => {
       expect(fixture.componentInstance.exposedIsInvalid()).toBe(false);
     });
 
-    it('should sync the control value and disabled state', () => {
+    it('should sync the control value', () => {
       formDataApi.getValue.mockReturnValue('Ada');
-      formDataApi.isDisabled.mockReturnValue(true);
       fixture.componentRef.setInput('uiElement', buildElement());
 
       fixture.detectChanges();
 
       expect(fixture.componentInstance.exposedControlValue()).toBe('Ada');
-      expect(fixture.componentInstance.exposedIsControlDisabled()).toBe(true);
+    });
+
+    it('should bump controlSynced on initial sync and when control events fire', () => {
+      fixture.componentRef.setInput('uiElement', buildElement());
+
+      fixture.detectChanges();
+      const afterInitialSync = fixture.componentInstance.exposedControlSynced();
+      events$.next(emitEvent());
+
+      expect(afterInitialSync).toBeGreaterThan(0);
+      expect(fixture.componentInstance.exposedControlSynced()).toBeGreaterThan(afterInitialSync);
     });
 
     it('should sync control errors when an invalid control becomes touched', () => {
@@ -220,7 +235,7 @@ describe('AbstractCustomFormControlTests', () => {
       fixture.detectChanges();
 
       formDataApi.isTouched.mockReturnValue(true);
-      events$.next({});
+      events$.next(emitEvent());
 
       expect(formDataApi.getErrors).toHaveBeenCalledWith('name');
       expect(fixture.componentInstance.exposedControlErrors()).toEqual(errors);
@@ -235,7 +250,7 @@ describe('AbstractCustomFormControlTests', () => {
       fixture.detectChanges();
 
       formDataApi.isInvalid.mockReturnValue(true);
-      events$.next({});
+      events$.next(emitEvent());
 
       expect(formDataApi.getErrors).toHaveBeenCalledWith('name');
       expect(fixture.componentInstance.exposedControlErrors()).toEqual(errors);
@@ -251,7 +266,7 @@ describe('AbstractCustomFormControlTests', () => {
 
       formDataApi.isInvalid.mockReturnValue(false);
       formDataApi.getErrors.mockReturnValue([]);
-      events$.next({});
+      events$.next(emitEvent());
 
       expect(fixture.componentInstance.exposedControlErrors()).toEqual([]);
     });
@@ -266,7 +281,7 @@ describe('AbstractCustomFormControlTests', () => {
 
       formDataApi.isInvalid.mockReturnValue(false);
       formDataApi.isDisabled.mockReturnValue(true);
-      events$.next({});
+      events$.next(emitEvent());
 
       expect(fixture.componentInstance.exposedControlErrors()).toEqual([]);
     });
@@ -279,11 +294,11 @@ describe('AbstractCustomFormControlTests', () => {
 
       formDataApi.isInvalid.mockReturnValue(true);
       formDataApi.isTouched.mockReturnValue(true);
-      events$.next({});
+      events$.next(emitEvent());
       const afterInvalid = fixture.componentInstance.exposedIsInvalid();
       formDataApi.isInvalid.mockReturnValue(false);
       formDataApi.getErrors.mockReturnValue([]);
-      events$.next({});
+      events$.next(emitEvent());
       const afterValid = fixture.componentInstance.exposedIsInvalid();
 
       expect(initial).toBe(false);
@@ -303,15 +318,15 @@ describe('AbstractCustomFormControlTests', () => {
       fixture.destroy();
       formDataApi.isInvalid.mockReturnValue(true);
       formDataApi.isTouched.mockReturnValue(true);
-      events$.next({});
+      events$.next(emitEvent());
 
       expect(observed).toBe(false);
       expect(fixture.componentInstance.exposedControlErrors()).toEqual([]);
     });
 
     it('should resubscribe to control events when the control id changes', () => {
-      const nameEvents$ = new Subject<unknown>();
-      const emailEvents$ = new Subject<unknown>();
+      const nameEvents$ = new Subject<FormControlEvent>();
+      const emailEvents$ = new Subject<FormControlEvent>();
       const errors = [buildError()];
       formDataApi.events.mockImplementation((controlId: string) =>
         controlId === 'name' ? nameEvents$ : emailEvents$,
@@ -326,10 +341,10 @@ describe('AbstractCustomFormControlTests', () => {
       fixture.detectChanges();
 
       formDataApi.isTouched.mockReturnValue(true);
-      nameEvents$.next({});
+      nameEvents$.next(emitEvent());
       expect(fixture.componentInstance.exposedControlErrors()).toEqual([]);
 
-      emailEvents$.next({});
+      emailEvents$.next(emitEvent());
       expect(formDataApi.getErrors).toHaveBeenLastCalledWith('email');
       expect(fixture.componentInstance.exposedControlErrors()).toEqual(errors);
     });

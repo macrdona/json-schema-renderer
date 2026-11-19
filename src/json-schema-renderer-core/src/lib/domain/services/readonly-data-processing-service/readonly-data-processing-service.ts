@@ -5,7 +5,6 @@ import { SchemaUtils } from '../schema-utils/schema-utils';
 const PropertyPathSeparator = '.';
 const ObjectParseMessage = 'Unable to parse value as object.';
 const ArrayParseMessage = 'Unable to parse value as array.';
-const ArrayItemsMessage = 'Array schema items must be a single schema.';
 const InvalidPropertyIdMessage = (propertyId: string): string =>
   `Property id "${propertyId}" is invalid.`;
 
@@ -116,7 +115,7 @@ export abstract class ReadonlyDataProcessingService {
       throw new JsonSchemaRendererError(ArrayParseMessage);
     }
 
-    const itemSchema = this.resolveItemsSchema(rootSchema, schema);
+    const itemSchema = this.schemaUtils.resolveItemsSchema(rootSchema, schema);
     const result: unknown[] = [];
 
     value.forEach((entry, index) => {
@@ -129,15 +128,6 @@ export abstract class ReadonlyDataProcessingService {
     });
 
     return result;
-  }
-
-  private resolveItemsSchema(rootSchema: JsonSchema, schema: JsonSchema): JsonSchema {
-    const items = schema.items;
-    if (items === undefined || Array.isArray(items)) {
-      throw new JsonSchemaRendererError(ArrayItemsMessage);
-    }
-
-    return this.schemaUtils.resolveSchema(rootSchema, items);
   }
 
   private readPath(propertyId: string): unknown {

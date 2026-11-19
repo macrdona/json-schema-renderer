@@ -40,6 +40,10 @@ export class CheckboxGroup extends AbstractCustomFormControl {
   protected readonly choices = computed(() =>
     readStringArray(this.uiElement().options, 'choices', DEFAULT_CHOICES),
   );
+  protected readonly isControlDisabled = computed(() => {
+    this.controlSynced();
+    return this.formDataApi.isDisabled(this.uiElement().controlId);
+  });
   protected readonly selected = computed(() => {
     const value = this.controlValue();
     if (!Array.isArray(value)) {
