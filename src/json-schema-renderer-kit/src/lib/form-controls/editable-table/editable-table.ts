@@ -1,9 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
-import { FormArray, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
 import {
   AbstractCustomFormControl,
   CustomValidationError,
-  FormValidationErrorKey,
   JsonSchema,
   JsonSchemaType,
   TranslatePipe,
@@ -15,14 +13,31 @@ const ItemProperty = {
   Quantity: 'quantity',
 } as const;
 
+type ItemProperty = (typeof ItemProperty)[keyof typeof ItemProperty];
+
 const EmptyRow = {
   [ItemProperty.Item]: '',
   [ItemProperty.Quantity]: 1,
 } as const;
 
+const PropertyPathSeparator = '.';
+const EmptyString = '';
+
+type CellView = {
+  invalid: boolean;
+  errors: CustomValidationError[];
+};
+
+const EmptyCellView: CellView = {
+  invalid: false,
+  errors: [],
+};
+
+type CellStates = Readonly<Record<ItemProperty, CellView>>;
+
 @Component({
   selector: 'jsr-editable-table',
-  imports: [ReactiveFormsModule, TranslatePipe],
+  imports: [TranslatePipe],
   templateUrl: './editable-table.html',
   styleUrl: './editable-table.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,8 +52,6 @@ export class EditableTable extends AbstractCustomFormControl {
     },
   };
 
-  private readonly revision = signal(0);
-
   protected readonly ItemProperty = ItemProperty;
 
   protected readonly tableId = computed(() => this.uiElement().controlId);
@@ -46,54 +59,90 @@ export class EditableTable extends AbstractCustomFormControl {
   protected readonly caption = computed(() =>
     readString(this.uiElement().options, 'caption', 'Sample rows. Edit any cell.'),
   );
-  protected readonly form = computed(() => this.formDataApi.getForm());
+  protected readonly isControlDisabled = computed(() => {
+    this.controlSynced();
+    return this.formDataApi.isDisabled(this.uiElement().controlId);
+  });
   protected readonly rows = computed(() => {
-    this.revision();
-    return this.array().controls;
+    const value = this.controlValue();
+    return Array.isArray(value) ? value : [];
+  });
+  private readonly cellStates = computed(() => {
+    this.controlSynced();
+    return this.rows().map((_, index) => ({
+      [ItemProperty.Item]: this.readCellView(index, ItemProperty.Item),
+      [ItemProperty.Quantity]: this.readCellView(index, ItemProperty.Quantity),
+    }));
+  });
+  protected readonly rowViews = computed(() => {
+    const states = this.cellStates();
+    return this.rows().map((row, index) => {
+      const record = this.isPlainObject(row) ? row : {};
+      const cellState = states[index];
+      return {
+        itemValue: this.displayValue(record[ItemProperty.Item]),
+        quantityValue: this.displayValue(record[ItemProperty.Quantity]),
+        item: cellState?.[ItemProperty.Item] ?? EmptyCellView,
+        quantity: cellState?.[ItemProperty.Quantity] ?? EmptyCellView,
+      };
+    });
   });
 
   protected addRow(): void {
     this.formDataApi.addArrayValue(this.uiElement().controlId, { ...EmptyRow });
-    this.revision.update((value) => value + 1);
   }
 
   protected removeRow(index: number): void {
     this.formDataApi.removeArrayValue(this.uiElement().controlId, index);
-    this.revision.update((value) => value + 1);
   }
 
-  protected cellInvalid(rowIndex: number, property: string): boolean {
-    const row = this.array().at(rowIndex);
-    if (!(row instanceof FormGroup)) {
-      return false;
+  protected onCellInput(rowIndex: number, property: ItemProperty, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const controlId = this.cellControlId(rowIndex, property);
+    if (input.value.length === 0) {
+      this.formDataApi.clearValue(controlId);
+      return;
     }
 
-    const control = row.get(property);
-    return control?.errors != null && control.touched;
+    const value = property === ItemProperty.Quantity ? input.valueAsNumber : input.value;
+    if (property === ItemProperty.Quantity && !Number.isFinite(value)) {
+      return;
+    }
+
+    this.formDataApi.updateValue(controlId, value);
   }
 
-  protected cellErrors(rowIndex: number, property: string): CustomValidationError[] {
-    const row = this.array().at(rowIndex);
-    if (!(row instanceof FormGroup)) {
-      return [];
+  protected onCellBlur(rowIndex: number, property: ItemProperty): void {
+    const controlId = this.cellControlId(rowIndex, property);
+    if (!this.formDataApi.hasControl(controlId)) {
+      return;
     }
 
-    const control = row.get(property);
-    if (control === null || !control.touched) {
-      return [];
-    }
-
-    const value = control.errors?.[FormValidationErrorKey.CustomValidationErrors];
-    if (!Array.isArray(value)) {
-      return [];
-    }
-
-    return value.filter(
-      (entry): entry is CustomValidationError => entry instanceof CustomValidationError,
-    );
+    this.formDataApi.markAsTouched(controlId);
   }
 
-  private array(): FormArray {
-    return this.formDataApi.getForm().get(this.uiElement().controlId) as FormArray;
+  private readCellView(rowIndex: number, property: ItemProperty): CellView {
+    const controlId = this.cellControlId(rowIndex, property);
+    if (!this.formDataApi.hasControl(controlId)) {
+      return EmptyCellView;
+    }
+
+    const invalid = this.formDataApi.isInvalid(controlId) && this.formDataApi.isTouched(controlId);
+    return {
+      invalid,
+      errors: invalid ? this.formDataApi.getErrors(controlId) : [],
+    };
+  }
+
+  private displayValue(value: unknown): string {
+    return value === null || value === undefined ? EmptyString : String(value);
+  }
+
+  private cellControlId(rowIndex: number, property: ItemProperty): string {
+    return `${this.uiElement().controlId}${PropertyPathSeparator}${rowIndex}${PropertyPathSeparator}${property}`;
+  }
+
+  private isPlainObject(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
   }
 }

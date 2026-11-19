@@ -30,23 +30,21 @@ export function resolveParentPropertySchema(
 
   const segments = propertyId.split(PropertyPathSeparator);
   const parentSegments = segments.slice(0, -1);
-  let current = rootSchema;
-
-  for (const segment of parentSegments) {
-    current = schemaUtils.resolveSchema(rootSchema, current);
-    const properties = current.properties;
-    if (properties === undefined || properties[segment] === undefined) {
-      return null;
-    }
-
-    current = properties[segment]!;
-  }
-
+  let parent: JsonSchema;
   try {
-    return schemaUtils.resolveSchema(rootSchema, current);
+    parent =
+      parentSegments.length === 0
+        ? schemaUtils.resolveSchema(rootSchema, rootSchema)
+        : schemaUtils.resolvePropertySchema(rootSchema, parentSegments.join(PropertyPathSeparator));
   } catch {
     return null;
   }
+
+  if (primaryType(parent) !== JsonSchemaType.Array) {
+    return parent;
+  }
+
+  return resolveItemsSchema(parent, rootSchema);
 }
 
 export function isRequiredProperty(rootSchema: JsonSchema, propertyId: string): boolean {
@@ -121,13 +119,8 @@ export function isPrimitiveArraySchema(schema: JsonSchema, rootSchema: JsonSchem
 }
 
 export function resolveItemsSchema(schema: JsonSchema, rootSchema: JsonSchema): JsonSchema | null {
-  const items = schema.items;
-  if (items === undefined || Array.isArray(items)) {
-    return null;
-  }
-
   try {
-    return schemaUtils.resolveSchema(rootSchema, items);
+    return schemaUtils.resolveItemsSchema(rootSchema, schema);
   } catch {
     return null;
   }

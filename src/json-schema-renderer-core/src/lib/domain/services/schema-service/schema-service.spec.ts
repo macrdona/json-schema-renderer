@@ -374,6 +374,19 @@ describe('SchemaServiceTests', () => {
               firstName: { $ref: '#/definitions/name' },
             },
           },
+          tags: {
+            type: JsonSchemaType.Array,
+            items: { type: JsonSchemaType.String },
+          },
+          orders: {
+            type: JsonSchemaType.Array,
+            items: {
+              type: JsonSchemaType.Object,
+              properties: {
+                total: { type: JsonSchemaType.Number },
+              },
+            },
+          },
         },
       },
       uiSchema: {
@@ -401,11 +414,35 @@ describe('SchemaServiceTests', () => {
       expect(service.getPropertySchema(instanceId, 'personalInfo.firstName').title).toBe('Name');
     });
 
-    it('should throw when the property id does not match the property id pattern', () => {
+    it('should throw when the property id does not match the indexed property id pattern', () => {
       service.initialize(instanceId, definition);
 
-      expect(() => service.getPropertySchema(instanceId, 'orders.0.total')).toThrow(
-        new JsonSchemaRendererError('Property id "orders.0.total" is invalid.'),
+      expect(() => service.getPropertySchema(instanceId, '0.name')).toThrow(
+        new JsonSchemaRendererError('Property id "0.name" is invalid.'),
+      );
+    });
+
+    it('should return a resolved primitive array item schema', () => {
+      service.initialize(instanceId, definition);
+
+      expect(service.getPropertySchema(instanceId, 'tags.0')).toEqual({
+        type: JsonSchemaType.String,
+      });
+    });
+
+    it('should return a resolved object array item property schema', () => {
+      service.initialize(instanceId, definition);
+
+      expect(service.getPropertySchema(instanceId, 'orders.0.total')).toEqual({
+        type: JsonSchemaType.Number,
+      });
+    });
+
+    it('should throw when an index is applied to a non-array property', () => {
+      service.initialize(instanceId, definition);
+
+      expect(() => service.getPropertySchema(instanceId, 'personalInfo.0')).toThrow(
+        new JsonSchemaRendererError('Unable to find property schema for "personalInfo.0".'),
       );
     });
 

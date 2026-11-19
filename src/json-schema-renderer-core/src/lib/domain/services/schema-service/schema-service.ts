@@ -29,15 +29,12 @@ const SchemaMetaId = {
 } as const;
 
 const ROOT_INSTANCE_PATH = '(root)';
-const PropertyPathSeparator = '.';
 const UninitializedMessage = 'Schemas have not been initialized.';
 const AlreadyInitializedMessage = (instanceId: string): string =>
   `Schemas for instance "${instanceId}" have already been initialized.`;
 const ValidatorCompileMessage = 'Failed to compile schema validators.';
 const InvalidPropertyIdMessage = (propertyId: string): string =>
   `Property id "${propertyId}" is invalid.`;
-const MissingPropertySchemaMessage = (propertyId: string): string =>
-  `Unable to find property schema for "${propertyId}".`;
 const RootObjectTypeMessage = (schemaName: string): string =>
   `${schemaName} ${ROOT_INSTANCE_PATH} must have type "object"`;
 
@@ -92,24 +89,13 @@ export class SchemaService {
   }
 
   getPropertySchema(instanceId: string, propertyId: string): JsonSchema {
-    if (!this.schemaUtils.isValidPropertyId(propertyId)) {
+    if (!this.schemaUtils.isValidIndexedPropertyId(propertyId)) {
       throw new JsonSchemaRendererError(InvalidPropertyIdMessage(propertyId));
     }
-    const rootSchema = this.getDataSchema(instanceId);
-    const segments = propertyId.split(PropertyPathSeparator);
-    let current = rootSchema;
 
-    for (const segment of segments) {
-      current = this.schemaUtils.resolveSchema(rootSchema, current);
-      const properties = current.properties;
-      if (properties === undefined || properties[segment] === undefined) {
-        throw new JsonSchemaRendererError(MissingPropertySchemaMessage(propertyId));
-      }
-
-      current = properties[segment]!;
-    }
-
-    return structuredClone(this.schemaUtils.resolveSchema(rootSchema, current));
+    return structuredClone(
+      this.schemaUtils.resolvePropertySchema(this.getDataSchema(instanceId), propertyId),
+    );
   }
 
   clear(instanceId: string): void {

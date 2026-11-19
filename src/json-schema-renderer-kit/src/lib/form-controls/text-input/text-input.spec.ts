@@ -1,12 +1,10 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { FormControl, FormGroup } from '@angular/forms';
 import {
   ControlElement,
   ControlReadyApi,
   CustomValidationError,
   ElementType,
-  FormControlStatuses,
   FormDataApi,
   SchemaApi,
   SystemConfigurationApi,
@@ -23,7 +21,7 @@ describe('TextInputTests', () => {
   let schemaApi: Mocked<SchemaApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
   let controlReadyApi: Mocked<ControlReadyApi>;
-  let statusChanges$: Subject<string>;
+  let events$: Subject<unknown>;
 
   const controlId = 'name';
 
@@ -33,12 +31,11 @@ describe('TextInputTests', () => {
   const render = (
     config: {
       options?: Record<string, unknown>;
-      value?: string | null;
+      value?: string | number | null;
       errors?: CustomValidationError[];
     } = {},
-  ): FormControl => {
-    const control = new FormControl(config.value ?? null);
-    formDataApi.getForm.mockReturnValue(new FormGroup({ [controlId]: control }));
+  ): void => {
+    formDataApi.getValue.mockReturnValue(config.value ?? null);
     const element: ControlElement = {
       elementType: ElementType.Control,
       controlId,
@@ -51,24 +48,29 @@ describe('TextInputTests', () => {
 
     if (config.errors) {
       formDataApi.getErrors.mockReturnValue(config.errors);
-      control.setErrors({ invalid: true });
-      control.markAsTouched();
+      formDataApi.isInvalid.mockReturnValue(true);
+      formDataApi.isTouched.mockReturnValue(true);
+      events$.next({});
       fixture.detectChanges();
     }
-
-    return control;
   };
 
   const query = <T extends Element>(selector: string): T | null =>
     (fixture.nativeElement as HTMLElement).querySelector<T>(selector);
 
   beforeEach(async () => {
-    statusChanges$ = new Subject<string>();
+    events$ = new Subject<unknown>();
     formDataApi = {
       hasControl: vi.fn().mockReturnValue(true),
-      getForm: vi.fn(),
+      getValue: vi.fn().mockReturnValue(null),
       getErrors: vi.fn().mockReturnValue([]),
-      statusChanges: vi.fn().mockReturnValue(statusChanges$),
+      isInvalid: vi.fn().mockReturnValue(false),
+      isTouched: vi.fn().mockReturnValue(false),
+      isDisabled: vi.fn().mockReturnValue(false),
+      events: vi.fn().mockReturnValue(events$),
+      updateValue: vi.fn(),
+      clearValue: vi.fn(),
+      markAsTouched: vi.fn(),
     } as unknown as Mocked<FormDataApi>;
     schemaApi = {
       validateElementOptions: vi.fn(),
@@ -128,14 +130,33 @@ describe('TextInputTests', () => {
     expect(query<HTMLInputElement>('input')?.value).toBe('Ada');
   });
 
-  it('should write input changes to the form control', () => {
-    const control = render();
+  it('should write input changes through the form data api', () => {
+    render();
     const input = query<HTMLInputElement>('input') as HTMLInputElement;
 
     input.value = 'Grace';
     input.dispatchEvent(new Event('input'));
 
-    expect(control.value).toBe('Grace');
+    expect(formDataApi.updateValue).toHaveBeenCalledWith(controlId, 'Grace');
+  });
+
+  it('should clear the value when the input is emptied', () => {
+    render({ value: 'Ada' });
+    const input = query<HTMLInputElement>('input') as HTMLInputElement;
+
+    input.value = '';
+    input.dispatchEvent(new Event('input'));
+
+    expect(formDataApi.clearValue).toHaveBeenCalledWith(controlId);
+  });
+
+  it('should mark the control as touched on blur', () => {
+    render();
+    const input = query<HTMLInputElement>('input') as HTMLInputElement;
+
+    input.dispatchEvent(new Event('blur'));
+
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
   });
 
   it('should render a static number input when the type option is number', () => {
@@ -145,13 +166,13 @@ describe('TextInputTests', () => {
   });
 
   it('should write number input changes as numbers', () => {
-    const control = render({ options: { type: TextInputType.Number }, value: null });
+    render({ options: { type: TextInputType.Number }, value: null });
     const input = query<HTMLInputElement>('input') as HTMLInputElement;
 
     input.value = '22';
     input.dispatchEvent(new Event('input'));
 
-    expect(control.value).toBe(22);
+    expect(formDataApi.updateValue).toHaveBeenCalledWith(controlId, 22);
   });
 
   it('should render the placeholder option when provided', () => {
@@ -224,9 +245,11 @@ describe('TextInputTests', () => {
   });
 
   it('should remove the errors when the control becomes valid', () => {
-    const control = render({ errors: [buildError('required', 'This field is required.')] });
+    render({ errors: [buildError('required', 'This field is required.')] });
 
-    control.setErrors(null);
+    formDataApi.isInvalid.mockReturnValue(false);
+    formDataApi.getErrors.mockReturnValue([]);
+    events$.next({});
     fixture.detectChanges();
 
     expect(query(`#${controlId}-error`)).toBeNull();

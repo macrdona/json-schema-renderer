@@ -1,12 +1,10 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { FormControl, FormGroup } from '@angular/forms';
 import {
   ControlElement,
   ControlReadyApi,
   CustomValidationError,
   ElementType,
-  FormControlStatuses,
   FormDataApi,
   SchemaApi,
   SystemConfigurationApi,
@@ -22,7 +20,7 @@ describe('DropdownTests', () => {
   let schemaApi: Mocked<SchemaApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
   let controlReadyApi: Mocked<ControlReadyApi>;
-  let statusChanges$: Subject<string>;
+  let events$: Subject<unknown>;
 
   const controlId = 'country';
 
@@ -35,9 +33,8 @@ describe('DropdownTests', () => {
       value?: string | null;
       errors?: CustomValidationError[];
     } = {},
-  ): FormControl => {
-    const control = new FormControl(config.value ?? null);
-    formDataApi.getForm.mockReturnValue(new FormGroup({ [controlId]: control }));
+  ): void => {
+    formDataApi.getValue.mockReturnValue(config.value ?? null);
     const element: ControlElement = {
       elementType: ElementType.Control,
       controlId,
@@ -50,12 +47,11 @@ describe('DropdownTests', () => {
 
     if (config.errors) {
       formDataApi.getErrors.mockReturnValue(config.errors);
-      control.setErrors({ invalid: true });
-      control.markAsTouched();
+      formDataApi.isInvalid.mockReturnValue(true);
+      formDataApi.isTouched.mockReturnValue(true);
+      events$.next({});
       fixture.detectChanges();
     }
-
-    return control;
   };
 
   const query = <T extends Element>(selector: string): T | null =>
@@ -67,12 +63,18 @@ describe('DropdownTests', () => {
     );
 
   beforeEach(async () => {
-    statusChanges$ = new Subject<string>();
+    events$ = new Subject<unknown>();
     formDataApi = {
       hasControl: vi.fn().mockReturnValue(true),
-      getForm: vi.fn(),
+      getValue: vi.fn().mockReturnValue(null),
       getErrors: vi.fn().mockReturnValue([]),
-      statusChanges: vi.fn().mockReturnValue(statusChanges$),
+      isInvalid: vi.fn().mockReturnValue(false),
+      isTouched: vi.fn().mockReturnValue(false),
+      isDisabled: vi.fn().mockReturnValue(false),
+      events: vi.fn().mockReturnValue(events$),
+      updateValue: vi.fn(),
+      clearValue: vi.fn(),
+      markAsTouched: vi.fn(),
     } as unknown as Mocked<FormDataApi>;
     schemaApi = {
       validateElementOptions: vi.fn(),
@@ -161,14 +163,33 @@ describe('DropdownTests', () => {
     expect(selected?.textContent?.trim()).toBe('Chile');
   });
 
-  it('should write select changes to the form control', () => {
-    const control = render({ options: { choices: ['Peru', 'Chile'] } });
+  it('should write select changes through the form data api', () => {
+    render({ options: { choices: ['Peru', 'Chile'] } });
     const select = query<HTMLSelectElement>('select') as HTMLSelectElement;
 
-    select.selectedIndex = 1;
+    select.value = 'Peru';
     select.dispatchEvent(new Event('change'));
 
-    expect(control.value).toBe('Peru');
+    expect(formDataApi.updateValue).toHaveBeenCalledWith(controlId, 'Peru');
+  });
+
+  it('should clear the value when the placeholder is selected', () => {
+    render({ options: { choices: ['Peru', 'Chile'] }, value: 'Peru' });
+    const select = query<HTMLSelectElement>('select') as HTMLSelectElement;
+
+    select.value = '';
+    select.dispatchEvent(new Event('change'));
+
+    expect(formDataApi.clearValue).toHaveBeenCalledWith(controlId);
+  });
+
+  it('should mark the control as touched on blur', () => {
+    render();
+    const select = query<HTMLSelectElement>('select') as HTMLSelectElement;
+
+    select.dispatchEvent(new Event('blur'));
+
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
   });
 
   it('should render the help text when provided', () => {
@@ -227,9 +248,11 @@ describe('DropdownTests', () => {
   });
 
   it('should remove the errors when the control becomes valid', () => {
-    const control = render({ errors: [buildError('required', 'Select a country.')] });
+    render({ errors: [buildError('required', 'Select a country.')] });
 
-    control.setErrors(null);
+    formDataApi.isInvalid.mockReturnValue(false);
+    formDataApi.getErrors.mockReturnValue([]);
+    events$.next({});
     fixture.detectChanges();
 
     expect(query(`#${controlId}-error`)).toBeNull();

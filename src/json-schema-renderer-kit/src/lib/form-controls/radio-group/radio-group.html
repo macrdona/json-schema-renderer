@@ -7,9 +7,13 @@
         class="form-check-input"
         type="radio"
         [class.is-invalid]="isInvalid()"
-        [formControl]="control()"
+        [name]="groupId()"
         [value]="choice"
+        [checked]="isSelected(choice)"
+        [disabled]="isControlDisabled()"
         [attr.aria-invalid]="isInvalid() ? true : null"
+        (change)="onChange(choice)"
+        (blur)="onBlur()"
       />
       <label class="form-check-label" [attr.for]="groupId() + '-' + $index">{{ choice }}</label>
       @if ($last && isInvalid()) {

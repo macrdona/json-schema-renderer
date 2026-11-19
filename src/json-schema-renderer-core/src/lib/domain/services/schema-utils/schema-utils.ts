@@ -5,6 +5,8 @@ const TRUE_STRING = 'true';
 const FALSE_STRING = 'false';
 const DEFINITIONS_SEGMENT = 'definitions';
 const LOCAL_REF_PREFIX = '#/';
+const PropertyPathSeparator = '.';
+const IndexSegmentPattern = /^\d+$/;
 const PropertyIdPattern = /^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)*$/;
 const IndexedPropertyIdPattern = /^[A-Za-z][A-Za-z0-9_-]*(\.([A-Za-z][A-Za-z0-9_-]*|\d+))*$/;
 const UnsupportedRefMessage = (ref: string): string =>
@@ -23,7 +25,10 @@ const IntegerParseMessage = 'Unable to parse value as integer.';
 const BooleanParseMessage = 'Unable to parse value as boolean.';
 const ArrayParseMessage = 'Unable to parse value as array.';
 const ArrayItemsMessage = 'Array schema items must be a single primitive schema.';
+const ArrayItemsSchemaMessage = 'Array schema items must be a single schema.';
 const PrimitiveArrayItemsMessage = 'Array items type must be primitive.';
+const MissingPropertySchemaMessage = (propertyId: string): string =>
+  `Unable to find property schema for "${propertyId}".`;
 const ObjectParseMessage = 'Unable to parse value as object.';
 const JsonbParseMessage = 'Unable to parse value as jsonb.';
 
@@ -108,6 +113,41 @@ export class SchemaUtils {
 
   isValidIndexedPropertyId(propertyId: string): boolean {
     return IndexedPropertyIdPattern.test(propertyId);
+  }
+
+  resolveItemsSchema(rootSchema: JsonSchema, schema: JsonSchema): JsonSchema {
+    const items = schema.items;
+    if (items === undefined || Array.isArray(items)) {
+      throw new JsonSchemaRendererError(ArrayItemsSchemaMessage);
+    }
+
+    return this.resolveSchema(rootSchema, items);
+  }
+
+  resolvePropertySchema(rootSchema: JsonSchema, propertyId: string): JsonSchema {
+    const segments = propertyId.split(PropertyPathSeparator);
+    let current = rootSchema;
+
+    for (const segment of segments) {
+      current = this.resolveSchema(rootSchema, current);
+      if (this.isIndexSegment(segment)) {
+        if (this.getPropertyType(current) !== JsonSchemaType.Array) {
+          throw new JsonSchemaRendererError(MissingPropertySchemaMessage(propertyId));
+        }
+
+        current = this.resolveItemsSchema(rootSchema, current);
+        continue;
+      }
+
+      const properties = current.properties;
+      if (properties === undefined || properties[segment] === undefined) {
+        throw new JsonSchemaRendererError(MissingPropertySchemaMessage(propertyId));
+      }
+
+      current = properties[segment]!;
+    }
+
+    return this.resolveSchema(rootSchema, current);
   }
 
   private parseResolvedValue(rootSchema: JsonSchema, schema: JsonSchema, value: unknown): unknown {
@@ -257,6 +297,10 @@ export class SchemaUtils {
     }
 
     return value;
+  }
+
+  private isIndexSegment(segment: string): boolean {
+    return IndexSegmentPattern.test(segment);
   }
 
   private decodePointerSegment(segment: string): string {

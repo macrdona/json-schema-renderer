@@ -491,4 +491,97 @@ describe('SchemaUtilsTests', () => {
       expect(service.parseValue(root, { $ref: '#/definitions/name' }, 12)).toBe('12');
     });
   });
+
+  describe('resolveItemsSchema', () => {
+    it('should resolve a single items schema', () => {
+      const rootSchema: JsonSchema = {
+        type: JsonSchemaType.Object,
+        properties: {
+          tags: {
+            type: JsonSchemaType.Array,
+            items: { type: JsonSchemaType.String },
+          },
+        },
+      };
+
+      expect(service.resolveItemsSchema(rootSchema, rootSchema.properties!['tags']!)).toEqual({
+        type: JsonSchemaType.String,
+      });
+    });
+
+    it('should throw when items is missing or a tuple', () => {
+      const rootSchema: JsonSchema = { type: JsonSchemaType.Object };
+
+      expect(() => service.resolveItemsSchema(rootSchema, { type: JsonSchemaType.Array })).toThrow(
+        new JsonSchemaRendererError('Array schema items must be a single schema.'),
+      );
+      expect(() =>
+        service.resolveItemsSchema(rootSchema, {
+          type: JsonSchemaType.Array,
+          items: [{ type: JsonSchemaType.String }],
+        }),
+      ).toThrow(new JsonSchemaRendererError('Array schema items must be a single schema.'));
+    });
+  });
+
+  describe('resolvePropertySchema', () => {
+    const rootSchema: JsonSchema = {
+      type: JsonSchemaType.Object,
+      definitions: {
+        name: { type: JsonSchemaType.String, title: 'Name' },
+      },
+      properties: {
+        personalInfo: {
+          type: JsonSchemaType.Object,
+          properties: {
+            firstName: { $ref: '#/definitions/name' },
+          },
+        },
+        tags: {
+          type: JsonSchemaType.Array,
+          items: { type: JsonSchemaType.String },
+        },
+        orders: {
+          type: JsonSchemaType.Array,
+          items: {
+            type: JsonSchemaType.Object,
+            properties: {
+              total: { type: JsonSchemaType.Number },
+            },
+          },
+        },
+      },
+    };
+
+    it('should resolve a nested object property', () => {
+      expect(service.resolvePropertySchema(rootSchema, 'personalInfo.firstName')).toEqual({
+        type: JsonSchemaType.String,
+        title: 'Name',
+      });
+    });
+
+    it('should resolve a primitive array item schema', () => {
+      expect(service.resolvePropertySchema(rootSchema, 'tags.0')).toEqual({
+        type: JsonSchemaType.String,
+      });
+    });
+
+    it('should resolve an object array item property schema', () => {
+      expect(service.resolvePropertySchema(rootSchema, 'orders.0.total')).toEqual({
+        type: JsonSchemaType.Number,
+      });
+    });
+
+    it('should throw when a property path is missing', () => {
+      expect(() => service.resolvePropertySchema(rootSchema, 'missing.path')).toThrow(
+        new JsonSchemaRendererError('Unable to find property schema for "missing.path".'),
+      );
+    });
+
+    it('should throw when an index is applied to a non-array property', () => {
+      expect(() => service.resolvePropertySchema(rootSchema, 'personalInfo.0')).toThrow(
+        new JsonSchemaRendererError('Unable to find property schema for "personalInfo.0".'),
+      );
+    });
+  });
 });

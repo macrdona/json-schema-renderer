@@ -72,6 +72,14 @@ describe('SchemaApiTests', () => {
         'personalInfo.firstName',
       );
     });
+
+    it('should delegate indexed property ids to SchemaService', () => {
+      const propertySchema: JsonSchema = { type: JsonSchemaType.Number };
+      schemaService.getPropertySchema.mockReturnValue(propertySchema);
+
+      expect(service.getPropertySchema('orders.0.total')).toEqual(propertySchema);
+      expect(schemaService.getPropertySchema).toHaveBeenCalledWith(instanceId, 'orders.0.total');
+    });
   });
 
   describe('validateElementOptions', () => {

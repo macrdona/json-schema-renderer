@@ -1,9 +1,16 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { FormControl, FormGroup } from '@angular/forms';
-import { of } from 'rxjs';
+import {
+  FormControl,
+  FormSubmittedEvent,
+  PristineChangeEvent,
+  StatusChangeEvent,
+  TouchedChangeEvent,
+  ValueChangeEvent,
+} from '@angular/forms';
+import { firstValueFrom, of } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
-import { TranslatableType } from '../../constants';
+import { FormControlEventType, FormControlStatuses, TranslatableType } from '../../constants';
 import { CustomValidationError } from '../../models';
 import { FormService } from '../form-service/form-service';
 import { FormDataApi } from './form-data-api';
@@ -12,27 +19,28 @@ describe('FormDataApiTests', () => {
   let service: FormDataApi;
   let formService: Mocked<FormService>;
 
-  const form = new FormGroup({ name: new FormControl('Ada') });
-
   beforeEach(async () => {
     formService = {
       hasControl: vi.fn(),
       isFormControl: vi.fn(),
       isFormArrayOfControls: vi.fn(),
       getValue: vi.fn(),
-      getError: vi.fn(),
       getErrors: vi.fn(),
-      valueChanges: vi.fn(),
-      statusChanges: vi.fn(),
+      events: vi.fn(),
       updateValue: vi.fn(),
       clearValue: vi.fn(),
       disable: vi.fn(),
       enable: vi.fn(),
+      markAsDirty: vi.fn(),
+      markAsTouched: vi.fn(),
+      isInvalid: vi.fn(),
+      isTouched: vi.fn(),
+      isDirty: vi.fn(),
+      isDisabled: vi.fn(),
+      getStatus: vi.fn(),
       updateArrayValue: vi.fn(),
       addArrayValue: vi.fn(),
       removeArrayValue: vi.fn(),
-      getForm: vi.fn(),
-      applyExternalErrors: vi.fn(),
     } as unknown as Mocked<FormService>;
 
     await TestBed.configureTestingModule({
@@ -79,15 +87,6 @@ describe('FormDataApiTests', () => {
     });
   });
 
-  describe('getError', () => {
-    it('should delegate to FormService', () => {
-      formService.getError.mockReturnValue({ required: true });
-
-      expect(service.getError('name')).toEqual({ required: true });
-      expect(formService.getError).toHaveBeenCalledWith('name');
-    });
-  });
-
   describe('getErrors', () => {
     it('should delegate to FormService', () => {
       const errors = [
@@ -103,23 +102,46 @@ describe('FormDataApiTests', () => {
     });
   });
 
-  describe('valueChanges', () => {
-    it('should delegate to FormService', () => {
-      const changes = of('Ada');
-      formService.valueChanges.mockReturnValue(changes);
+  describe('events', () => {
+    const control = new FormControl('Ada');
 
-      expect(service.valueChanges('name')).toBe(changes);
-      expect(formService.valueChanges).toHaveBeenCalledWith('name');
-    });
-  });
+    test.each([
+      {
+        event: new ValueChangeEvent('Grace', control),
+        expected: { type: FormControlEventType.ValueChange, value: 'Grace' },
+      },
+      {
+        event: new StatusChangeEvent(FormControlStatuses.Invalid, control),
+        expected: { type: FormControlEventType.StatusChange, status: FormControlStatuses.Invalid },
+      },
+      {
+        event: new TouchedChangeEvent(true, control),
+        expected: { type: FormControlEventType.TouchedChange, touched: true },
+      },
+      {
+        event: new PristineChangeEvent(false, control),
+        expected: { type: FormControlEventType.PristineChange, pristine: false },
+      },
+    ])(
+      'should map $expected.type events without exposing the form control',
+      async ({ event, expected }) => {
+        formService.events.mockReturnValue(of(event));
 
-  describe('statusChanges', () => {
-    it('should delegate to FormService', () => {
-      const changes = of('VALID' as const);
-      formService.statusChanges.mockReturnValue(changes);
+        const mapped = await firstValueFrom(service.events('name'));
 
-      expect(service.statusChanges('name')).toBe(changes);
-      expect(formService.statusChanges).toHaveBeenCalledWith('name');
+        expect(formService.events).toHaveBeenCalledWith('name');
+        expect(mapped).toEqual(expected);
+        expect(mapped).not.toHaveProperty('source');
+      },
+    );
+
+    it('should omit events that only expose the form control', () => {
+      formService.events.mockReturnValue(of(new FormSubmittedEvent(control)));
+      const events: unknown[] = [];
+
+      service.events('name').subscribe((entry) => events.push(entry));
+
+      expect(events).toEqual([]);
     });
   });
 
@@ -155,6 +177,67 @@ describe('FormDataApiTests', () => {
     });
   });
 
+  describe('markAsDirty', () => {
+    it('should delegate to FormService', () => {
+      service.markAsDirty('name');
+
+      expect(formService.markAsDirty).toHaveBeenCalledWith('name');
+    });
+  });
+
+  describe('markAsTouched', () => {
+    it('should delegate to FormService', () => {
+      service.markAsTouched('name');
+
+      expect(formService.markAsTouched).toHaveBeenCalledWith('name');
+    });
+  });
+
+  describe('isInvalid', () => {
+    it('should delegate to FormService', () => {
+      formService.isInvalid.mockReturnValue(true);
+
+      expect(service.isInvalid('name')).toBe(true);
+      expect(formService.isInvalid).toHaveBeenCalledWith('name');
+    });
+  });
+
+  describe('isTouched', () => {
+    it('should delegate to FormService', () => {
+      formService.isTouched.mockReturnValue(true);
+
+      expect(service.isTouched('name')).toBe(true);
+      expect(formService.isTouched).toHaveBeenCalledWith('name');
+    });
+  });
+
+  describe('isDirty', () => {
+    it('should delegate to FormService', () => {
+      formService.isDirty.mockReturnValue(true);
+
+      expect(service.isDirty('name')).toBe(true);
+      expect(formService.isDirty).toHaveBeenCalledWith('name');
+    });
+  });
+
+  describe('isDisabled', () => {
+    it('should delegate to FormService', () => {
+      formService.isDisabled.mockReturnValue(true);
+
+      expect(service.isDisabled('name')).toBe(true);
+      expect(formService.isDisabled).toHaveBeenCalledWith('name');
+    });
+  });
+
+  describe('getStatus', () => {
+    it('should delegate to FormService', () => {
+      formService.getStatus.mockReturnValue(FormControlStatuses.Valid);
+
+      expect(service.getStatus('name')).toBe(FormControlStatuses.Valid);
+      expect(formService.getStatus).toHaveBeenCalledWith('name');
+    });
+  });
+
   describe('updateArrayValue', () => {
     it('should delegate to FormService', () => {
       service.updateArrayValue('tags', 1, 'b');
@@ -176,33 +259,6 @@ describe('FormDataApiTests', () => {
       service.removeArrayValue('tags', 0);
 
       expect(formService.removeArrayValue).toHaveBeenCalledWith('tags', 0);
-    });
-  });
-
-  describe('getForm', () => {
-    it('should delegate to FormService', () => {
-      formService.getForm.mockReturnValue(form);
-
-      expect(service.getForm()).toBe(form);
-      expect(formService.getForm).toHaveBeenCalledOnce();
-    });
-  });
-
-  describe('applyExternalErrors', () => {
-    it('should delegate to FormService', () => {
-      const errors = [
-        {
-          controlId: 'name',
-          error: {
-            type: 'server',
-            message: { type: TranslatableType.TranslationKey, translation: 'Nope' },
-          },
-        },
-      ];
-
-      service.applyExternalErrors(errors);
-
-      expect(formService.applyExternalErrors).toHaveBeenCalledWith(errors);
     });
   });
 });

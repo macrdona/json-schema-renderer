@@ -1,12 +1,10 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { FormArray, FormControl, FormGroup } from '@angular/forms';
 import {
   ControlElement,
   ControlReadyApi,
   CustomValidationError,
   ElementType,
-  FormControlStatuses,
   FormDataApi,
   SchemaApi,
   SystemConfigurationApi,
@@ -22,7 +20,8 @@ describe('CheckboxGroupTests', () => {
   let schemaApi: Mocked<SchemaApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
   let controlReadyApi: Mocked<ControlReadyApi>;
-  let statusChanges$: Subject<string>;
+  let events$: Subject<unknown>;
+  let selected: unknown[];
 
   const controlId = 'topics';
 
@@ -35,15 +34,9 @@ describe('CheckboxGroupTests', () => {
       values?: unknown[];
       errors?: CustomValidationError[];
     } = {},
-  ): FormArray => {
-    const array = new FormArray((config.values ?? []).map((value) => new FormControl(value)));
-    formDataApi.getForm.mockReturnValue(new FormGroup({ [controlId]: array }));
-    formDataApi.addArrayValue.mockImplementation((_id, value) => {
-      array.push(new FormControl(value));
-    });
-    formDataApi.removeArrayValue.mockImplementation((_id, index) => {
-      array.removeAt(index);
-    });
+  ): void => {
+    selected = [...(config.values ?? [])];
+    formDataApi.getValue.mockImplementation(() => selected);
     const element: ControlElement = {
       elementType: ElementType.Control,
       controlId,
@@ -56,12 +49,11 @@ describe('CheckboxGroupTests', () => {
 
     if (config.errors) {
       formDataApi.getErrors.mockReturnValue(config.errors);
-      array.setErrors({ invalid: true });
-      array.markAsTouched();
+      formDataApi.isInvalid.mockReturnValue(true);
+      formDataApi.isTouched.mockReturnValue(true);
+      events$.next({});
       fixture.detectChanges();
     }
-
-    return array;
   };
 
   const query = <T extends Element>(selector: string): T | null =>
@@ -80,14 +72,25 @@ describe('CheckboxGroupTests', () => {
   };
 
   beforeEach(async () => {
-    statusChanges$ = new Subject<string>();
+    events$ = new Subject<unknown>();
+    selected = [];
     formDataApi = {
       hasControl: vi.fn().mockReturnValue(true),
-      getForm: vi.fn(),
+      getValue: vi.fn().mockImplementation(() => selected),
       getErrors: vi.fn().mockReturnValue([]),
-      statusChanges: vi.fn().mockReturnValue(statusChanges$),
-      addArrayValue: vi.fn(),
-      removeArrayValue: vi.fn(),
+      isInvalid: vi.fn().mockReturnValue(false),
+      isTouched: vi.fn().mockReturnValue(false),
+      isDisabled: vi.fn().mockReturnValue(false),
+      events: vi.fn().mockReturnValue(events$),
+      addArrayValue: vi.fn().mockImplementation((_id: string, value: unknown) => {
+        selected = [...selected, value];
+        events$.next({});
+      }),
+      removeArrayValue: vi.fn().mockImplementation((_id: string, index: number) => {
+        selected = selected.filter((_, entryIndex) => entryIndex !== index);
+        events$.next({});
+      }),
+      markAsTouched: vi.fn(),
     } as unknown as Mocked<FormDataApi>;
     schemaApi = {
       validateElementOptions: vi.fn(),
@@ -221,9 +224,11 @@ describe('CheckboxGroupTests', () => {
   });
 
   it('should remove the errors when the control becomes valid', () => {
-    const array = render({ errors: [buildError('minItems', 'Select at least one.')] });
+    render({ errors: [buildError('minItems', 'Select at least one.')] });
 
-    array.setErrors(null);
+    formDataApi.isInvalid.mockReturnValue(false);
+    formDataApi.getErrors.mockReturnValue([]);
+    events$.next({});
     fixture.detectChanges();
 
     expect(query(`#${controlId}-error`)).toBeNull();
@@ -301,33 +306,33 @@ describe('CheckboxGroupTests', () => {
   });
 
   it('should add the choice to the form array when the checkbox is checked', () => {
-    const array = render({ options: { choices: ['News', 'Sports'] } });
+    render({ options: { choices: ['News', 'Sports'] } });
 
     toggle(1, true);
 
     expect(formDataApi.addArrayValue).toHaveBeenCalledWith(controlId, 'Sports');
-    expect(array.value).toEqual(['Sports']);
+    expect(selected).toEqual(['Sports']);
   });
 
   it('should mark the form array as touched when a checkbox changes', () => {
-    const array = render({ options: { choices: ['News', 'Sports'] } });
+    render({ options: { choices: ['News', 'Sports'] } });
 
     toggle(0, true);
 
-    expect(array.touched).toBe(true);
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
   });
 
   it('should not add the choice again when it is already selected and the checkbox is checked', () => {
-    const array = render({ options: { choices: ['News', 'Sports'] }, values: ['Sports'] });
+    render({ options: { choices: ['News', 'Sports'] }, values: ['Sports'] });
 
     toggle(1, true);
 
     expect(formDataApi.addArrayValue).not.toHaveBeenCalled();
-    expect(array.value).toEqual(['Sports']);
+    expect(selected).toEqual(['Sports']);
   });
 
   it('should remove the choice from the form array when the checkbox is unchecked', () => {
-    const array = render({
+    render({
       options: { choices: ['News', 'Sports', 'Music'] },
       values: ['News', 'Sports'],
     });
@@ -335,16 +340,16 @@ describe('CheckboxGroupTests', () => {
     toggle(1, false);
 
     expect(formDataApi.removeArrayValue).toHaveBeenCalledWith(controlId, 1);
-    expect(array.value).toEqual(['News']);
+    expect(selected).toEqual(['News']);
   });
 
   it('should not remove anything when an unselected checkbox is unchecked', () => {
-    const array = render({ options: { choices: ['News', 'Sports'] }, values: ['News'] });
+    render({ options: { choices: ['News', 'Sports'] }, values: ['News'] });
 
     toggle(1, false);
 
     expect(formDataApi.removeArrayValue).not.toHaveBeenCalled();
-    expect(array.value).toEqual(['News']);
+    expect(selected).toEqual(['News']);
   });
 
   it('should refresh the checked state after the selection changes', () => {

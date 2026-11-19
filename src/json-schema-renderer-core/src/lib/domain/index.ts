@@ -1,5 +1,6 @@
 export {
   ConditionOperator,
+  FormControlEventType,
   FormControlStatuses,
   FormSubmitStatus,
   FormValidationErrorKey,
@@ -27,6 +28,7 @@ export type {
   ElementChangeEvent,
   ExternalValidationError,
   ExternalValidationErrors,
+  FormControlEvent,
   FormDefinition,
   FormSubmitControlError,
   FormSubmitResult,

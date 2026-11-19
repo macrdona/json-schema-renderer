@@ -1,5 +1,39 @@
 import { expect, test, type Page } from '@playwright/test';
 
+const RequiredMessage = 'This field is required.';
+const ConstMessage = 'Value must equal the required constant.';
+
+const emptyRequiredFields = [
+  'username',
+  'age',
+  'score',
+  'email',
+  'website',
+  'phone',
+  'usPhone',
+  'plan',
+  'confirmationCode',
+] as const;
+
+const validResultSnippets = [
+  '"username": "ada_lovelace"',
+  '"age": 36',
+  '"score": 95',
+  '"email": "ada@example.com"',
+  '"website": "https://example.com"',
+  '"phone": "+14155552671"',
+  '"usPhone": "415-555-2671"',
+  '"plan": "growth"',
+  '"confirmationCode": "CONFIRM"',
+  '"acceptTerms": true',
+  '"product"',
+  '"security"',
+  '"item": "Notebook"',
+  '"quantity": 2',
+  '"item": "Pencil"',
+  '"quantity": 5',
+] as const;
+
 const ready = async (page: Page): Promise<void> => {
   await expect(page.getByTestId('form-validation-ready')).toHaveText(/Form state: ready/);
 };
@@ -8,8 +42,30 @@ const submit = async (page: Page): Promise<void> => {
   await page.getByTestId('form-validation-submit').click();
 };
 
+const resultBody = (page: Page) => page.getByTestId('form-validation-result-body');
+
+const expectControlError = async (
+  page: Page,
+  controlId: string,
+  message: string,
+): Promise<void> => {
+  await expect(page.locator(`#${controlId}-error`)).toContainText(message);
+  await expect(resultBody(page)).toContainText(`"controlId": "${controlId}"`);
+};
+
+const expectCellError = async (
+  page: Page,
+  inputId: string,
+  controlId: string,
+  message: string,
+): Promise<void> => {
+  await expect(page.locator(`#${inputId}`)).toHaveClass(/is-invalid/);
+  await expect(page.locator(`#${inputId} + .invalid-feedback`)).toContainText(message);
+  await expect(resultBody(page)).toContainText(`"controlId": "${controlId}"`);
+};
+
 test.describe('Form validation', () => {
-  test('should reject an empty submission with required and constraint errors', async ({
+  test('should reject an empty submission with required and constraint errors on every field', async ({
     page,
   }) => {
     await page.goto('/form-validation');
@@ -18,29 +74,20 @@ test.describe('Form validation', () => {
     await submit(page);
 
     await expect(page.getByTestId('form-validation-result')).toContainText('Status: INVALID');
-    await expect(page.getByTestId('form-validation-result-body')).toContainText(
-      '"status": "INVALID"',
-    );
-    await expect(page.getByTestId('form-validation-result-body')).toContainText(
-      '"controlId": "username"',
-    );
-    await expect(page.getByTestId('form-validation-result-body')).toContainText(
-      '"controlId": "topics"',
-    );
-    await expect(page.getByTestId('form-validation-result-body')).toContainText(
-      '"controlId": "items"',
-    );
+    await expect(resultBody(page)).toContainText('"status": "INVALID"');
 
-    await expect(page.locator('#username-error')).toContainText('This field is required.');
-    await expect(page.locator('#age-error')).toContainText('This field is required.');
-    await expect(page.locator('#topics-error')).toContainText('Must contain at least 2 items.');
-    await expect(page.locator('#items-error')).toContainText('Must contain at least 1 items.');
-    await expect(page.locator('#acceptTerms-error')).toContainText(
-      'Value must equal the required constant.',
-    );
+    for (const controlId of emptyRequiredFields) {
+      await expectControlError(page, controlId, RequiredMessage);
+    }
+
+    await expectControlError(page, 'acceptTerms', ConstMessage);
+    await expectControlError(page, 'topics', 'Must contain at least 2 items.');
+    await expectControlError(page, 'items', 'Must contain at least 1 items.');
   });
 
-  test('should show field-level validator messages for invalid values', async ({ page }) => {
+  test('should show field-level validator messages for invalid values on every field', async ({
+    page,
+  }) => {
     await page.goto('/form-validation');
     await ready(page);
 
@@ -51,9 +98,12 @@ test.describe('Form validation', () => {
     await page.locator('#website').fill('example.com');
     await page.locator('#phone').fill('4155552671');
     await page.locator('#usPhone').fill('555-2671');
+    await page.locator('#plan').selectOption('growth');
     await page.locator('#confirmationCode').fill('NOPE');
     await page.getByRole('checkbox', { name: 'I accept the terms' }).uncheck();
     await page.getByRole('checkbox', { name: 'product' }).check();
+    await page.getByRole('button', { name: 'Add row' }).click();
+    await page.locator('#items-qty-0').fill('0');
 
     await submit(page);
 
@@ -70,13 +120,16 @@ test.describe('Form validation', () => {
       'Enter a valid international phone number.',
     );
     await expect(page.locator('#usPhone-error')).toContainText('Enter a valid US phone number.');
-    await expect(page.locator('#confirmationCode-error')).toContainText(
-      'Value must equal the required constant.',
-    );
-    await expect(page.locator('#acceptTerms-error')).toContainText(
-      'Value must equal the required constant.',
-    );
+    await expect(page.locator('#confirmationCode-error')).toContainText(ConstMessage);
+    await expect(page.locator('#acceptTerms-error')).toContainText(ConstMessage);
     await expect(page.locator('#topics-error')).toContainText('Must contain at least 2 items.');
+    await expectCellError(page, 'items-item-0', 'items.0.item', RequiredMessage);
+    await expectCellError(
+      page,
+      'items-qty-0',
+      'items.0.quantity',
+      'Must be greater than or equal to 1.',
+    );
 
     await page.locator('#username').fill('abcdefghijklm');
     await page.locator('#age').fill('80');
@@ -96,7 +149,9 @@ test.describe('Form validation', () => {
     await expect(page.locator('#score-error')).toContainText('Must be a multiple of 5.');
   });
 
-  test('should accept a valid submission and return cleaned form data', async ({ page }) => {
+  test('should accept a valid submission and return cleaned form data for every field', async ({
+    page,
+  }) => {
     await page.goto('/form-validation');
     await ready(page);
 
@@ -106,22 +161,11 @@ test.describe('Form validation', () => {
     await submit(page);
 
     await expect(page.getByTestId('form-validation-result')).toContainText('Status: VALID');
-    await expect(page.getByTestId('form-validation-result-body')).toContainText(
-      '"status": "VALID"',
-    );
-    await expect(page.getByTestId('form-validation-result-body')).toContainText(
-      '"username": "ada_lovelace"',
-    );
-    await expect(page.getByTestId('form-validation-result-body')).toContainText('"age": 36');
-    await expect(page.getByTestId('form-validation-result-body')).toContainText('"score": 95');
-    await expect(page.getByTestId('form-validation-result-body')).toContainText('"plan": "growth"');
-    await expect(page.getByTestId('form-validation-result-body')).toContainText(
-      '"acceptTerms": true',
-    );
-    await expect(page.getByTestId('form-validation-result-body')).toContainText(
-      '"item": "Notebook"',
-    );
-    await expect(page.getByTestId('form-validation-result-body')).toContainText('"quantity": 2');
+    await expect(resultBody(page)).toContainText('"status": "VALID"');
+
+    for (const snippet of validResultSnippets) {
+      await expect(resultBody(page)).toContainText(snippet);
+    }
   });
 
   test('should recover from invalid values after corrections and resubmit as valid', async ({
@@ -140,8 +184,6 @@ test.describe('Form validation', () => {
     await submit(page);
 
     await expect(page.getByTestId('form-validation-result')).toContainText('Status: VALID');
-    await expect(page.getByTestId('form-validation-result-body')).toContainText(
-      '"status": "VALID"',
-    );
+    await expect(resultBody(page)).toContainText('"status": "VALID"');
   });
 });

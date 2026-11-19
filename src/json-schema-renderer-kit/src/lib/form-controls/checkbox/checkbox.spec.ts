@@ -1,12 +1,10 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { FormControl, FormGroup } from '@angular/forms';
 import {
   ControlElement,
   ControlReadyApi,
   CustomValidationError,
   ElementType,
-  FormControlStatuses,
   FormDataApi,
   SchemaApi,
   SystemConfigurationApi,
@@ -22,7 +20,7 @@ describe('CheckboxTests', () => {
   let schemaApi: Mocked<SchemaApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
   let controlReadyApi: Mocked<ControlReadyApi>;
-  let statusChanges$: Subject<string>;
+  let events$: Subject<unknown>;
 
   const controlId = 'agree';
 
@@ -35,9 +33,8 @@ describe('CheckboxTests', () => {
       value?: boolean;
       errors?: CustomValidationError[];
     } = {},
-  ): FormControl => {
-    const control = new FormControl(config.value ?? false);
-    formDataApi.getForm.mockReturnValue(new FormGroup({ [controlId]: control }));
+  ): void => {
+    formDataApi.getValue.mockReturnValue(config.value ?? false);
     const element: ControlElement = {
       elementType: ElementType.Control,
       controlId,
@@ -50,24 +47,28 @@ describe('CheckboxTests', () => {
 
     if (config.errors) {
       formDataApi.getErrors.mockReturnValue(config.errors);
-      control.setErrors({ invalid: true });
-      control.markAsTouched();
+      formDataApi.isInvalid.mockReturnValue(true);
+      formDataApi.isTouched.mockReturnValue(true);
+      events$.next({});
       fixture.detectChanges();
     }
-
-    return control;
   };
 
   const query = <T extends Element>(selector: string): T | null =>
     (fixture.nativeElement as HTMLElement).querySelector<T>(selector);
 
   beforeEach(async () => {
-    statusChanges$ = new Subject<string>();
+    events$ = new Subject<unknown>();
     formDataApi = {
       hasControl: vi.fn().mockReturnValue(true),
-      getForm: vi.fn(),
+      getValue: vi.fn().mockReturnValue(false),
       getErrors: vi.fn().mockReturnValue([]),
-      statusChanges: vi.fn().mockReturnValue(statusChanges$),
+      isInvalid: vi.fn().mockReturnValue(false),
+      isTouched: vi.fn().mockReturnValue(false),
+      isDisabled: vi.fn().mockReturnValue(false),
+      events: vi.fn().mockReturnValue(events$),
+      updateValue: vi.fn(),
+      markAsTouched: vi.fn(),
     } as unknown as Mocked<FormDataApi>;
     schemaApi = {
       validateElementOptions: vi.fn(),
@@ -130,14 +131,23 @@ describe('CheckboxTests', () => {
     },
   );
 
-  it('should write checkbox changes to the form control', () => {
-    const control = render();
+  it('should write checkbox changes through the form data api', () => {
+    render();
     const input = query<HTMLInputElement>('input') as HTMLInputElement;
 
     input.checked = true;
     input.dispatchEvent(new Event('change'));
 
-    expect(control.value).toBe(true);
+    expect(formDataApi.updateValue).toHaveBeenCalledWith(controlId, true);
+  });
+
+  it('should mark the control as touched on blur', () => {
+    render();
+    const input = query<HTMLInputElement>('input') as HTMLInputElement;
+
+    input.dispatchEvent(new Event('blur'));
+
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
   });
 
   it('should render the help text when provided', () => {
@@ -193,9 +203,11 @@ describe('CheckboxTests', () => {
   });
 
   it('should remove the errors when the control becomes valid', () => {
-    const control = render({ errors: [buildError('required', 'You must accept.')] });
+    render({ errors: [buildError('required', 'You must accept.')] });
 
-    control.setErrors(null);
+    formDataApi.isInvalid.mockReturnValue(false);
+    formDataApi.getErrors.mockReturnValue([]);
+    events$.next({});
     fixture.detectChanges();
 
     expect(query(`#${controlId}-error`)).toBeNull();

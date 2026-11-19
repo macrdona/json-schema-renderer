@@ -10,6 +10,7 @@
         [attr.name]="groupId()"
         [attr.value]="choice"
         [checked]="isSelected(choice)"
+        [disabled]="isControlDisabled()"
         [attr.aria-invalid]="isInvalid() ? true : null"
         (change)="onChange(choice, $event)"
       />
