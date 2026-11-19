@@ -516,6 +516,9 @@ describe('FormServiceTests', () => {
       expect(() => service.hasControl('0.name')).toThrow(
         new JsonSchemaRendererError('Control id "0.name" is invalid.'),
       );
+      expect(() => service.hasControl('items.01.title')).toThrow(
+        new JsonSchemaRendererError('Control id "items.01.title" is invalid.'),
+      );
     });
   });
 
@@ -760,6 +763,15 @@ describe('FormServiceTests', () => {
 
       expect(service.getValue('items.0.title')).toBe('Two');
       expect(service.getValue('items')).toEqual([{ title: 'Two', scores: [1.5] }]);
+    });
+
+    it('should reject a leading-zero index without changing values', () => {
+      service.initialize(data);
+
+      expect(() => service.updateValue('items.01.title', 'XYZ')).toThrow(
+        new JsonSchemaRendererError('Control id "items.01.title" is invalid.'),
+      );
+      expect(service.getValue('items.0.title')).toBe('One');
     });
   });
 
@@ -1129,12 +1141,8 @@ describe('FormServiceTests', () => {
       },
     );
 
-    test.each([
-      { controlId: '0.name' },
-      { controlId: 'items..title' },
-      { controlId: 'items.5.title' },
-    ])(
-      'should warn without throwing when the control id "$controlId" cannot be applied',
+    test.each([{ controlId: 'items.5.title' }, { controlId: 'missing' }])(
+      'should warn without throwing when the control id "$controlId" has no matching control',
       ({ controlId }) => {
         const logger = TestBed.inject(LoggerService);
         const warn = vi.spyOn(logger, 'warn');
@@ -1149,6 +1157,28 @@ describe('FormServiceTests', () => {
         );
       },
     );
+
+    test.each([
+      { controlId: '0.name' },
+      { controlId: 'items..title' },
+      { controlId: 'items.01.title' },
+    ])('should warn that the control id "$controlId" is invalid', ({ controlId }) => {
+      const logger = TestBed.inject(LoggerService);
+      const warn = vi.spyOn(logger, 'warn');
+      service.initialize(data);
+
+      const act = (): void =>
+        service.applyExternalErrors([
+          { controlId, error: createError('server', 'Server.') },
+          { controlId: 'name', error: createError('taken', 'Name taken.') },
+        ]);
+
+      expect(act).not.toThrow();
+      expect(warn).toHaveBeenCalledWith(
+        `External validation error for control id "${controlId}" was omitted because the control id is invalid.`,
+      );
+      expect(service.getErrors('name')).toEqual([createError('taken', 'Name taken.')]);
+    });
 
     it('should set errors on a nested control and mark it touched', () => {
       service.initialize(data);

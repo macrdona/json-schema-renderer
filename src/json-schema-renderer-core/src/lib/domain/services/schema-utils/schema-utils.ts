@@ -8,7 +8,7 @@ const LOCAL_REF_PREFIX = '#/';
 const PropertyPathSeparator = '.';
 const IndexSegmentPattern = /^\d+$/;
 const PropertyIdPattern = /^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)*$/;
-const IndexedPropertyIdPattern = /^[A-Za-z][A-Za-z0-9_-]*(\.([A-Za-z][A-Za-z0-9_-]*|\d+))*$/;
+const IndexedPropertyIdPattern = /^[A-Za-z][A-Za-z0-9_-]*(\.([A-Za-z][A-Za-z0-9_-]*|0|[1-9]\d*))*$/;
 const UnsupportedRefMessage = (ref: string): string =>
   `Only local definition $ref lookups are supported: ${ref}`;
 const UnresolvedRefMessage = (ref: string): string => `Unable to resolve $ref: ${ref}`;
@@ -34,6 +34,8 @@ const JsonbParseMessage = 'Unable to parse value as jsonb.';
 
 @Injectable({ providedIn: 'root' })
 export class SchemaUtils {
+  // #region Schema traversal
+
   resolveRef(schema: JsonSchema, ref: string): JsonSchema {
     if (!ref.startsWith(LOCAL_REF_PREFIX)) {
       throw new JsonSchemaRendererError(UnsupportedRefMessage(ref));
@@ -103,16 +105,11 @@ export class SchemaUtils {
     return type;
   }
 
-  parseValue(rootSchema: JsonSchema, schema: JsonSchema, value: unknown): unknown {
-    return this.parseResolvedValue(rootSchema, schema, value);
-  }
-
-  isValidPropertyId(propertyId: string): boolean {
-    return PropertyIdPattern.test(propertyId);
-  }
-
-  isValidIndexedPropertyId(propertyId: string): boolean {
-    return IndexedPropertyIdPattern.test(propertyId);
+  stripIndexSegments(propertyId: string): string {
+    return propertyId
+      .split(PropertyPathSeparator)
+      .filter((segment) => !this.isIndexSegment(segment))
+      .join(PropertyPathSeparator);
   }
 
   resolveItemsSchema(rootSchema: JsonSchema, schema: JsonSchema): JsonSchema {
@@ -125,18 +122,17 @@ export class SchemaUtils {
   }
 
   resolvePropertySchema(rootSchema: JsonSchema, propertyId: string): JsonSchema {
-    const segments = propertyId.split(PropertyPathSeparator);
+    const segments = this.stripIndexSegments(propertyId).split(PropertyPathSeparator);
     let current = rootSchema;
 
     for (const segment of segments) {
-      current = this.resolveSchema(rootSchema, current);
-      if (this.isIndexSegment(segment)) {
-        if (this.getPropertyType(current) !== JsonSchemaType.Array) {
-          throw new JsonSchemaRendererError(MissingPropertySchemaMessage(propertyId));
-        }
+      if (segment.length === 0) {
+        throw new JsonSchemaRendererError(MissingPropertySchemaMessage(propertyId));
+      }
 
+      current = this.resolveSchema(rootSchema, current);
+      if (this.getPropertyType(current) === JsonSchemaType.Array) {
         current = this.resolveItemsSchema(rootSchema, current);
-        continue;
       }
 
       const properties = current.properties;
@@ -148,6 +144,41 @@ export class SchemaUtils {
     }
 
     return this.resolveSchema(rootSchema, current);
+  }
+
+  resolveParentPropertySchema(rootSchema: JsonSchema, propertyId: string): JsonSchema {
+    const segments = this.stripIndexSegments(propertyId).split(PropertyPathSeparator);
+    if (segments.length === 0 || segments[0]!.length === 0) {
+      throw new JsonSchemaRendererError(MissingPropertySchemaMessage(propertyId));
+    }
+
+    const parentPropertyId = segments.slice(0, -1).join(PropertyPathSeparator);
+    const parent =
+      parentPropertyId.length === 0
+        ? this.resolveSchema(rootSchema, rootSchema)
+        : this.resolvePropertySchema(rootSchema, parentPropertyId);
+
+    if (this.getPropertyType(parent) === JsonSchemaType.Array) {
+      return this.resolveItemsSchema(rootSchema, parent);
+    }
+
+    return parent;
+  }
+
+  private isIndexSegment(segment: string): boolean {
+    return IndexSegmentPattern.test(segment);
+  }
+
+  private decodePointerSegment(segment: string): string {
+    return segment.replace(/~1/g, '/').replace(/~0/g, '~');
+  }
+
+  // #endregion
+
+  // #region Value parsing
+
+  parseValue(rootSchema: JsonSchema, schema: JsonSchema, value: unknown): unknown {
+    return this.parseResolvedValue(rootSchema, schema, value);
   }
 
   private parseResolvedValue(rootSchema: JsonSchema, schema: JsonSchema, value: unknown): unknown {
@@ -299,15 +330,21 @@ export class SchemaUtils {
     return value;
   }
 
-  private isIndexSegment(segment: string): boolean {
-    return IndexSegmentPattern.test(segment);
-  }
-
-  private decodePointerSegment(segment: string): string {
-    return segment.replace(/~1/g, '/').replace(/~0/g, '~');
-  }
-
   private isPlainObject(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
   }
+
+  // #endregion
+
+  // #region Input validation
+
+  isValidPropertyId(propertyId: string): boolean {
+    return PropertyIdPattern.test(propertyId);
+  }
+
+  isValidIndexedPropertyId(propertyId: string): boolean {
+    return IndexedPropertyIdPattern.test(propertyId);
+  }
+
+  // #endregion
 }

@@ -49,6 +49,8 @@ const MissingControlMessage = (controlId: string): string =>
   `Control id "${controlId}" was not found as a form control or form array.`;
 const ExternalErrorOmittedWarning = (controlId: string): string =>
   `External validation error for control id "${controlId}" was omitted because no matching form control or form array was found.`;
+const ExternalErrorInvalidIdWarning = (controlId: string): string =>
+  `External validation error for control id "${controlId}" was omitted because the control id is invalid.`;
 const PropertyPathSeparator = '.';
 const EmptyString = '';
 
@@ -255,7 +257,12 @@ export class FormService {
   }
 
   private parsePropertyValue(rootSchema: JsonSchema, propertyId: string, value: unknown): unknown {
-    return this.schemaUtils.parseValue(rootSchema, this.propertySchema(propertyId), value);
+    let schema = this.propertySchema(propertyId);
+    if (this.schemaUtils.getPropertyType(schema) === JsonSchemaType.Array) {
+      schema = this.schemaUtils.resolveItemsSchema(rootSchema, schema);
+    }
+
+    return this.schemaUtils.parseValue(rootSchema, schema, value);
   }
 
   private arrayItemSchema(rootSchema: JsonSchema, controlId: string): JsonSchema {
@@ -513,6 +520,11 @@ export class FormService {
     const errorsByControl = new Map<FormControl | FormArray, CustomValidationError[]>();
 
     for (const entry of errors) {
+      if (!this.schemaUtils.isValidIndexedPropertyId(entry.controlId)) {
+        this.logger.warn(ExternalErrorInvalidIdWarning(entry.controlId));
+        continue;
+      }
+
       const control = this.findExternalErrorControl(entry.controlId);
       if (control === null) {
         this.logger.warn(ExternalErrorOmittedWarning(entry.controlId));
@@ -529,10 +541,6 @@ export class FormService {
   }
 
   private findExternalErrorControl(controlId: string): FormControl | FormArray | null {
-    if (!this.schemaUtils.isValidIndexedPropertyId(controlId)) {
-      return null;
-    }
-
     const control = this.getForm().get(controlId);
     return control instanceof FormControl || control instanceof FormArray ? control : null;
   }

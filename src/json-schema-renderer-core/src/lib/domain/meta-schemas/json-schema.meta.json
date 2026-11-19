@@ -23,9 +23,20 @@
       "items": { "type": "string" },
       "uniqueItems": true,
       "default": []
+    },
+    "propertyName": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+    },
+    "localDefinitionsRef": {
+      "type": "string",
+      "pattern": "^#/definitions/([^/%]+(/definitions/[^/%]+)*)$"
+    },
+    "schemaOrBoolean": {
+      "anyOf": [{ "type": "boolean" }, { "$ref": "#" }]
     }
   },
-  "type": ["object", "boolean"],
+  "type": "object",
   "properties": {
     "$id": {
       "type": "string",
@@ -36,8 +47,7 @@
       "format": "uri"
     },
     "$ref": {
-      "type": "string",
-      "format": "uri-reference"
+      "$ref": "#/definitions/localDefinitionsRef"
     },
     "$comment": {
       "type": "string"
@@ -83,10 +93,9 @@
       "type": "string",
       "format": "regex"
     },
-    "additionalItems": { "$ref": "#" },
+    "additionalItems": { "$ref": "#/definitions/schemaOrBoolean" },
     "items": {
-      "anyOf": [{ "$ref": "#" }, { "$ref": "#/definitions/schemaArray" }],
-      "default": true
+      "anyOf": [{ "$ref": "#" }, { "$ref": "#/definitions/schemaArray" }]
     },
     "maxItems": { "$ref": "#/definitions/nonNegativeInteger" },
     "minItems": { "$ref": "#/definitions/nonNegativeIntegerDefault0" },
@@ -98,7 +107,7 @@
     "maxProperties": { "$ref": "#/definitions/nonNegativeInteger" },
     "minProperties": { "$ref": "#/definitions/nonNegativeIntegerDefault0" },
     "required": { "$ref": "#/definitions/stringArray" },
-    "additionalProperties": { "$ref": "#" },
+    "additionalProperties": { "$ref": "#/definitions/schemaOrBoolean" },
     "definitions": {
       "type": "object",
       "additionalProperties": { "$ref": "#" },
@@ -106,6 +115,7 @@
     },
     "properties": {
       "type": "object",
+      "propertyNames": { "$ref": "#/definitions/propertyName" },
       "additionalProperties": { "$ref": "#" },
       "default": {}
     },
@@ -156,5 +166,5 @@
     "oneOf": { "$ref": "#/definitions/schemaArray" },
     "not": { "$ref": "#" }
   },
-  "default": true
+  "default": {}
 }

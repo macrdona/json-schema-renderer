@@ -28,23 +28,11 @@ export function resolveParentPropertySchema(
     return null;
   }
 
-  const segments = propertyId.split(PropertyPathSeparator);
-  const parentSegments = segments.slice(0, -1);
-  let parent: JsonSchema;
   try {
-    parent =
-      parentSegments.length === 0
-        ? schemaUtils.resolveSchema(rootSchema, rootSchema)
-        : schemaUtils.resolvePropertySchema(rootSchema, parentSegments.join(PropertyPathSeparator));
+    return schemaUtils.resolveParentPropertySchema(rootSchema, propertyId);
   } catch {
     return null;
   }
-
-  if (primaryType(parent) !== JsonSchemaType.Array) {
-    return parent;
-  }
-
-  return resolveItemsSchema(parent, rootSchema);
 }
 
 export function isRequiredProperty(rootSchema: JsonSchema, propertyId: string): boolean {
@@ -53,7 +41,9 @@ export function isRequiredProperty(rootSchema: JsonSchema, propertyId: string): 
     return false;
   }
 
-  return (parentPropertySchema.required ?? []).includes(propertyKey(propertyId));
+  return (parentPropertySchema.required ?? []).includes(
+    propertyKey(schemaUtils.stripIndexSegments(propertyId)),
+  );
 }
 
 export function schemaTypes(schema: JsonSchema): readonly JsonSchemaType[] {
