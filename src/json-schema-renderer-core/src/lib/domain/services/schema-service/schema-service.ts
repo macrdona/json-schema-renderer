@@ -89,9 +89,8 @@ export class SchemaService {
   }
 
   getPropertySchema(instanceId: string, propertyId: string): JsonSchema {
-    const schemaPropertyId = this.schemaUtils.stripIndexSegments(propertyId);
-    if (!this.schemaUtils.isValidPropertyId(schemaPropertyId)) {
-      throw new JsonSchemaRendererError(InvalidPropertyIdMessage(schemaPropertyId));
+    if (!this.schemaUtils.isValidIndexedPropertyId(propertyId)) {
+      throw new JsonSchemaRendererError(InvalidPropertyIdMessage(propertyId));
     }
 
     return structuredClone(

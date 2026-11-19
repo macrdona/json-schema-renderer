@@ -24,10 +24,6 @@ export function resolveParentPropertySchema(
   rootSchema: JsonSchema,
   propertyId: string,
 ): JsonSchema | null {
-  if (propertyId.length === 0) {
-    return null;
-  }
-
   try {
     return schemaUtils.resolveParentPropertySchema(rootSchema, propertyId);
   } catch {

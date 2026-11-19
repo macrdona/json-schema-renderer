@@ -384,6 +384,72 @@ describe('SchemaServiceTests', () => {
       expect(action).toThrow(SchemaValidationError);
       expect(action).toThrow('jsonSchema /properties/lines/items/properties must match pattern');
     });
+
+    it('should accept a property whose type is a single type or that type and null', () => {
+      expect(() =>
+        service.initialize(instanceId, {
+          ...validDefinition,
+          jsonSchema: {
+            type: JsonSchemaType.Object,
+            properties: {
+              name: { type: JsonSchemaType.String },
+              nickname: { type: [JsonSchemaType.String, JsonSchemaType.Null] },
+              age: { type: [JsonSchemaType.Null, JsonSchemaType.Integer] },
+            },
+          },
+        }),
+      ).not.toThrow();
+    });
+
+    it('should reject a property schema that does not declare a type', () => {
+      const action = (): void =>
+        service.initialize(instanceId, {
+          ...validDefinition,
+          jsonSchema: {
+            type: JsonSchemaType.Object,
+            properties: {
+              name: { minLength: 3 } as JsonSchema,
+            },
+          },
+        });
+
+      expect(action).toThrow(SchemaValidationError);
+      expect(action).toThrow("jsonSchema /properties/name must have required property 'type'");
+    });
+
+    it('should reject a property whose type is only null', () => {
+      const action = (): void =>
+        service.initialize(instanceId, {
+          ...validDefinition,
+          jsonSchema: {
+            type: JsonSchemaType.Object,
+            properties: {
+              name: { type: JsonSchemaType.Null },
+            },
+          },
+        });
+
+      expect(action).toThrow(SchemaValidationError);
+      expect(action).toThrow(
+        'jsonSchema /properties/name/type must be equal to one of the allowed values',
+      );
+    });
+
+    it('should reject a property whose type lists more than one non-null type', () => {
+      const action = (): void =>
+        service.initialize(instanceId, {
+          ...validDefinition,
+          jsonSchema: {
+            type: JsonSchemaType.Object,
+            properties: {
+              value: { type: [JsonSchemaType.String, JsonSchemaType.Number] },
+            },
+          },
+        });
+
+      expect(action).toThrow(SchemaValidationError);
+      expect(action).toThrow('jsonSchema /properties/value/type must match a schema in anyOf');
+    });
   });
 
   describe('getDataSchema', () => {
@@ -586,28 +652,12 @@ describe('SchemaServiceTests', () => {
       expect(service.getPropertySchema(instanceId, 'personalInfo.firstName').title).toBe('Name');
     });
 
-    it('should throw when the stripped property id is invalid', () => {
+    it('should throw when the original property id is invalid', () => {
       service.initialize(instanceId, definition);
 
       expect(() => service.getPropertySchema(instanceId, 'orders.0.unit price')).toThrow(
-        new JsonSchemaRendererError('Property id "orders.unit price" is invalid.'),
+        new JsonSchemaRendererError('Property id "orders.0.unit price" is invalid.'),
       );
-    });
-
-    it('should strip a leading index segment before looking up the property', () => {
-      service.initialize(instanceId, {
-        ...definition,
-        jsonSchema: {
-          type: JsonSchemaType.Object,
-          properties: {
-            name: { type: JsonSchemaType.String },
-          },
-        },
-      });
-
-      expect(service.getPropertySchema(instanceId, '0.name')).toEqual({
-        type: JsonSchemaType.String,
-      });
     });
 
     it('should return the array schema for indexed and unindexed array paths', () => {
@@ -642,9 +692,6 @@ describe('SchemaServiceTests', () => {
         type: JsonSchemaType.Number,
       });
       expect(service.getPropertySchema(instanceId, 'orders.10.total')).toEqual({
-        type: JsonSchemaType.Number,
-      });
-      expect(service.getPropertySchema(instanceId, 'orders.01.total')).toEqual({
         type: JsonSchemaType.Number,
       });
     });
@@ -699,21 +746,20 @@ describe('SchemaServiceTests', () => {
     });
 
     test.each([
-      { propertyId: '', stripped: '' },
-      { propertyId: '.a', stripped: '.a' },
-      { propertyId: 'a..b', stripped: 'a..b' },
-      { propertyId: '1a', stripped: '1a' },
-      { propertyId: 'orders.0.unit price', stripped: 'orders.unit price' },
-    ])(
-      'should throw when stripped "$propertyId" is not a valid property id',
-      ({ propertyId, stripped }) => {
-        service.initialize(instanceId, definition);
+      { propertyId: '' },
+      { propertyId: '.a' },
+      { propertyId: 'a..b' },
+      { propertyId: '1a' },
+      { propertyId: '0.name' },
+      { propertyId: 'orders.01.total' },
+      { propertyId: 'orders.0.unit price' },
+    ])('should throw when "$propertyId" is not a valid property id', ({ propertyId }) => {
+      service.initialize(instanceId, definition);
 
-        expect(() => service.getPropertySchema(instanceId, propertyId)).toThrow(
-          new JsonSchemaRendererError(`Property id "${stripped}" is invalid.`),
-        );
-      },
-    );
+      expect(() => service.getPropertySchema(instanceId, propertyId)).toThrow(
+        new JsonSchemaRendererError(`Property id "${propertyId}" is invalid.`),
+      );
+    });
 
     it('should resolve property schemas against the requested instance id only', () => {
       const otherInstanceId = 'instance-2';

@@ -709,5 +709,17 @@ describe('SchemaUtilsTests', () => {
         },
       });
     });
+
+    test.each([
+      { propertyId: '' },
+      { propertyId: '.' },
+      { propertyId: '.address' },
+      { propertyId: 'address.' },
+      { propertyId: 'address..street' },
+    ])('should throw when "$propertyId" contains an empty path segment', ({ propertyId }) => {
+      expect(() => service.resolveParentPropertySchema(rootSchema, propertyId)).toThrow(
+        new JsonSchemaRendererError(`Unable to find property schema for "${propertyId}".`),
+      );
+    });
   });
 });

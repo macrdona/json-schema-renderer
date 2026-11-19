@@ -148,7 +148,7 @@ export class SchemaUtils {
 
   resolveParentPropertySchema(rootSchema: JsonSchema, propertyId: string): JsonSchema {
     const segments = this.stripIndexSegments(propertyId).split(PropertyPathSeparator);
-    if (segments.length === 0 || segments[0]!.length === 0) {
+    if (segments.some((segment) => segment.length === 0)) {
       throw new JsonSchemaRendererError(MissingPropertySchemaMessage(propertyId));
     }
 
