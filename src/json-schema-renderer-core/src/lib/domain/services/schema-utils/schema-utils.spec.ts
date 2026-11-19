@@ -125,6 +125,14 @@ describe('SchemaUtilsTests', () => {
       expect(service.getPropertyType({ type: JsonSchemaType.String })).toBe(JsonSchemaType.String);
     });
 
+    it('should return the type from a one-element type array', () => {
+      const schema: JsonSchema = { type: [JsonSchemaType.String] };
+
+      const result = service.getPropertyType(schema);
+
+      expect(result).toBe(JsonSchemaType.String);
+    });
+
     it('should return the non-null type from a union', () => {
       expect(service.getPropertyType({ type: [JsonSchemaType.String, JsonSchemaType.Null] })).toBe(
         JsonSchemaType.String,

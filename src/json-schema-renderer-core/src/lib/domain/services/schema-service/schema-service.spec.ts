@@ -385,20 +385,160 @@ describe('SchemaServiceTests', () => {
       expect(action).toThrow('jsonSchema /properties/lines/items/properties must match pattern');
     });
 
-    it('should accept a property whose type is a single type or that type and null', () => {
-      expect(() =>
+    it('should accept a property whose type is a single type, a one-element type array, or that type and null', () => {
+      const definition: FormDefinition = {
+        ...validDefinition,
+        jsonSchema: {
+          type: JsonSchemaType.Object,
+          properties: {
+            name: { type: JsonSchemaType.String },
+            title: { type: [JsonSchemaType.String] },
+            nickname: { type: [JsonSchemaType.String, JsonSchemaType.Null] },
+            age: { type: [JsonSchemaType.Null, JsonSchemaType.Integer] },
+          },
+        },
+      };
+
+      service.initialize(instanceId, definition);
+
+      expect(service.getDataSchema(instanceId)).toEqual(definition.jsonSchema);
+    });
+
+    it('should accept assertion-only keywords that omit type', () => {
+      const definition: FormDefinition = {
+        ...validDefinition,
+        jsonSchema: {
+          type: JsonSchemaType.Object,
+          properties: {
+            name: { type: JsonSchemaType.String },
+            tags: {
+              type: JsonSchemaType.Array,
+              items: { type: JsonSchemaType.String },
+              contains: { const: 'urgent' },
+            },
+          },
+          if: { properties: { name: { const: 'Ada' } } },
+          then: { required: ['name'] },
+          else: { not: { required: ['name'] } },
+          allOf: [{ properties: { name: { minLength: 1 } } }],
+          anyOf: [{ properties: { name: { maxLength: 40 } } }],
+          oneOf: [{ properties: { name: { pattern: '^[A-Z]' } } }],
+          not: { required: ['missing'] },
+          propertyNames: { minLength: 1 },
+          dependencies: { name: { required: ['tags'] } },
+        },
+      };
+
+      service.initialize(instanceId, definition);
+
+      expect(service.getDataSchema(instanceId)).toEqual(definition.jsonSchema);
+    });
+
+    it('should accept nested definitions that declare a type on every schema', () => {
+      const definition: FormDefinition = {
+        ...validDefinition,
+        jsonSchema: {
+          type: JsonSchemaType.Object,
+          properties: {
+            city: { $ref: '#/definitions/person/definitions/address/definitions/city' },
+          },
+          definitions: {
+            person: {
+              type: JsonSchemaType.Object,
+              properties: {
+                name: { type: JsonSchemaType.String },
+              },
+              definitions: {
+                address: {
+                  type: JsonSchemaType.Object,
+                  properties: {
+                    city: { type: JsonSchemaType.String },
+                  },
+                  definitions: {
+                    city: { type: JsonSchemaType.String },
+                  },
+                },
+              },
+            },
+          },
+        },
+      };
+
+      service.initialize(instanceId, definition);
+
+      expect(service.getDataSchema(instanceId)).toEqual(definition.jsonSchema);
+    });
+
+    it('should reject nested definitions that omit type', () => {
+      const action = (): void =>
         service.initialize(instanceId, {
           ...validDefinition,
           jsonSchema: {
             type: JsonSchemaType.Object,
             properties: {
-              name: { type: JsonSchemaType.String },
-              nickname: { type: [JsonSchemaType.String, JsonSchemaType.Null] },
-              age: { type: [JsonSchemaType.Null, JsonSchemaType.Integer] },
+              city: { $ref: '#/definitions/person/definitions/address/definitions/city' },
+            },
+            definitions: {
+              person: {
+                definitions: {
+                  address: {
+                    definitions: {
+                      city: { type: JsonSchemaType.String },
+                    },
+                  },
+                },
+              },
             },
           },
-        }),
-      ).not.toThrow();
+        });
+
+      expect(action).toThrow(SchemaValidationError);
+      expect(action).toThrow("jsonSchema /definitions/person must have required property 'type'");
+    });
+
+    it('should reject a definition property that omits type', () => {
+      const action = (): void =>
+        service.initialize(instanceId, {
+          ...validDefinition,
+          jsonSchema: {
+            type: JsonSchemaType.Object,
+            properties: {
+              person: { $ref: '#/definitions/person' },
+            },
+            definitions: {
+              person: {
+                type: JsonSchemaType.Object,
+                properties: {
+                  name: { minLength: 1 } as JsonSchema,
+                },
+              },
+            },
+          },
+        });
+
+      expect(action).toThrow(SchemaValidationError);
+      expect(action).toThrow(
+        "jsonSchema /definitions/person/properties/name must have required property 'type'",
+      );
+    });
+
+    it('should reject a $ref schema that declares sibling keywords', () => {
+      const action = (): void =>
+        service.initialize(instanceId, {
+          ...validDefinition,
+          jsonSchema: {
+            type: JsonSchemaType.Object,
+            properties: {
+              name: { $ref: '#/definitions/name', minLength: 3 } as JsonSchema,
+            },
+            definitions: {
+              name: { type: JsonSchemaType.String },
+            },
+          },
+        });
+
+      expect(action).toThrow(SchemaValidationError);
+      expect(action).toThrow('jsonSchema /properties/name must NOT have additional properties');
     });
 
     it('should reject a property schema that does not declare a type', () => {
@@ -432,6 +572,24 @@ describe('SchemaServiceTests', () => {
       expect(action).toThrow(SchemaValidationError);
       expect(action).toThrow(
         'jsonSchema /properties/name/type must be equal to one of the allowed values',
+      );
+    });
+
+    it('should reject a one-element type array that is only null', () => {
+      const action = (): void =>
+        service.initialize(instanceId, {
+          ...validDefinition,
+          jsonSchema: {
+            type: JsonSchemaType.Object,
+            properties: {
+              name: { type: [JsonSchemaType.Null] },
+            },
+          },
+        });
+
+      expect(action).toThrow(SchemaValidationError);
+      expect(action).toThrow(
+        'jsonSchema /properties/name/type/0 must be equal to one of the allowed values',
       );
     });
 
@@ -528,6 +686,7 @@ describe('SchemaServiceTests', () => {
       expect(action).toThrow(
         [
           '[json-schema-renderer] optionsSchema(text-input) /type must be equal to one of the allowed values',
+          'optionsSchema(text-input) /type must be array',
           'optionsSchema(text-input) /type must be array',
           'optionsSchema(text-input) /type must match a schema in anyOf',
         ].join('\n'),

@@ -195,6 +195,8 @@ describe('KitValidatorsTests', () => {
       { label: 'missing parent segment', propertyId: 'missing.city' },
       { label: 'unknown parent segment', propertyId: 'profile.address.city' },
       { label: 'empty property id', propertyId: '' },
+      { label: 'leading index', propertyId: '0.name' },
+      { label: 'leading-zero index', propertyId: 'items.01.name' },
     ])('should skip when the parent is unresolvable ($label)', ({ propertyId }) => {
       const validate = requiredValidator.func({
         schema: { type: JsonSchemaType.String },

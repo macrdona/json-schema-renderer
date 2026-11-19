@@ -2,8 +2,8 @@ import { JsonSchema, JsonSchemaType } from '@macrdona/json-schema-renderer-core'
 import { describe, expect, test } from 'vitest';
 import { isRequiredProperty, resolveParentPropertySchema } from './validator-utils';
 
-describe('ValidatorUtilsTests', () => {
-  const itemSchema: JsonSchema = {
+function createItemSchema(): JsonSchema {
+  return {
     type: JsonSchemaType.Object,
     required: ['name'],
     properties: {
@@ -11,8 +11,10 @@ describe('ValidatorUtilsTests', () => {
       quantity: { type: JsonSchemaType.Integer },
     },
   };
+}
 
-  const rootSchema: JsonSchema = {
+function createRootSchema(): JsonSchema {
+  return {
     type: JsonSchemaType.Object,
     required: ['tags', 'items'],
     properties: {
@@ -22,7 +24,7 @@ describe('ValidatorUtilsTests', () => {
       },
       items: {
         type: JsonSchemaType.Array,
-        items: itemSchema,
+        items: createItemSchema(),
       },
       profile: {
         type: JsonSchemaType.Object,
@@ -33,14 +35,24 @@ describe('ValidatorUtilsTests', () => {
       },
     },
   };
+}
 
+describe('ValidatorUtilsTests', () => {
   describe('resolveParentPropertySchema', () => {
     it('should return the root schema for a top-level property', () => {
-      expect(resolveParentPropertySchema(rootSchema, 'tags')).toEqual(rootSchema);
+      const rootSchema = createRootSchema();
+
+      const result = resolveParentPropertySchema(rootSchema, 'tags');
+
+      expect(result).toEqual(rootSchema);
     });
 
     it('should return the nested object schema for an object property', () => {
-      expect(resolveParentPropertySchema(rootSchema, 'profile.city')).toEqual({
+      const rootSchema = createRootSchema();
+
+      const result = resolveParentPropertySchema(rootSchema, 'profile.city');
+
+      expect(result).toEqual({
         type: JsonSchemaType.Object,
         required: ['city'],
         properties: {
@@ -52,14 +64,23 @@ describe('ValidatorUtilsTests', () => {
     test.each([{ propertyId: 'items.name' }, { propertyId: 'items.0.name' }])(
       'should return the array item schema for "$propertyId"',
       ({ propertyId }) => {
-        expect(resolveParentPropertySchema(rootSchema, propertyId)).toEqual(itemSchema);
+        const itemSchema = createItemSchema();
+        const rootSchema = createRootSchema();
+
+        const result = resolveParentPropertySchema(rootSchema, propertyId);
+
+        expect(result).toEqual(itemSchema);
       },
     );
 
     test.each([{ propertyId: 'tags' }, { propertyId: 'tags.0' }])(
       'should return the root schema for "$propertyId"',
       ({ propertyId }) => {
-        expect(resolveParentPropertySchema(rootSchema, propertyId)).toEqual(rootSchema);
+        const rootSchema = createRootSchema();
+
+        const result = resolveParentPropertySchema(rootSchema, propertyId);
+
+        expect(result).toEqual(rootSchema);
       },
     );
 
@@ -69,8 +90,14 @@ describe('ValidatorUtilsTests', () => {
       { propertyId: 'items.0.missing.nested' },
       { propertyId: 'profile.' },
       { propertyId: '.profile' },
+      { propertyId: '0.name' },
+      { propertyId: 'items.01.name' },
     ])('should return null when "$propertyId" cannot be resolved', ({ propertyId }) => {
-      expect(resolveParentPropertySchema(rootSchema, propertyId)).toBeNull();
+      const rootSchema = createRootSchema();
+
+      const result = resolveParentPropertySchema(rootSchema, propertyId);
+
+      expect(result).toBeNull();
     });
   });
 
@@ -78,21 +105,33 @@ describe('ValidatorUtilsTests', () => {
     test.each([{ propertyId: 'items.name' }, { propertyId: 'items.0.name' }])(
       'should treat "$propertyId" as required when the item schema lists the field',
       ({ propertyId }) => {
-        expect(isRequiredProperty(rootSchema, propertyId)).toBe(true);
+        const rootSchema = createRootSchema();
+
+        const result = isRequiredProperty(rootSchema, propertyId);
+
+        expect(result).toBe(true);
       },
     );
 
     test.each([{ propertyId: 'items.quantity' }, { propertyId: 'items.0.quantity' }])(
       'should treat "$propertyId" as optional when the item schema omits the field',
       ({ propertyId }) => {
-        expect(isRequiredProperty(rootSchema, propertyId)).toBe(false);
+        const rootSchema = createRootSchema();
+
+        const result = isRequiredProperty(rootSchema, propertyId);
+
+        expect(result).toBe(false);
       },
     );
 
     test.each([{ propertyId: 'tags' }, { propertyId: 'tags.0' }])(
       'should treat "$propertyId" as required when the array is listed as required',
       ({ propertyId }) => {
-        expect(isRequiredProperty(rootSchema, propertyId)).toBe(true);
+        const rootSchema = createRootSchema();
+
+        const result = isRequiredProperty(rootSchema, propertyId);
+
+        expect(result).toBe(true);
       },
     );
 
@@ -107,18 +146,31 @@ describe('ValidatorUtilsTests', () => {
         },
       };
 
-      expect(isRequiredProperty(optionalTagsSchema, 'tags.0')).toBe(false);
+      const result = isRequiredProperty(optionalTagsSchema, 'tags.0');
+
+      expect(result).toBe(false);
     });
 
     it('should treat a nested object field as required from the parent required list', () => {
-      expect(isRequiredProperty(rootSchema, 'profile.city')).toBe(true);
+      const rootSchema = createRootSchema();
+
+      const result = isRequiredProperty(rootSchema, 'profile.city');
+
+      expect(result).toBe(true);
     });
 
-    test.each([{ propertyId: '' }, { propertyId: 'missing.name' }, { propertyId: 'profile.' }])(
-      'should return false when "$propertyId" cannot be resolved',
-      ({ propertyId }) => {
-        expect(isRequiredProperty(rootSchema, propertyId)).toBe(false);
-      },
-    );
+    test.each([
+      { propertyId: '' },
+      { propertyId: 'missing.name' },
+      { propertyId: 'profile.' },
+      { propertyId: '0.name' },
+      { propertyId: 'items.01.name' },
+    ])('should return false when "$propertyId" cannot be resolved', ({ propertyId }) => {
+      const rootSchema = createRootSchema();
+
+      const result = isRequiredProperty(rootSchema, propertyId);
+
+      expect(result).toBe(false);
+    });
   });
 });
