@@ -6,6 +6,7 @@ import {
   FormGroup,
   PristineChangeEvent,
   TouchedChangeEvent,
+  ValueChangeEvent,
   type ValidationErrors,
 } from '@angular/forms';
 import { vi } from 'vitest';
@@ -1446,16 +1447,6 @@ describe('FormServiceTests', () => {
   });
 
   describe('submit', () => {
-    it('should increment validationSyncCount when submitting', () => {
-      service.initialize(data);
-
-      expect(service.validationSyncCount()).toBe(0);
-
-      service.submit();
-
-      expect(service.validationSyncCount()).toBe(1);
-    });
-
     it('should return invalid status with control errors when the form is invalid', () => {
       service.initialize(data);
       const requiredError = new CustomValidationError('required', {
@@ -1552,6 +1543,19 @@ describe('FormServiceTests', () => {
       });
     });
 
+    it('should update value and validity of nested controls and arrays', () => {
+      service.initialize(data);
+      const tagsEvents: unknown[] = [];
+      const itemsEvents: unknown[] = [];
+      service.events('tags').subscribe((event) => tagsEvents.push(event));
+      service.events('items').subscribe((event) => itemsEvents.push(event));
+
+      service.submit();
+
+      expect(tagsEvents.some((event) => event instanceof ValueChangeEvent)).toBe(true);
+      expect(itemsEvents.some((event) => event instanceof ValueChangeEvent)).toBe(true);
+    });
+
     it('should mark all controls as touched', async () => {
       const validated = await createValidatedService({ validators: [minLengthValidator] });
       validated.initialize({ name: 'A', tags: ['ab'] });
@@ -1606,6 +1610,38 @@ describe('FormServiceTests', () => {
       expect(result).toEqual({
         status: FormSubmitStatus.Invalid,
         errors: [{ controlId: 'name', error: serverError }],
+      });
+    });
+
+    it('should keep external errors alongside validator errors of a different type when submitting', async () => {
+      const validated = await createValidatedService({ validators: [minLengthValidator] });
+      validated.initialize({ name: 'A' });
+      const serverError = createError('server', 'Server.');
+      validated.applyExternalErrors([{ controlId: 'name', error: serverError }]);
+
+      const result = validated.submit();
+
+      expect(result).toEqual({
+        status: FormSubmitStatus.Invalid,
+        errors: [
+          { controlId: 'name', error: createError('minLength', 'Too short.') },
+          { controlId: 'name', error: serverError },
+        ],
+      });
+    });
+
+    it('should not duplicate errors of the same type when submitting', async () => {
+      const validated = await createValidatedService({ validators: [minLengthValidator] });
+      validated.initialize({ name: 'A' });
+      validated.applyExternalErrors([
+        { controlId: 'name', error: createError('minLength', 'External.') },
+      ]);
+
+      const result = validated.submit();
+
+      expect(result).toEqual({
+        status: FormSubmitStatus.Invalid,
+        errors: [{ controlId: 'name', error: createError('minLength', 'Too short.') }],
       });
     });
   });

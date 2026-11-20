@@ -1,4 +1,4 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import {
   FormArray,
   FormControl,
@@ -64,7 +64,6 @@ export class FormService {
     readonly CustomValidatorToken[] | null;
 
   private form: FormGroup | null = null;
-  private readonly validationSync = signal(0);
 
   // #region Form details
 
@@ -132,10 +131,6 @@ export class FormService {
 
   isDisabled(controlId: string): boolean {
     return this.getControl(controlId).disabled;
-  }
-
-  validationSyncCount(): number {
-    return this.validationSync();
   }
 
   getStatus(controlId: string): FormControlStatus {
@@ -509,11 +504,7 @@ export class FormService {
           }
         }
 
-        if (customValidationErrors.length === 0) {
-          return null;
-        }
-
-        return { [FormValidationErrorKey.CustomValidationErrors]: customValidationErrors };
+        return this.toCustomValidationErrors(customValidationErrors);
       },
     ];
   }
@@ -557,7 +548,7 @@ export class FormService {
     }
 
     for (const [control, controlErrors] of errorsByControl) {
-      control.setErrors({ [FormValidationErrorKey.CustomValidationErrors]: controlErrors });
+      this.setCustomErrors(control, controlErrors);
       control.markAsTouched();
     }
   }
@@ -617,9 +608,8 @@ export class FormService {
 
   submit(): FormSubmitResult {
     const form = this.getForm();
-    form.updateValueAndValidity({ emitEvent: false });
+    this.updateTreeValueAndValidity(form);
     form.markAllAsTouched();
-    this.validationSync.update((count) => count + 1);
 
     if (form.invalid) {
       return {
@@ -640,6 +630,65 @@ export class FormService {
       status: FormSubmitStatus.Valid,
       data,
     };
+  }
+
+  private updateTreeValueAndValidity(control: AbstractControl): void {
+    if (control instanceof FormGroup) {
+      Object.values(control.controls).forEach((child) => this.updateTreeValueAndValidity(child));
+    } else if (control instanceof FormArray) {
+      control.controls.forEach((child) => this.updateTreeValueAndValidity(child));
+    }
+
+    if (control instanceof FormControl || control instanceof FormArray) {
+      this.updateControlValueAndValidity(control);
+      return;
+    }
+
+    control.updateValueAndValidity({ onlySelf: true });
+  }
+
+  private updateControlValueAndValidity(control: FormControl | FormArray): void {
+    const existingErrors = this.readCustomErrors(control.errors);
+    control.updateValueAndValidity({
+      onlySelf: true,
+      emitEvent: control instanceof FormArray,
+    });
+    this.restoreCustomErrors(control, existingErrors);
+  }
+
+  private restoreCustomErrors(
+    control: FormControl | FormArray,
+    existingErrors: CustomValidationError[],
+  ): void {
+    if (existingErrors.length === 0) {
+      return;
+    }
+
+    const nextErrors = this.readCustomErrors(control.errors);
+    const merged = [...nextErrors];
+    for (const error of existingErrors) {
+      if (!merged.some((entry) => entry.type === error.type)) {
+        merged.push(error);
+      }
+    }
+
+    if (merged.length === nextErrors.length) {
+      return;
+    }
+
+    this.setCustomErrors(control, merged);
+  }
+
+  private setCustomErrors(control: FormControl | FormArray, errors: CustomValidationError[]): void {
+    control.setErrors(this.toCustomValidationErrors(errors));
+  }
+
+  private toCustomValidationErrors(errors: CustomValidationError[]): ValidationErrors | null {
+    if (errors.length === 0) {
+      return null;
+    }
+
+    return { [FormValidationErrorKey.CustomValidationErrors]: errors };
   }
 
   private cleanupValue(value: unknown): unknown {

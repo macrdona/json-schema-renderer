@@ -1,4 +1,4 @@
-import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
+import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   ControlElement,
@@ -37,7 +37,6 @@ describe('EditableTableTests', () => {
   let invalidIds: Set<string>;
   let touchedIds: Set<string>;
   let errorsById: Map<string, CustomValidationError[]>;
-  let validationSyncCount: ReturnType<typeof signal<number>>;
 
   const controlId = 'items';
 
@@ -158,7 +157,6 @@ describe('EditableTableTests', () => {
     invalidIds = new Set<string>();
     touchedIds = new Set<string>();
     errorsById = new Map<string, CustomValidationError[]>();
-    validationSyncCount = signal(0);
     formDataApi = {
       hasControl: vi.fn().mockReturnValue(true),
       getValue: vi.fn().mockImplementation(() => rows),
@@ -166,7 +164,6 @@ describe('EditableTableTests', () => {
       isInvalid: vi.fn().mockReturnValue(false),
       isTouched: vi.fn().mockReturnValue(false),
       isDisabled: vi.fn().mockReturnValue(false),
-      validationSyncCount: vi.fn().mockImplementation(() => validationSyncCount()),
       events: vi.fn().mockReturnValue(events$),
       addArrayValue: vi.fn().mockImplementation((_id: string, value: unknown) => {
         rows = [...rows, value as Record<string, unknown>];
@@ -686,10 +683,11 @@ describe('EditableTableTests', () => {
     expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(true);
   });
 
-  it('should not show cell errors when the table is touched without a cell blur', () => {
+  it('should not show cell errors when the table is touched without every cell touched', () => {
     render({
       rows: [{ itemErrors: [buildError('required', 'Item is required.')] }],
     });
+    touchedIds.add(controlId);
 
     events$.next({});
     fixture.detectChanges();
@@ -697,13 +695,15 @@ describe('EditableTableTests', () => {
     expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(false);
   });
 
-  it('should flag invalid cells after a form validation sync without a cell blur', () => {
+  it('should flag invalid cells when the table and every cell are touched', () => {
     render({
       rows: [{ item: '', itemErrors: [buildError('required', 'Item is required.')] }],
     });
+    touchedIds.add(controlId);
     touchedIds.add(cellId(0, 'item'));
+    touchedIds.add(cellId(0, 'quantity'));
 
-    validationSyncCount.set(1);
+    events$.next({ type: FormControlEventType.TouchedChange, touched: true });
     fixture.detectChanges();
 
     expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(true);

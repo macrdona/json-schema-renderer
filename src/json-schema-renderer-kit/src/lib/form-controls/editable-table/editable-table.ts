@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  signal,
-  untracked,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import {
   AbstractCustomFormControl,
   CustomValidationError,
@@ -91,15 +84,28 @@ export class EditableTable extends AbstractCustomFormControl {
   private readonly cellViews = signal<readonly CellStates[]>([]);
   private readonly cellBlurred = signal<readonly CellBlurredStates[]>([]);
   protected readonly rowViews = computed(() => {
+    this.controlSynced();
     const views = this.cellViews();
+    const showTouchedCells =
+      this.formDataApi.isTouched(this.uiElement().controlId) && this.areAllCellsTouched();
     return this.rows().map((row, index) => {
       const record = this.isPlainObject(row) ? row : {};
       const cellState = views[index] ?? EmptyCellStates;
       return {
         itemValue: this.displayValue(record[ItemProperty.Item]),
         quantityValue: this.displayValue(record[ItemProperty.Quantity]),
-        item: cellState[ItemProperty.Item],
-        quantity: cellState[ItemProperty.Quantity],
+        item: this.resolveCellView(
+          index,
+          ItemProperty.Item,
+          cellState[ItemProperty.Item],
+          showTouchedCells,
+        ),
+        quantity: this.resolveCellView(
+          index,
+          ItemProperty.Quantity,
+          cellState[ItemProperty.Quantity],
+          showTouchedCells,
+        ),
       };
     });
   });
@@ -113,14 +119,6 @@ export class EditableTable extends AbstractCustomFormControl {
     return this.resolveTableErrors();
   });
   protected readonly isTableInvalid = computed(() => this.tableErrors().length > 0);
-
-  constructor() {
-    super();
-    effect(() => {
-      this.formDataApi.validationSyncCount();
-      untracked(() => this.writeSubmittedCellViews());
-    });
-  }
 
   protected addRow(): void {
     this.formDataApi.addArrayValue(this.uiElement().controlId, { ...EmptyRow });
@@ -210,11 +208,34 @@ export class EditableTable extends AbstractCustomFormControl {
     this.patchCellView(rowIndex, property, EmptyCellView);
   }
 
-  private writeSubmittedCellViews(): void {
-    this.rows().forEach((_, rowIndex) => {
-      this.writeCellView(rowIndex, ItemProperty.Item);
-      this.writeCellView(rowIndex, ItemProperty.Quantity);
-    });
+  private areAllCellsTouched(): boolean {
+    return this.rows().every(
+      (_, rowIndex) =>
+        this.isCellTouched(rowIndex, ItemProperty.Item) &&
+        this.isCellTouched(rowIndex, ItemProperty.Quantity),
+    );
+  }
+
+  private isCellTouched(rowIndex: number, property: ItemProperty): boolean {
+    const controlId = this.cellControlId(rowIndex, property);
+    return this.formDataApi.hasControl(controlId) && this.formDataApi.isTouched(controlId);
+  }
+
+  private isCellBlurred(rowIndex: number, property: ItemProperty): boolean {
+    return this.cellBlurredStates()[rowIndex][property] === CellBlurred;
+  }
+
+  private resolveCellView(
+    rowIndex: number,
+    property: ItemProperty,
+    cached: CellView,
+    showTouchedCells: boolean,
+  ): CellView {
+    if (showTouchedCells && this.isCellBlurred(rowIndex, property)) {
+      return this.readCellView(rowIndex, property);
+    }
+
+    return cached;
   }
 
   private writeCellView(rowIndex: number, property: ItemProperty): void {

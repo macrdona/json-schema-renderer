@@ -39,7 +39,6 @@ describe('FormDataApiTests', () => {
       isTouched: vi.fn(),
       isDirty: vi.fn(),
       isDisabled: vi.fn(),
-      validationSyncCount: vi.fn(),
       getStatus: vi.fn(),
       updateArrayValue: vi.fn(),
       addArrayValue: vi.fn(),
@@ -281,15 +280,6 @@ describe('FormDataApiTests', () => {
 
       expect(service.isDisabled('name')).toBe(true);
       expect(formService.isDisabled).toHaveBeenCalledWith('name');
-    });
-  });
-
-  describe('validationSyncCount', () => {
-    it('should delegate to FormService', () => {
-      formService.validationSyncCount.mockReturnValue(2);
-
-      expect(service.validationSyncCount()).toBe(2);
-      expect(formService.validationSyncCount).toHaveBeenCalledOnce();
     });
   });
 

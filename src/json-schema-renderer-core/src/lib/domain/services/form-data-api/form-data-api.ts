@@ -90,10 +90,6 @@ export class FormDataApi {
     return this.formService.isDisabled(controlId);
   }
 
-  validationSyncCount(): number {
-    return this.formService.validationSyncCount();
-  }
-
   getStatus(controlId: string): FormControlStatus {
     return this.formService.getStatus(controlId);
   }
