@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, effect, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractCustomFormControl,
   FormControlEventType,
@@ -47,13 +48,13 @@ export class Dropdown extends AbstractCustomFormControl {
     readStringArray(this.uiElement().options, 'choices', DEFAULT_CHOICES),
   );
   protected readonly isInvalid = computed(() => {
-    this.controlEvent();
+    this.controlSynced();
     return (
       this.formDataApi.isTouched(this.uiElement().controlId) && this.controlErrors().length > 0
     );
   });
   protected readonly isControlDisabled = computed(() => {
-    this.controlEvent();
+    this.controlSynced();
     return this.formDataApi.isDisabled(this.uiElement().controlId);
   });
   protected readonly selectedValue = computed(() => {
@@ -73,16 +74,14 @@ export class Dropdown extends AbstractCustomFormControl {
 
   constructor() {
     super();
-    effect(() => {
-      if (this.controlEvent()?.type !== FormControlEventType.FormSubmit) {
+    this.controlEvents$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
+      if (event.type !== FormControlEventType.FormSubmit) {
         return;
       }
 
-      untracked(() => {
-        const controlId = this.uiElement().controlId;
-        this.formDataApi.markAsUntouched(controlId);
-        this.formDataApi.markAsTouched(controlId);
-      });
+      const controlId = this.uiElement().controlId;
+      this.formDataApi.markAsUntouched(controlId);
+      this.formDataApi.markAsTouched(controlId);
     });
   }
 

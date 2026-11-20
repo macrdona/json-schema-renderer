@@ -202,23 +202,7 @@ export class FormService {
   }
 
   disable(controlId: string, onlySelf = false): void {
-    const control = this.getControl(controlId);
-    const parent = control.parent;
-    if (parent instanceof FormArray) {
-      const index = parent.controls.indexOf(control);
-      if (index >= 0) {
-        parent.removeAt(index);
-      }
-      return;
-    }
-
-    if (control instanceof FormArray) {
-      control.clear();
-    } else {
-      control.setValue(null);
-    }
-
-    control.disable({ onlySelf });
+    this.getControl(controlId).disable({ onlySelf });
   }
 
   enable(controlId: string, onlySelf = false): void {
@@ -633,6 +617,10 @@ export class FormService {
   private updateTreeValueAndValidity(control: AbstractControl): void {
     if (control instanceof FormGroup) {
       Object.values(control.controls).forEach((child) => this.updateTreeValueAndValidity(child));
+      control.updateValueAndValidity({
+        onlySelf: true,
+        emitEvent: false,
+      });
       return;
     }
 

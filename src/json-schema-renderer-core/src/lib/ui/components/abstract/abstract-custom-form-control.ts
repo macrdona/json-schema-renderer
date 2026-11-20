@@ -1,4 +1,14 @@
-import { AfterViewInit, computed, Directive, effect, inject, input, signal } from '@angular/core';
+import {
+  AfterViewInit,
+  computed,
+  DestroyRef,
+  Directive,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { Observable, Subject } from 'rxjs';
 import { ElementRegistryKind, FormControlEventType } from '../../../domain/constants';
 import {
   CustomValidationError,
@@ -32,13 +42,20 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
   protected readonly schemaApi = inject(SchemaApi);
   private readonly systemConfigurationApi = inject(SystemConfigurationApi);
   private readonly logger = inject(LoggerService, { optional: true });
+  protected readonly destroyRef = inject(DestroyRef);
 
   protected readonly languageCode = computed(() => this.systemConfigurationApi.getLanguageCode());
   protected readonly controlErrors = signal<CustomValidationError[]>([]);
   protected readonly controlValue = signal<unknown>(undefined);
-  protected readonly controlEvent = signal<FormControlEvent | null>(null);
+  protected readonly controlSynced = signal(0);
+
+  private readonly controlEventsSubject = new Subject<FormControlEvent>();
+  protected readonly controlEvents$: Observable<FormControlEvent> =
+    this.controlEventsSubject.asObservable();
 
   constructor() {
+    this.destroyRef.onDestroy(() => this.controlEventsSubject.complete());
+
     effect(() => {
       const element = this.uiElement();
       this.schemaApi.validateElementOptions(
@@ -66,7 +83,7 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
 
       this.syncControlValue();
       this.syncControlErrors();
-      this.controlEvent.set(null);
+      this.onControlUpdate();
 
       const subscription = this.formDataApi.events(controlId).subscribe((event) => {
         this.onControlEvent(event);
@@ -85,8 +102,13 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
     }
 
     this.syncControlErrors();
-    this.controlEvent.set(event);
+    this.onControlUpdate();
+    this.controlEventsSubject.next(event);
     this.logger?.debug(ControlEventHandledMessage(this.uiElement().controlId, event.type));
+  }
+
+  private onControlUpdate(): void {
+    this.controlSynced.update((count) => count + 1);
   }
 
   private syncControlValue(): void {

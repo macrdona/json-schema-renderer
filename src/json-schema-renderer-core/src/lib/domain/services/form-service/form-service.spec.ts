@@ -576,7 +576,7 @@ describe('FormServiceTests', () => {
       service.disable('name');
 
       expect(service.getValue('name')).toBeNull();
-      expect(service.getForm().get('name')?.value).toBeNull();
+      expect(service.getForm().get('name')?.value).toBe('Ada');
     });
 
     it('should return an empty array when a form array is disabled', () => {
@@ -828,34 +828,48 @@ describe('FormServiceTests', () => {
   });
 
   describe('disable', () => {
-    it('should clear the control value and disable it', () => {
+    it('should disable the control without clearing its value', () => {
       service.initialize(data);
 
       service.disable('name');
 
       expect(service.getForm().get('name')?.disabled).toBe(true);
-      expect(service.getForm().get('name')?.value).toBeNull();
+      expect(service.getForm().get('name')?.value).toBe('Ada');
       expect(service.getValue('name')).toBeNull();
     });
 
-    it('should clear a form array and disable it', () => {
+    it('should disable a form array without clearing its items', () => {
       service.initialize(data);
 
       service.disable('tags');
 
       expect(service.getForm().get('tags')?.disabled).toBe(true);
-      expect((service.getForm().get('tags') as FormArray).length).toBe(0);
+      expect((service.getForm().get('tags') as FormArray).length).toBe(1);
+      expect((service.getForm().get('tags') as FormArray).getRawValue()).toEqual(['a']);
       expect(service.getValue('tags')).toEqual([]);
     });
 
-    it('should remove a form control from its parent array', () => {
+    it('should disable a form control in its parent array without removing it', () => {
       service.initialize({ ...data, tags: ['a', 'b'] });
 
       service.disable('tags.0');
 
       const tags = service.getForm().get('tags') as FormArray;
-      expect(tags.length).toBe(1);
+      expect(tags.length).toBe(2);
+      expect(tags.at(0)?.disabled).toBe(true);
+      expect(tags.at(1)?.disabled).toBe(false);
       expect(tags.value).toEqual(['b']);
+      expect(tags.getRawValue()).toEqual(['a', 'b']);
+    });
+
+    it('should honor onlySelf when disabling a control in a form array', () => {
+      service.initialize({ ...data, tags: ['a', 'b'] });
+
+      service.disable('tags.0', true);
+
+      const tags = service.getForm().get('tags') as FormArray;
+      expect(tags.at(0)?.disabled).toBe(true);
+      expect(tags.disabled).toBe(false);
     });
 
     it('should disable a nested control without disabling its parent when onlySelf is true', () => {
@@ -1555,6 +1569,36 @@ describe('FormServiceTests', () => {
 
       expect(tagsEvents).toEqual([]);
       expect(itemsEvents).toEqual([]);
+    });
+
+    it('should recompute form and group validity when nested controls were updated with onlySelf', async () => {
+      const validated = await createValidatedService({ validators: [minLengthValidator] });
+      validated.initialize({
+        name: 'Ada',
+        profile: { city: 'London' },
+        tags: ['ok'],
+        items: [{ title: 'One', scores: [1] }],
+        Property: { ChildProperty: { ChildProperty: 'nested' } },
+      });
+      expect(validated.getForm().valid).toBe(true);
+
+      (validated.getForm().get('profile.city') as FormControl).setValue('ab', {
+        onlySelf: true,
+        emitEvent: false,
+      });
+
+      expect(validated.getForm().get('profile.city')?.invalid).toBe(true);
+      expect(validated.getForm().get('profile')?.valid).toBe(true);
+      expect(validated.getForm().valid).toBe(true);
+
+      const result = validated.submit();
+
+      expect(validated.getForm().get('profile')?.invalid).toBe(true);
+      expect(validated.getForm().invalid).toBe(true);
+      expect(result).toEqual({
+        status: FormSubmitStatus.Invalid,
+        errors: [{ controlId: 'profile.city', error: createError('minLength', 'Too short.') }],
+      });
     });
 
     it('should emit a form submitted event', async () => {

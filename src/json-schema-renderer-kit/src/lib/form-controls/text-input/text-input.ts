@@ -1,11 +1,5 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  signal,
-  untracked,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractCustomFormControl,
   FormControlEventType,
@@ -58,7 +52,7 @@ export class TextInput extends AbstractCustomFormControl {
   protected readonly isNumberInput = computed(() => this.inputType() === TextInputType.Number);
   private readonly isBlurred = signal(ControlBlurred);
   protected readonly isInvalid = computed(() => {
-    this.controlEvent();
+    this.controlSynced();
     return (
       this.isBlurred() &&
       this.formDataApi.isTouched(this.uiElement().controlId) &&
@@ -66,7 +60,7 @@ export class TextInput extends AbstractCustomFormControl {
     );
   });
   protected readonly isControlDisabled = computed(() => {
-    this.controlEvent();
+    this.controlSynced();
     return this.formDataApi.isDisabled(this.uiElement().controlId);
   });
   protected readonly displayValue = computed(() => {
@@ -86,16 +80,14 @@ export class TextInput extends AbstractCustomFormControl {
 
   constructor() {
     super();
-    effect(() => {
-      if (this.controlEvent()?.type !== FormControlEventType.FormSubmit) {
+    this.controlEvents$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
+      if (event.type !== FormControlEventType.FormSubmit) {
         return;
       }
 
-      untracked(() => {
-        const controlId = this.uiElement().controlId;
-        this.formDataApi.markAsUntouched(controlId);
-        this.formDataApi.markAsTouched(controlId);
-      });
+      const controlId = this.uiElement().controlId;
+      this.formDataApi.markAsUntouched(controlId);
+      this.formDataApi.markAsTouched(controlId);
     });
   }
 

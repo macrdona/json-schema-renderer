@@ -42,7 +42,8 @@ class TestCustomFormControl extends AbstractCustomFormControl {
   readonly exposedFormDataApi = this.formDataApi;
   readonly exposedControlErrors = this.controlErrors;
   readonly exposedControlValue = this.controlValue;
-  readonly exposedControlEvent = this.controlEvent;
+  readonly exposedControlSynced = this.controlSynced;
+  readonly exposedControlEvents$ = this.controlEvents$;
 
   enableOverrideStateManagement(): void {
     this.overrideStateManagement = true;
@@ -237,16 +238,15 @@ describe('AbstractCustomFormControlTests', () => {
       expect(fixture.componentInstance.exposedControlValue()).toBe('Ada');
     });
 
-    it('should reset controlEvent on initial sync and relay later events', () => {
+    it('should bump controlSynced on initial sync and later events', () => {
       fixture.componentRef.setInput('uiElement', buildElement());
 
       fixture.detectChanges();
-      expect(fixture.componentInstance.exposedControlEvent()).toBeNull();
+      expect(fixture.componentInstance.exposedControlSynced()).toBe(1);
 
-      const event = emitValueChange();
-      events$.next(event);
+      events$.next(emitValueChange());
 
-      expect(fixture.componentInstance.exposedControlEvent()).toEqual(event);
+      expect(fixture.componentInstance.exposedControlSynced()).toBe(2);
     });
 
     test.each([
@@ -278,14 +278,19 @@ describe('AbstractCustomFormControlTests', () => {
       expect(fixture.componentInstance.exposedControlValue()).toBe('Grace');
     });
 
-    it('should relay form submit through controlEvent', () => {
+    it('should relay form submit through controlEvents$ synchronously', () => {
       fixture.componentRef.setInput('uiElement', buildElement());
       fixture.detectChanges();
       const event = emitFormSubmit();
+      const received: FormControlEvent[] = [];
+      const subscription = fixture.componentInstance.exposedControlEvents$.subscribe((next) => {
+        received.push(next);
+      });
 
       events$.next(event);
 
-      expect(fixture.componentInstance.exposedControlEvent()).toEqual(event);
+      expect(received).toEqual([event]);
+      subscription.unsubscribe();
     });
 
     test.each([
@@ -389,13 +394,13 @@ describe('AbstractCustomFormControlTests', () => {
       expect(fixture.componentInstance.exposedControlErrors()).toEqual([]);
     });
 
-    it('should not relay control events when override state management is enabled', () => {
+    it('should not bump controlSynced when override state management is enabled', () => {
       fixture.componentInstance.enableOverrideStateManagement();
       fixture.componentRef.setInput('uiElement', buildElement());
 
       fixture.detectChanges();
 
-      expect(fixture.componentInstance.exposedControlEvent()).toBeNull();
+      expect(fixture.componentInstance.exposedControlSynced()).toBe(0);
     });
 
     it('should ignore control events when override state management is enabled', () => {

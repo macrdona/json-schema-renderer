@@ -259,8 +259,7 @@ describe('EditableTableTests', () => {
     input.value = 'Pen';
     input.dispatchEvent(new Event('input'));
 
-    expect(formDataApi.markAsDirty).toHaveBeenCalledWith(`${controlId}.0.item`, true);
-    expect(formDataApi.markAsDirty).toHaveBeenCalledWith(controlId, true);
+    expect(formDataApi.markAsDirty).toHaveBeenCalledWith(`${controlId}.0.item`);
     expect(formDataApi.updateValue).toHaveBeenCalledWith(`${controlId}.0.item`, 'Pen');
   });
 
@@ -736,5 +735,50 @@ describe('EditableTableTests', () => {
 
     expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(true);
     expect(cellMessages(`${controlId}-item-0`)).toEqual(['Item is required.']);
+  });
+
+  it('should keep cell validation state aligned after an external row removal', () => {
+    const required = buildError('required', 'Item is required.');
+    render({
+      rows: [{ item: 'Notebook' }, { item: '', itemErrors: [required] }],
+    });
+
+    blur(`${controlId}-item-1`);
+    expect(query(`#${controlId}-item-1`)?.classList.contains('is-invalid')).toBe(true);
+
+    rows = rows.filter((_, index) => index !== 0);
+    invalidIds.delete(cellId(1, 'item'));
+    invalidIds.add(cellId(0, 'item'));
+    errorsById.delete(cellId(1, 'item'));
+    errorsById.set(cellId(0, 'item'), [required]);
+    if (touchedIds.has(cellId(1, 'item'))) {
+      touchedIds.delete(cellId(1, 'item'));
+      touchedIds.add(cellId(0, 'item'));
+    }
+
+    events$.next({ type: FormControlEventType.ValueChange, value: rows });
+    fixture.detectChanges();
+
+    expect(bodyRows().length).toBe(1);
+    expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(true);
+    expect(cellMessages(`${controlId}-item-0`)).toEqual(['Item is required.']);
+  });
+
+  it('should clear cell state when the array is cleared externally', () => {
+    render({
+      rows: [{ item: '', itemErrors: [buildError('required', 'Item is required.')] }],
+    });
+    blur(`${controlId}-item-0`);
+    expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(true);
+
+    rows = [];
+    invalidIds.clear();
+    touchedIds.clear();
+    errorsById.clear();
+    events$.next({ type: FormControlEventType.ValueChange, value: rows });
+    fixture.detectChanges();
+
+    expect(bodyRows().length).toBe(0);
+    expect(query(`#${controlId}-item-0`)).toBeNull();
   });
 });

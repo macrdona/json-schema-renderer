@@ -6,6 +6,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractCustomFormControl,
   CustomValidationError,
@@ -82,7 +83,7 @@ export class EditableTable extends AbstractCustomFormControl {
     readString(this.uiElement().options, 'caption', 'Sample rows. Edit any cell.'),
   );
   protected readonly isControlDisabled = computed(() => {
-    this.controlEvent();
+    this.controlSynced();
     return this.formDataApi.isDisabled(this.uiElement().controlId);
   });
   protected readonly rows = computed(() => {
@@ -91,8 +92,9 @@ export class EditableTable extends AbstractCustomFormControl {
   });
   private readonly cellViews = signal<readonly CellStates[]>([]);
   private readonly cellBlurred = signal<readonly CellBlurredStates[]>([]);
+  private rowSnapshot: unknown[] = [];
   protected readonly rowViews = computed(() => {
-    this.controlEvent();
+    this.controlSynced();
     const views = this.cellViews();
     const showTouchedCells =
       this.formDataApi.isTouched(this.uiElement().controlId) && this.areAllCellsTouched();
@@ -123,19 +125,28 @@ export class EditableTable extends AbstractCustomFormControl {
     ),
   );
   protected readonly tableErrors = computed(() => {
-    this.controlEvent();
+    this.controlSynced();
     return this.resolveTableErrors();
   });
   protected readonly isTableInvalid = computed(() => this.tableErrors().length > 0);
 
   constructor() {
     super();
-    effect(() => {
-      if (this.controlEvent()?.type !== FormControlEventType.FormSubmit) {
+    this.controlEvents$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
+      if (event.type === FormControlEventType.ValueChange) {
+        this.reconcileCellState(this.rows());
+      }
+
+      if (event.type !== FormControlEventType.FormSubmit) {
         return;
       }
 
-      untracked(() => this.markControlsTouchedOnSubmit());
+      this.markControlsTouchedOnSubmit();
+    });
+
+    effect(() => {
+      const currentRows = this.rows();
+      untracked(() => this.reconcileCellState(currentRows));
     });
   }
 
@@ -150,8 +161,6 @@ export class EditableTable extends AbstractCustomFormControl {
     const controlId = this.uiElement().controlId;
     this.formDataApi.markAsDirty(controlId);
     this.formDataApi.removeArrayValue(controlId, index);
-    this.cellViews.update((views) => views.filter((_, rowIndex) => rowIndex !== index));
-    this.cellBlurred.update((states) => states.filter((_, rowIndex) => rowIndex !== index));
     this.syncTableTouched();
   }
 
@@ -176,8 +185,7 @@ export class EditableTable extends AbstractCustomFormControl {
   }
 
   private markCellDirty(controlId: string): void {
-    this.formDataApi.markAsDirty(controlId, true);
-    this.formDataApi.markAsDirty(this.uiElement().controlId, true);
+    this.formDataApi.markAsDirty(controlId);
   }
 
   private markControlsTouchedOnSubmit(): void {
@@ -234,6 +242,67 @@ export class EditableTable extends AbstractCustomFormControl {
     }
 
     this.formDataApi.markAsTouched(this.uiElement().controlId, true);
+  }
+
+  private reconcileCellState(currentRows: unknown[]): void {
+    const previous = this.rowSnapshot;
+    if (previous.length === currentRows.length) {
+      this.rowSnapshot = currentRows.slice();
+      return;
+    }
+
+    if (currentRows.length === 0) {
+      this.cellViews.set([]);
+      this.cellBlurred.set([]);
+      this.rowSnapshot = [];
+      return;
+    }
+
+    if (currentRows.length > previous.length) {
+      this.rowSnapshot = currentRows.slice();
+      return;
+    }
+
+    const keptIndices = this.matchKeptRowIndices(previous, currentRows);
+    this.cellViews.update((views) => keptIndices.map((index) => views[index] ?? EmptyCellStates));
+    this.cellBlurred.update((states) =>
+      keptIndices.map((index) => states[index] ?? EmptyCellBlurredStates),
+    );
+    this.rowSnapshot = currentRows.slice();
+  }
+
+  private matchKeptRowIndices(previous: unknown[], current: unknown[]): number[] {
+    const kept: number[] = [];
+    let previousIndex = 0;
+    for (const row of current) {
+      while (previousIndex < previous.length && !this.areRowsEqual(previous[previousIndex], row)) {
+        previousIndex += 1;
+      }
+
+      if (previousIndex >= previous.length) {
+        break;
+      }
+
+      kept.push(previousIndex);
+      previousIndex += 1;
+    }
+
+    return kept;
+  }
+
+  private areRowsEqual(left: unknown, right: unknown): boolean {
+    if (left === right) {
+      return true;
+    }
+
+    if (!this.isPlainObject(left) || !this.isPlainObject(right)) {
+      return left === right;
+    }
+
+    return (
+      left[ItemProperty.Item] === right[ItemProperty.Item] &&
+      left[ItemProperty.Quantity] === right[ItemProperty.Quantity]
+    );
   }
 
   private cellBlurredStates(): CellBlurredStates[] {

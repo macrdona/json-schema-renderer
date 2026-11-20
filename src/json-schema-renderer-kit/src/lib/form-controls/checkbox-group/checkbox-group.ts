@@ -1,11 +1,5 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  signal,
-  untracked,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractCustomFormControl,
   CustomValidationError,
@@ -54,7 +48,7 @@ export class CheckboxGroup extends AbstractCustomFormControl {
     readStringArray(this.uiElement().options, 'choices', DEFAULT_CHOICES),
   );
   protected readonly isControlDisabled = computed(() => {
-    this.controlEvent();
+    this.controlSynced();
     return this.formDataApi.isDisabled(this.uiElement().controlId);
   });
   protected readonly selected = computed(() => {
@@ -69,7 +63,7 @@ export class CheckboxGroup extends AbstractCustomFormControl {
     this.blurredStates().every((blurred) => blurred),
   );
   protected readonly groupErrors = computed(() => {
-    this.controlEvent();
+    this.controlSynced();
     return this.resolveGroupErrors();
   });
   protected readonly isGroupInvalid = computed(() => this.groupErrors().length > 0);
@@ -86,16 +80,14 @@ export class CheckboxGroup extends AbstractCustomFormControl {
 
   constructor() {
     super();
-    effect(() => {
-      if (this.controlEvent()?.type !== FormControlEventType.FormSubmit) {
+    this.controlEvents$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
+      if (event.type !== FormControlEventType.FormSubmit) {
         return;
       }
 
-      untracked(() => {
-        const controlId = this.uiElement().controlId;
-        this.formDataApi.markAsUntouched(controlId);
-        this.formDataApi.markAsTouched(controlId);
-      });
+      const controlId = this.uiElement().controlId;
+      this.formDataApi.markAsUntouched(controlId);
+      this.formDataApi.markAsTouched(controlId);
     });
   }
 
