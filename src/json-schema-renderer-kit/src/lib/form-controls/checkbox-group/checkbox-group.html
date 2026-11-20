@@ -1,25 +1,27 @@
 <fieldset class="mb-3" [attr.aria-describedby]="describedBy()">
-  <legend class="form-label">{{ label() }}</legend>
-  @for (choice of choices(); track $index) {
+  <legend class="form-label">{{ label() | translate: languageCode() }}</legend>
+  @for (choice of choices(); track choice.value) {
     <div class="form-check">
       <input
-        [id]="groupId() + '-' + $index"
+        [id]="controlId() + '-' + $index"
         class="form-check-input"
         type="checkbox"
-        [class.is-invalid]="isGroupInvalid()"
-        [attr.name]="groupId()"
-        [attr.value]="choice"
-        [checked]="isSelected(choice)"
+        [class.is-invalid]="isInvalid()"
+        [attr.name]="controlId()"
+        [attr.value]="choice.value"
+        [checked]="isSelected(choice.value)"
         [disabled]="isControlDisabled()"
-        [attr.aria-invalid]="isGroupInvalid() ? true : null"
-        (change)="onChange(choice, $event)"
-        (focus)="onFocus($index)"
-        (blur)="onBlur($index)"
+        [attr.aria-invalid]="isInvalid() ? true : null"
+        (change)="onChange(choice.value, $event)"
+        (focus)="onFocus()"
+        (blur)="onBlur()"
       />
-      <label class="form-check-label" [attr.for]="groupId() + '-' + $index">{{ choice }}</label>
-      @if ($last && isGroupInvalid()) {
+      <label class="form-check-label" [attr.for]="controlId() + '-' + $index">{{
+        choice.label | translate: languageCode()
+      }}</label>
+      @if ($last && isInvalid()) {
         <div [id]="errorId()" class="invalid-feedback">
-          @for (error of groupErrors(); track error.type) {
+          @for (error of controlErrors(); track error.type) {
             <div>{{ error.message | translate: languageCode() }}</div>
           }
         </div>
@@ -27,6 +29,6 @@
     </div>
   }
   @if (helpText()) {
-    <div [id]="helpId()" class="form-text">{{ helpText() }}</div>
+    <div [id]="helpId()" class="form-text">{{ helpText() | translate: languageCode() }}</div>
   }
 </fieldset>

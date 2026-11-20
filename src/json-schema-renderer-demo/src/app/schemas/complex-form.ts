@@ -2,8 +2,19 @@ import {
   ElementType,
   FormDefinition,
   JsonSchemaType,
+  TranslatableType,
   UiSchema,
 } from '@macrdona/json-schema-renderer-core';
+
+const translationKey = (translation: string) => ({
+  type: TranslatableType.TranslationKey,
+  translation,
+});
+
+const choice = (value: string) => ({
+  value,
+  label: translationKey(value),
+});
 
 const PlanChoice = {
   Starter: 'Starter',
@@ -48,8 +59,8 @@ export const complexFormDefinition: FormDefinition = {
         items: {
           type: JsonSchemaType.Object,
           properties: {
-            item: { type: JsonSchemaType.String },
-            quantity: { type: JsonSchemaType.Integer },
+            item: { type: JsonSchemaType.String, title: 'Item' },
+            quantity: { type: JsonSchemaType.Integer, title: 'Qty', default: 1 },
           },
         },
       },
@@ -63,13 +74,13 @@ export const complexFormDefinition: FormDefinition = {
       {
         elementType: ElementType.Content,
         contentSelector: 'headings',
-        options: { level: 2, text: 'Account intake' },
+        options: { level: 2, text: translationKey('Account intake') },
       },
       {
         elementType: ElementType.Content,
         contentSelector: 'paragraph',
         options: {
-          text: 'A nested layout that exercises every kit edit control.',
+          text: translationKey('A nested layout that exercises every kit edit control.'),
         },
       },
       {
@@ -77,8 +88,8 @@ export const complexFormDefinition: FormDefinition = {
         contentSelector: 'banner',
         options: {
           variant: 'info',
-          title: 'Demo form',
-          message: 'Use this page to inspect empty or partially filled values.',
+          title: translationKey('Demo form'),
+          message: translationKey('Use this page to inspect empty or partially filled values.'),
         },
       },
       {
@@ -88,7 +99,7 @@ export const complexFormDefinition: FormDefinition = {
           {
             elementType: ElementType.Content,
             contentSelector: 'headings',
-            options: { level: 3, text: 'Personal details' },
+            options: { level: 3, text: translationKey('Personal details') },
           },
           {
             elementType: ElementType.Layout,
@@ -98,13 +109,13 @@ export const complexFormDefinition: FormDefinition = {
                 elementType: ElementType.Control,
                 controlId: 'firstName',
                 controlSelector: 'text-input',
-                options: { label: 'First name' },
+                options: { label: translationKey('First name') },
               },
               {
                 elementType: ElementType.Control,
                 controlId: 'lastName',
                 controlSelector: 'text-input',
-                options: { label: 'Last name' },
+                options: { label: translationKey('Last name') },
               },
             ],
           },
@@ -117,15 +128,15 @@ export const complexFormDefinition: FormDefinition = {
                 controlId: 'email',
                 controlSelector: 'text-input',
                 options: {
-                  label: 'Email address',
-                  helpText: 'We only use it to send receipts.',
+                  label: translationKey('Email address'),
+                  helpText: translationKey('We only use it to send receipts.'),
                 },
               },
               {
                 elementType: ElementType.Control,
                 controlId: 'organization',
                 controlSelector: 'text-input',
-                options: { label: 'Organization' },
+                options: { label: translationKey('Organization') },
               },
             ],
           },
@@ -133,7 +144,10 @@ export const complexFormDefinition: FormDefinition = {
             elementType: ElementType.Control,
             controlId: 'jobTitle',
             controlSelector: 'text-input',
-            options: { label: 'Job title', placeholder: 'Optional role' },
+            options: {
+              label: translationKey('Job title'),
+              placeholder: translationKey('Optional role'),
+            },
           },
         ],
       },
@@ -144,7 +158,7 @@ export const complexFormDefinition: FormDefinition = {
           {
             elementType: ElementType.Content,
             contentSelector: 'headings',
-            options: { level: 3, text: 'Preferences' },
+            options: { level: 3, text: translationKey('Preferences') },
           },
           {
             elementType: ElementType.Layout,
@@ -155,8 +169,8 @@ export const complexFormDefinition: FormDefinition = {
                 controlId: 'plan',
                 controlSelector: 'radio-group',
                 options: {
-                  label: 'Plan',
-                  choices: Object.values(PlanChoice),
+                  label: translationKey('Plan'),
+                  choices: Object.values(PlanChoice).map(choice),
                 },
               },
               {
@@ -164,8 +178,8 @@ export const complexFormDefinition: FormDefinition = {
                 controlId: 'topics',
                 controlSelector: 'checkbox-group',
                 options: {
-                  label: 'Notify me about',
-                  choices: Object.values(TopicChoice),
+                  label: translationKey('Notify me about'),
+                  choices: Object.values(TopicChoice).map(choice),
                 },
               },
             ],
@@ -179,15 +193,15 @@ export const complexFormDefinition: FormDefinition = {
                 controlId: 'country',
                 controlSelector: 'dropdown',
                 options: {
-                  label: 'Country',
-                  choices: Object.values(CountryChoice),
+                  label: translationKey('Country'),
+                  choices: Object.values(CountryChoice).map(choice),
                 },
               },
               {
                 elementType: ElementType.Control,
                 controlId: 'subscribe',
                 controlSelector: 'checkbox',
-                options: { label: 'Email me product updates' },
+                options: { label: translationKey('Email me product updates') },
               },
             ],
           },
@@ -200,32 +214,39 @@ export const complexFormDefinition: FormDefinition = {
           {
             elementType: ElementType.Content,
             contentSelector: 'headings',
-            options: { level: 3, text: 'Line items' },
+            options: { level: 3, text: translationKey('Line items') },
           },
           {
             elementType: ElementType.Control,
             controlId: 'items',
             controlSelector: 'editable-table',
-            options: { caption: 'Add products or services for this account.' },
+            options: { caption: translationKey('Add products or services for this account.') },
           },
         ],
       },
       {
         elementType: ElementType.Content,
         contentSelector: 'headings',
-        options: { level: 3, text: 'Before you submit' },
+        options: { level: 3, text: translationKey('Before you submit') },
       },
       {
         elementType: ElementType.Content,
         contentSelector: 'bullet-list',
         options: {
-          items: ['Review your details', 'Confirm the plan', 'Add at least one line item'],
+          items: [
+            translationKey('Review your details'),
+            translationKey('Confirm the plan'),
+            translationKey('Add at least one line item'),
+          ],
         },
       },
       {
         elementType: ElementType.Content,
         contentSelector: 'status-icon',
-        options: { kind: 'success', message: 'Draft changes stay on this page only.' },
+        options: {
+          kind: 'success',
+          message: translationKey('Draft changes stay on this page only.'),
+        },
       },
     ] satisfies UiSchema[],
   },

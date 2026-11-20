@@ -5,6 +5,7 @@ import { EmptyFormPage } from './pages/empty-form/empty-form';
 import { FormValidationPage } from './pages/form-validation/form-validation';
 import { LandingPage } from './pages/landing/landing';
 import { PartialFormPage } from './pages/partial-form/partial-form';
+import { TranslationsPage } from './pages/translations/translations';
 import { ViewFormTogglePage } from './pages/view-form-toggle/view-form-toggle';
 
 export const routes: Routes = [
@@ -14,5 +15,6 @@ export const routes: Routes = [
   { path: DemoRoute.PartialForm, component: PartialFormPage },
   { path: DemoRoute.ControlActions, component: ControlActionsPage },
   { path: DemoRoute.FormValidation, component: FormValidationPage },
+  { path: DemoRoute.Translations, component: TranslationsPage },
   { path: '**', redirectTo: DemoRoute.Landing },
 ];

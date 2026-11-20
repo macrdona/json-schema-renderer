@@ -1,6 +1,6 @@
 <div class="form-check mb-3">
   <input
-    [id]="inputId()"
+    [id]="controlId()"
     class="form-check-input"
     type="checkbox"
     [class.is-invalid]="isInvalid()"
@@ -12,9 +12,11 @@
     [attr.aria-describedby]="describedBy()"
     [attr.aria-invalid]="isInvalid() ? true : null"
   />
-  <label class="form-check-label" [attr.for]="inputId()">{{ label() }}</label>
+  <label class="form-check-label" [attr.for]="controlId()">{{
+    label() | translate: languageCode()
+  }}</label>
   @if (helpText()) {
-    <div [id]="helpId()" class="form-text mt-0">{{ helpText() }}</div>
+    <div [id]="helpId()" class="form-text mt-0">{{ helpText() | translate: languageCode() }}</div>
   }
   @if (isInvalid()) {
     <div [id]="errorId()" class="invalid-feedback">

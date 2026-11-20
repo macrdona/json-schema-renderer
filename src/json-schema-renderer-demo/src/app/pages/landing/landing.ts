@@ -36,8 +36,13 @@ export class LandingPage {
     },
     {
       title: DemoNavLabel.FormValidation,
-      description: 'Exercise kit validators and inspect form submit results.',
+      description: 'Exercise kit validators, external errors, and inspect form submit results.',
       path: DemoRoutePath.FormValidation,
+    },
+    {
+      title: DemoNavLabel.Translations,
+      description: 'Switch language to showcase localized kit validator messages.',
+      path: DemoRoutePath.Translations,
     },
   ] as const;
 }

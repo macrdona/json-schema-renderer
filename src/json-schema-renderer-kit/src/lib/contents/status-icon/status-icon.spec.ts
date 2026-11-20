@@ -5,6 +5,7 @@ import {
   ElementType,
   SchemaApi,
   SystemConfigurationApi,
+  TranslatableType,
 } from '@macrdona/json-schema-renderer-core';
 import { type Mocked, vi } from 'vitest';
 import { StatusKind } from '../../shared';
@@ -14,6 +15,11 @@ describe('StatusIconTests', () => {
   let fixture: ComponentFixture<StatusIcon>;
   let schemaApi: Mocked<SchemaApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
+
+  const translationKey = (translation: string) => ({
+    type: TranslatableType.TranslationKey,
+    translation,
+  });
 
   const textClasses = ['text-info', 'text-warning', 'text-success', 'text-danger'];
 
@@ -82,9 +88,26 @@ describe('StatusIconTests', () => {
   );
 
   it('should render the message', () => {
-    render({ kind: StatusKind.Success, message: 'Saved successfully' });
+    render({ kind: StatusKind.Success, message: translationKey('Saved successfully') });
 
     expect(query('.status-msg span')?.textContent).toBe('Saved successfully');
+  });
+
+  it('should translate the message using the current language', () => {
+    systemConfigurationApi.getLanguageCode.mockReturnValue('es');
+    render({
+      message: {
+        type: TranslatableType.TranslationObject,
+        translation: {
+          en: 'Draft changes stay on this page only.',
+          es: 'Los cambios en borrador permanecen solo en esta página.',
+        },
+      },
+    });
+
+    expect(query('.status-msg span')?.textContent).toBe(
+      'Los cambios en borrador permanecen solo en esta página.',
+    );
   });
 
   test.each([{ message: 5 }, { message: null }, { message: ['a'] }])(
@@ -97,7 +120,7 @@ describe('StatusIconTests', () => {
   );
 
   it('should render a decorative glyph next to the message', () => {
-    render({ kind: StatusKind.Error, message: 'Failed' });
+    render({ kind: StatusKind.Error, message: translationKey('Failed') });
 
     const glyph = query('.status-msg svg');
     expect(glyph?.getAttribute('aria-hidden')).toBe('true');

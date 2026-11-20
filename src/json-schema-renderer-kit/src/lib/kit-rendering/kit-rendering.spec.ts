@@ -9,6 +9,7 @@ import {
   LogLevel,
   SchemaValidationError,
   SystemConfiguration,
+  TranslatableType,
   UiSchema,
   ViewDefinition,
 } from '@macrdona/json-schema-renderer-core';
@@ -33,8 +34,8 @@ const jsonSchema = {
       items: {
         type: JsonSchemaType.Object,
         properties: {
-          item: { type: JsonSchemaType.String },
-          quantity: { type: JsonSchemaType.Integer },
+          item: { type: JsonSchemaType.String, title: 'Item' },
+          quantity: { type: JsonSchemaType.Integer, title: 'Qty', default: 1 },
         },
       },
     },
@@ -72,6 +73,11 @@ function control(
 ): UiSchema {
   return { elementType: ElementType.Control, controlId, controlSelector, options };
 }
+
+const translationKey = (translation: string) => ({
+  type: TranslatableType.TranslationKey,
+  translation,
+});
 
 @Component({
   selector: 'jsr-form-host',
@@ -131,11 +137,15 @@ describe('KitRenderingTests', () => {
   it('should render layouts and contents with their options', () => {
     const fixture = renderForm(
       column([
-        content('headings', { level: 3, text: 'Title' }),
-        content('paragraph', { text: 'Body' }),
+        content('headings', { level: 3, text: translationKey('Title') }),
+        content('paragraph', { text: translationKey('Body') }),
         content('bullet-list'),
-        content('banner', { variant: 'warning', title: 'Careful', message: 'Details' }),
-        content('status-icon', { kind: 'success', message: 'Saved' }),
+        content('banner', {
+          variant: 'warning',
+          title: translationKey('Careful'),
+          message: translationKey('Details'),
+        }),
+        content('status-icon', { kind: 'success', message: translationKey('Saved') }),
         {
           elementType: ElementType.Layout,
           layoutSelector: 'row-layout',
@@ -154,7 +164,7 @@ describe('KitRenderingTests', () => {
   });
 
   it('should default the heading level to 2', () => {
-    const fixture = renderForm(column([content('headings', { text: 'Default' })]));
+    const fixture = renderForm(column([content('headings', { text: translationKey('Default') })]));
 
     expect(element(fixture).querySelector('h2')?.textContent).toBe('Default');
   });
@@ -162,8 +172,11 @@ describe('KitRenderingTests', () => {
   it('should render every form control and signal ready', () => {
     const fixture = renderForm(
       column([
-        control('text-input', 'name', { label: 'Name', helpText: 'Help' }),
-        control('checkbox', 'agree', { label: 'Agree' }),
+        control('text-input', 'name', {
+          label: translationKey('Name'),
+          helpText: translationKey('Help'),
+        }),
+        control('checkbox', 'agree', { label: translationKey('Agree') }),
         control('radio-group', 'plan'),
         control('checkbox-group', 'topics'),
         control('dropdown', 'country'),
@@ -185,8 +198,8 @@ describe('KitRenderingTests', () => {
   it('should render empty form controls when form data is absent', () => {
     const fixture = renderForm(
       column([
-        control('text-input', 'name', { label: 'Name' }),
-        control('checkbox', 'agree', { label: 'Agree' }),
+        control('text-input', 'name', { label: translationKey('Name') }),
+        control('checkbox', 'agree', { label: translationKey('Agree') }),
         control('editable-table', 'items'),
       ]),
     );
@@ -216,8 +229,8 @@ describe('KitRenderingTests', () => {
   it('should bind partial form data into form controls', () => {
     const fixture = renderForm(
       column([
-        control('text-input', 'name', { label: 'Name' }),
-        control('checkbox', 'agree', { label: 'Agree' }),
+        control('text-input', 'name', { label: translationKey('Name') }),
+        control('checkbox', 'agree', { label: translationKey('Agree') }),
         control('radio-group', 'plan'),
         control('checkbox-group', 'topics'),
         control('dropdown', 'country'),

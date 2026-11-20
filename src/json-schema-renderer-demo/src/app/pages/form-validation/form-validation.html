@@ -1,7 +1,8 @@
 <section aria-labelledby="form-validation-heading">
   <h1 id="form-validation-heading" class="h3 mb-2">{{ DemoPageTitle.FormValidation }}</h1>
   <p class="text-body-secondary mb-3">
-    Submit to exercise kit validators and inspect the form submit result.
+    Submit to exercise kit validators and inspect the form submit result. Apply external errors to
+    showcase server-side validation feedback.
   </p>
   <p class="small text-body-secondary" role="status" data-testid="form-validation-ready">
     Form state:
@@ -34,6 +35,24 @@
     >
       {{ SubmitActionLabel.LoadEmpty }}
     </button>
+    <button
+      type="button"
+      class="btn btn-outline-warning"
+      data-testid="form-validation-apply-external"
+      [disabled]="!isReady()"
+      (click)="applyExternalErrors()"
+    >
+      {{ SubmitActionLabel.ApplyExternalErrors }}
+    </button>
+    <button
+      type="button"
+      class="btn btn-outline-secondary"
+      data-testid="form-validation-clear-external"
+      [disabled]="!isReady() || externalErrors() === null"
+      (click)="clearExternalErrors()"
+    >
+      {{ SubmitActionLabel.ClearExternalErrors }}
+    </button>
   </div>
 
   @if (submitResult(); as result) {
@@ -58,6 +77,7 @@
       [formDefinition]="formDefinition"
       [systemConfiguration]="systemConfiguration"
       [formData]="formData()"
+      [externalErrors]="externalErrors()"
       (formReady)="onFormReady()"
     />
   }

@@ -5,6 +5,7 @@ import {
   ElementType,
   SchemaApi,
   SystemConfigurationApi,
+  TranslatableType,
 } from '@macrdona/json-schema-renderer-core';
 import { type Mocked, vi } from 'vitest';
 import { Paragraph } from './paragraph';
@@ -13,6 +14,11 @@ describe('ParagraphTests', () => {
   let fixture: ComponentFixture<Paragraph>;
   let schemaApi: Mocked<SchemaApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
+
+  const translationKey = (translation: string) => ({
+    type: TranslatableType.TranslationKey,
+    translation,
+  });
 
   const render = (options?: Record<string, unknown>): void => {
     const element: ContentElement = {
@@ -60,13 +66,25 @@ describe('ParagraphTests', () => {
   });
 
   it('should render the custom text', () => {
-    render({ text: 'Hello world' });
+    render({ text: translationKey('Hello world') });
 
     expect(paragraphs()[0].textContent).toBe('Hello world');
   });
 
-  it('should render an empty paragraph when the text is an empty string', () => {
-    render({ text: '' });
+  it('should translate a TranslationObject using the current language', () => {
+    systemConfigurationApi.getLanguageCode.mockReturnValue('es');
+    render({
+      text: {
+        type: TranslatableType.TranslationObject,
+        translation: { en: 'Help text', es: 'Texto de ayuda' },
+      },
+    });
+
+    expect(paragraphs()[0].textContent).toBe('Texto de ayuda');
+  });
+
+  it('should render an empty paragraph when the translation is an empty string', () => {
+    render({ text: translationKey('') });
 
     expect(paragraphs()[0].textContent).toBe('');
   });

@@ -1,9 +1,12 @@
 export { Banner, BannerVariant, BulletList, Headings, Paragraph, StatusIcon } from './contents';
 export {
+  AbstractKitSimpleFormControl,
+  AbstractKitFormControl,
   Checkbox,
   CheckboxGroup,
   Dropdown,
   EditableTable,
+  KitFormControlOption,
   RadioGroup,
   TextInput,
   TextInputType,

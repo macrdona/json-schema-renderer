@@ -3,13 +3,25 @@ import {
   AbstractCustomContent,
   JsonSchema,
   JsonSchemaType,
+  TranslatePipe,
+  TranslatableType,
+  type Translatable,
 } from '@macrdona/json-schema-renderer-core';
-import { readStringArray } from '../../shared';
+import { readTranslatableArray, TranslatableOptionSchema } from '../../shared';
 
-const DEFAULT_ITEMS: readonly string[] = ['Option 1', 'Option 2'];
+const ItemsOption = 'items';
+const DefaultItem = {
+  Option1: 'Option 1',
+  Option2: 'Option 2',
+} as const;
+const DEFAULT_ITEMS: readonly Translatable[] = [
+  { type: TranslatableType.TranslationKey, translation: DefaultItem.Option1 },
+  { type: TranslatableType.TranslationKey, translation: DefaultItem.Option2 },
+];
 
 @Component({
   selector: 'jsr-bullet-list',
+  imports: [TranslatePipe],
   templateUrl: './bullet-list.html',
   styleUrl: './bullet-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -19,12 +31,19 @@ export class BulletList extends AbstractCustomContent {
 
   readonly optionsSchema: JsonSchema = {
     type: JsonSchemaType.Object,
-    properties: {
-      items: { type: JsonSchemaType.Array, items: { type: JsonSchemaType.String } },
-    },
+    allOf: [
+      {
+        properties: {
+          items: {
+            type: JsonSchemaType.Array,
+            items: TranslatableOptionSchema,
+          },
+        },
+      },
+    ],
   };
 
   protected readonly items = computed(() =>
-    readStringArray(this.uiElement().options, 'items', DEFAULT_ITEMS),
+    readTranslatableArray(this.uiElement().options, ItemsOption, DEFAULT_ITEMS),
   );
 }

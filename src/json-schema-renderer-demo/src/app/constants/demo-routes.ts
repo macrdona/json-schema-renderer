@@ -5,6 +5,7 @@ export const DemoRoute = {
   PartialForm: 'partial-form',
   ControlActions: 'control-actions',
   FormValidation: 'form-validation',
+  Translations: 'translations',
 } as const;
 
 export type DemoRoute = (typeof DemoRoute)[keyof typeof DemoRoute];
@@ -16,6 +17,7 @@ export const DemoRoutePath = {
   PartialForm: `/${DemoRoute.PartialForm}`,
   ControlActions: `/${DemoRoute.ControlActions}`,
   FormValidation: `/${DemoRoute.FormValidation}`,
+  Translations: `/${DemoRoute.Translations}`,
 } as const;
 
 export const DemoPageTitle = {
@@ -26,6 +28,7 @@ export const DemoPageTitle = {
   PartialForm: 'Partial form',
   ControlActions: 'Control actions',
   FormValidation: 'Form validation',
+  Translations: 'Translations',
 } as const;
 
 export const DemoNavLabel = {
@@ -35,4 +38,5 @@ export const DemoNavLabel = {
   PartialForm: 'Partial form',
   ControlActions: 'Control actions',
   FormValidation: 'Form validation',
+  Translations: 'Translations',
 } as const;

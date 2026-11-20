@@ -5,6 +5,7 @@ import {
   ElementType,
   SchemaApi,
   SystemConfigurationApi,
+  TranslatableType,
 } from '@macrdona/json-schema-renderer-core';
 import { type Mocked, vi } from 'vitest';
 import { Banner, BannerVariant } from './banner';
@@ -13,6 +14,11 @@ describe('BannerTests', () => {
   let fixture: ComponentFixture<Banner>;
   let schemaApi: Mocked<SchemaApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
+
+  const translationKey = (translation: string) => ({
+    type: TranslatableType.TranslationKey,
+    translation,
+  });
 
   const glyphMarkers = {
     info: 'M10 9v5',
@@ -105,10 +111,27 @@ describe('BannerTests', () => {
   });
 
   it('should render the title and message when provided', () => {
-    render({ title: 'Careful', message: 'Details here' });
+    render({ title: translationKey('Careful'), message: translationKey('Details here') });
 
     expect(query('.alert-heading')?.textContent?.trim()).toBe('Careful');
     expect(query('.alert-body p')?.textContent?.trim()).toBe('Details here');
+  });
+
+  it('should translate title and message using the current language', () => {
+    systemConfigurationApi.getLanguageCode.mockReturnValue('es');
+    render({
+      title: {
+        type: TranslatableType.TranslationObject,
+        translation: { en: 'Translations demo', es: 'Demostración de traducciones' },
+      },
+      message: {
+        type: TranslatableType.TranslationObject,
+        translation: { en: 'Details here', es: 'Detalles aquí' },
+      },
+    });
+
+    expect(query('.alert-heading')?.textContent?.trim()).toBe('Demostración de traducciones');
+    expect(query('.alert-body p')?.textContent?.trim()).toBe('Detalles aquí');
   });
 
   test.each([
@@ -132,14 +155,14 @@ describe('BannerTests', () => {
   });
 
   it('should render only the title when the message is empty', () => {
-    render({ title: 'Heads up', message: '' });
+    render({ title: translationKey('Heads up'), message: '' });
 
     expect(query('.alert-heading')?.textContent?.trim()).toBe('Heads up');
     expect(query('.alert-body p')).toBeNull();
   });
 
   it('should render only the message when the title is empty', () => {
-    render({ title: '', message: 'Only message' });
+    render({ title: '', message: translationKey('Only message') });
 
     expect(query('.alert-heading')).toBeNull();
     expect(query('.alert-body p')?.textContent?.trim()).toBe('Only message');

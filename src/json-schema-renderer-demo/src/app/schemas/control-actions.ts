@@ -5,8 +5,19 @@ import {
   ElementType,
   FormDefinition,
   JsonSchemaType,
+  TranslatableType,
   TriggerEvent,
 } from '@macrdona/json-schema-renderer-core';
+
+const translationKey = (translation: string) => ({
+  type: TranslatableType.TranslationKey,
+  translation,
+});
+
+const choice = (value: string) => ({
+  value,
+  label: translationKey(value),
+});
 
 export const EmploymentType = {
   FullTime: 'Full time',
@@ -51,13 +62,15 @@ export const controlActionsFormDefinition: FormDefinition = {
       {
         elementType: ElementType.Content,
         contentSelector: 'headings',
-        options: { level: 2, text: 'Employment and naming' },
+        options: { level: 2, text: translationKey('Employment and naming') },
       },
       {
         elementType: ElementType.Content,
         contentSelector: 'paragraph',
         options: {
-          text: 'Exercises setValue, clearValue, copyValue, disableControl, and enableControl.',
+          text: translationKey(
+            'Exercises setValue, clearValue, copyValue, disableControl, and enableControl.',
+          ),
         },
       },
       {
@@ -65,8 +78,8 @@ export const controlActionsFormDefinition: FormDefinition = {
         controlId: 'status',
         controlSelector: 'text-input',
         options: {
-          label: 'Status',
-          helpText: 'Set to "ready" on init via setValue.',
+          label: translationKey('Status'),
+          helpText: translationKey('Set to "ready" on init via setValue.'),
         },
       },
       {
@@ -74,8 +87,8 @@ export const controlActionsFormDefinition: FormDefinition = {
         controlId: 'employmentType',
         controlSelector: 'radio-group',
         options: {
-          label: 'Employment type',
-          choices: [EmploymentType.FullTime, EmploymentType.PartTime],
+          label: translationKey('Employment type'),
+          choices: [EmploymentType.FullTime, EmploymentType.PartTime].map(choice),
         },
       },
       {
@@ -83,29 +96,29 @@ export const controlActionsFormDefinition: FormDefinition = {
         controlId: 'hoursPerWeek',
         controlSelector: 'text-input',
         options: {
-          label: 'Hours per week',
-          helpText: 'Enabled for part time; cleared and disabled otherwise.',
+          label: translationKey('Hours per week'),
+          helpText: translationKey('Enabled for part time; cleared and disabled otherwise.'),
         },
       },
       {
         elementType: ElementType.Control,
         controlId: 'usePreferredName',
         controlSelector: 'checkbox',
-        options: { label: 'Use preferred name' },
+        options: { label: translationKey('Use preferred name') },
       },
       {
         elementType: ElementType.Control,
         controlId: 'preferredName',
         controlSelector: 'text-input',
-        options: { label: 'Preferred name' },
+        options: { label: translationKey('Preferred name') },
       },
       {
         elementType: ElementType.Control,
         controlId: 'displayName',
         controlSelector: 'text-input',
         options: {
-          label: 'Display name',
-          helpText: 'Copied from preferred name when the checkbox is checked.',
+          label: translationKey('Display name'),
+          helpText: translationKey('Copied from preferred name when the checkbox is checked.'),
         },
       },
     ],

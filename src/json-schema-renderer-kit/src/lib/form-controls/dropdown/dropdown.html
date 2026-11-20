@@ -1,23 +1,35 @@
 <div class="mb-3">
-  <label [attr.for]="selectId()" class="form-label">{{ label() }}</label>
+  <label [attr.for]="controlId()" class="form-label">{{
+    label() | translate: languageCode()
+  }}</label>
   <select
-    [id]="selectId()"
+    [id]="controlId()"
     class="form-select"
     [class.is-invalid]="isInvalid()"
     [value]="selectedValue()"
     [disabled]="isControlDisabled()"
     (change)="onChange($event)"
+    (focus)="onFocus()"
     (blur)="onBlur()"
     [attr.aria-describedby]="describedBy()"
     [attr.aria-invalid]="isInvalid() ? true : null"
   >
-    <option value="" disabled [selected]="selectedValue().length === 0">{{ placeholder() }}</option>
-    @for (choice of choices(); track $index) {
-      <option [value]="choice" [selected]="selectedValue() === choice">{{ choice }}</option>
+    <option
+      value=""
+      disabled
+      [selected]="selectedValue().length === 0"
+      [textContent]="placeholder() | translate: languageCode()"
+    ></option>
+    @for (choice of choices(); track choice.value) {
+      <option
+        [value]="choice.value"
+        [selected]="selectedValue() === choice.value"
+        [textContent]="choice.label | translate: languageCode()"
+      ></option>
     }
   </select>
   @if (helpText()) {
-    <div [id]="helpId()" class="form-text">{{ helpText() }}</div>
+    <div [id]="helpId()" class="form-text">{{ helpText() | translate: languageCode() }}</div>
   }
   @if (isInvalid()) {
     <div [id]="errorId()" class="invalid-feedback">

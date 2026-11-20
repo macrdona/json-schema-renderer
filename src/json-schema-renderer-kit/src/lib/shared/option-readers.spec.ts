@@ -1,10 +1,15 @@
+import { TranslatableType } from '@macrdona/json-schema-renderer-core';
 import {
   type ElementOptions,
+  readChoiceArray,
   readEnum,
   readInteger,
   readOptionalString,
+  readOptionalTranslatable,
   readString,
   readStringArray,
+  readTranslatable,
+  readTranslatableArray,
 } from './option-readers';
 
 describe('OptionReadersTests', () => {
@@ -38,6 +43,66 @@ describe('OptionReadersTests', () => {
       const result = readOptionalString(options, 'key');
 
       expect(result).toBe(expected);
+    });
+  });
+
+  describe('readTranslatable', () => {
+    it('should return a TranslationKey value', () => {
+      const translatable = {
+        type: TranslatableType.TranslationKey,
+        translation: 'form.label',
+      };
+
+      const result = readTranslatable({ key: translatable }, 'key', 'fallback');
+
+      expect(result).toEqual(translatable);
+    });
+
+    it('should return a TranslationObject value', () => {
+      const translatable = {
+        type: TranslatableType.TranslationObject,
+        translation: { en: 'Name', es: 'Nombre' },
+      };
+
+      const result = readTranslatable({ key: translatable }, 'key', 'fallback');
+
+      expect(result).toEqual(translatable);
+    });
+
+    it('should wrap the fallback when the value is not translatable', () => {
+      const result = readTranslatable({ key: 'value' }, 'key', 'fallback');
+
+      expect(result).toEqual({ type: TranslatableType.TranslationKey, translation: 'fallback' });
+    });
+  });
+
+  describe('readOptionalTranslatable', () => {
+    it('should return a TranslationKey value', () => {
+      const translatable = {
+        type: TranslatableType.TranslationKey,
+        translation: 'form.label',
+      };
+
+      const result = readOptionalTranslatable({ key: translatable }, 'key');
+
+      expect(result).toEqual(translatable);
+    });
+
+    it('should return a TranslationObject value', () => {
+      const translatable = {
+        type: TranslatableType.TranslationObject,
+        translation: { en: 'Name', es: 'Nombre' },
+      };
+
+      const result = readOptionalTranslatable({ key: translatable }, 'key');
+
+      expect(result).toEqual(translatable);
+    });
+
+    it('should return undefined when the value is not translatable', () => {
+      const result = readOptionalTranslatable({ key: 'value' }, 'key');
+
+      expect(result).toBeUndefined();
     });
   });
 
@@ -106,6 +171,60 @@ describe('OptionReadersTests', () => {
 
     it('should return the same fallback reference when the value is invalid', () => {
       const result = readStringArray({ key: 1 }, 'key', fallback);
+
+      expect(result).toBe(fallback);
+    });
+  });
+
+  describe('readTranslatableArray', () => {
+    const fallback = [{ type: TranslatableType.TranslationKey, translation: 'Fallback' }];
+    const item = { type: TranslatableType.TranslationKey, translation: 'Alpha' };
+
+    it('should return translatable items', () => {
+      const result = readTranslatableArray({ key: [item] }, 'key', fallback);
+
+      expect(result).toEqual([item]);
+    });
+
+    it('should return an empty array when items is empty', () => {
+      const result = readTranslatableArray({ key: [] }, 'key', fallback);
+
+      expect(result).toEqual([]);
+    });
+
+    it('should return the fallback when the value is not a translatable array', () => {
+      const result = readTranslatableArray({ key: ['Alpha'] }, 'key', fallback);
+
+      expect(result).toBe(fallback);
+    });
+  });
+
+  describe('readChoiceArray', () => {
+    const fallback = [
+      {
+        value: 'x',
+        label: { type: TranslatableType.TranslationKey, translation: 'X' },
+      },
+    ];
+    const choice = {
+      value: 'a',
+      label: { type: TranslatableType.TranslationKey, translation: 'A' },
+    };
+
+    it('should return translatable choices', () => {
+      const result = readChoiceArray({ key: [choice] }, 'key', fallback);
+
+      expect(result).toEqual([choice]);
+    });
+
+    it('should return an empty array when choices is empty', () => {
+      const result = readChoiceArray({ key: [] }, 'key', fallback);
+
+      expect(result).toEqual([]);
+    });
+
+    it('should return the fallback when the value is not a choice array', () => {
+      const result = readChoiceArray({ key: ['a'] }, 'key', fallback);
 
       expect(result).toBe(fallback);
     });

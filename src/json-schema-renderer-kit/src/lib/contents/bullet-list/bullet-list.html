@@ -1,5 +1,5 @@
 <ul>
   @for (item of items(); track $index) {
-    <li>{{ item }}</li>
+    <li>{{ item | translate: languageCode() }}</li>
   }
 </ul>

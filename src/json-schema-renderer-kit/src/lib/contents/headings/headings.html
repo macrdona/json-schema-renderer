@@ -1,20 +1,20 @@
 @switch (level()) {
   @case (1) {
-    <h1>{{ text() }}</h1>
+    <h1>{{ text() | translate: languageCode() }}</h1>
   }
   @case (3) {
-    <h3>{{ text() }}</h3>
+    <h3>{{ text() | translate: languageCode() }}</h3>
   }
   @case (4) {
-    <h4>{{ text() }}</h4>
+    <h4>{{ text() | translate: languageCode() }}</h4>
   }
   @case (5) {
-    <h5>{{ text() }}</h5>
+    <h5>{{ text() | translate: languageCode() }}</h5>
   }
   @case (6) {
-    <h6>{{ text() }}</h6>
+    <h6>{{ text() | translate: languageCode() }}</h6>
   }
   @default {
-    <h2>{{ text() }}</h2>
+    <h2>{{ text() | translate: languageCode() }}</h2>
   }
 }

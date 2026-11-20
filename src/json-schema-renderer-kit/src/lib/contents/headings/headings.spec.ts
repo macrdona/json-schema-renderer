@@ -5,6 +5,7 @@ import {
   ElementType,
   SchemaApi,
   SystemConfigurationApi,
+  TranslatableType,
 } from '@macrdona/json-schema-renderer-core';
 import { type Mocked, vi } from 'vitest';
 import { Headings } from './headings';
@@ -13,6 +14,11 @@ describe('HeadingsTests', () => {
   let fixture: ComponentFixture<Headings>;
   let schemaApi: Mocked<SchemaApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
+
+  const translationKey = (translation: string) => ({
+    type: TranslatableType.TranslationKey,
+    translation,
+  });
 
   const render = (options?: Record<string, unknown>): void => {
     const element: ContentElement = {
@@ -94,13 +100,25 @@ describe('HeadingsTests', () => {
   });
 
   it('should render the custom text', () => {
-    render({ level: 4, text: 'Custom title' });
+    render({ level: 4, text: translationKey('Custom title') });
 
     expect(query('h4')?.textContent).toBe('Custom title');
   });
 
-  it('should render an empty heading when the text is an empty string', () => {
-    render({ text: '' });
+  it('should translate a TranslationObject using the current language', () => {
+    systemConfigurationApi.getLanguageCode.mockReturnValue('es');
+    render({
+      text: {
+        type: TranslatableType.TranslationObject,
+        translation: { en: 'Contact details', es: 'Datos de contacto' },
+      },
+    });
+
+    expect(query('h2')?.textContent).toBe('Datos de contacto');
+  });
+
+  it('should render an empty heading when the translation is an empty string', () => {
+    render({ text: translationKey('') });
 
     expect(query('h2')?.textContent).toBe('');
   });

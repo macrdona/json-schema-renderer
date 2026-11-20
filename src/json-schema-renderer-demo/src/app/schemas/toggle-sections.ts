@@ -2,9 +2,20 @@ import {
   ElementType,
   FormDefinition,
   JsonSchemaType,
+  TranslatableType,
   ViewDefinition,
 } from '@macrdona/json-schema-renderer-core';
 import { ToggleSectionId, ToggleSectionTitle } from '../constants';
+
+const translationKey = (translation: string) => ({
+  type: TranslatableType.TranslationKey,
+  translation,
+});
+
+const choice = (value: string) => ({
+  value,
+  label: translationKey(value),
+});
 
 const PreferenceChoice = {
   Email: 'Email',
@@ -38,7 +49,9 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
           {
             elementType: ElementType.Content,
             contentSelector: 'paragraph',
-            options: { text: 'Read-only profile fields for the account owner.' },
+            options: {
+              text: translationKey('Read-only profile fields for the account owner.'),
+            },
           },
           {
             elementType: ElementType.Control,
@@ -74,13 +87,13 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
                 elementType: ElementType.Control,
                 controlId: 'firstName',
                 controlSelector: 'text-input',
-                options: { label: 'First name' },
+                options: { label: translationKey('First name') },
               },
               {
                 elementType: ElementType.Control,
                 controlId: 'lastName',
                 controlSelector: 'text-input',
-                options: { label: 'Last name' },
+                options: { label: translationKey('Last name') },
               },
             ],
           },
@@ -88,7 +101,7 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
             elementType: ElementType.Control,
             controlId: 'email',
             controlSelector: 'text-input',
-            options: { label: 'Email address' },
+            options: { label: translationKey('Email address') },
           },
         ],
       },
@@ -116,7 +129,9 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
           {
             elementType: ElementType.Content,
             contentSelector: 'paragraph',
-            options: { text: 'Notification preferences shown as a field card.' },
+            options: {
+              text: translationKey('Notification preferences shown as a field card.'),
+            },
           },
           {
             elementType: ElementType.Control,
@@ -148,8 +163,8 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
             controlId: 'channel',
             controlSelector: 'radio-group',
             options: {
-              label: 'Preferred channel',
-              choices: Object.values(PreferenceChoice),
+              label: translationKey('Preferred channel'),
+              choices: Object.values(PreferenceChoice).map(choice),
             },
           },
           {
@@ -157,15 +172,15 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
             controlId: 'topics',
             controlSelector: 'checkbox-group',
             options: {
-              label: 'Topics',
-              choices: ['Product updates', 'Billing', 'Security'],
+              label: translationKey('Topics'),
+              choices: ['Product updates', 'Billing', 'Security'].map(choice),
             },
           },
           {
             elementType: ElementType.Control,
             controlId: 'digest',
             controlSelector: 'checkbox',
-            options: { label: 'Send a weekly digest' },
+            options: { label: translationKey('Send a weekly digest') },
           },
         ],
       },
@@ -193,7 +208,7 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
           {
             elementType: ElementType.Content,
             contentSelector: 'paragraph',
-            options: { text: 'Read-only summary of current line items.' },
+            options: { text: translationKey('Read-only summary of current line items.') },
           },
           {
             elementType: ElementType.Control,
@@ -214,8 +229,8 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
             items: {
               type: JsonSchemaType.Object,
               properties: {
-                item: { type: JsonSchemaType.String },
-                quantity: { type: JsonSchemaType.Integer },
+                item: { type: JsonSchemaType.String, title: 'Item' },
+                quantity: { type: JsonSchemaType.Integer, title: 'Qty', default: 1 },
               },
             },
           },
@@ -230,15 +245,15 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
             controlId: 'country',
             controlSelector: 'dropdown',
             options: {
-              label: 'Ship to country',
-              choices: ['United States', 'Canada', 'United Kingdom'],
+              label: translationKey('Ship to country'),
+              choices: ['United States', 'Canada', 'United Kingdom'].map(choice),
             },
           },
           {
             elementType: ElementType.Control,
             controlId: 'items',
             controlSelector: 'editable-table',
-            options: { caption: 'Editable line items for this order.' },
+            options: { caption: translationKey('Editable line items for this order.') },
           },
         ],
       },

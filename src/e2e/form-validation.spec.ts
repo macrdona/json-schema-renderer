@@ -103,7 +103,7 @@ test.describe('Form validation', () => {
     await page.getByRole('checkbox', { name: 'I accept the terms' }).uncheck();
     await page.getByRole('checkbox', { name: 'product' }).check();
     await page.getByRole('button', { name: 'Add row' }).click();
-    await page.locator('#items-qty-0').fill('0');
+    await page.locator('#items-quantity-0').fill('0');
 
     await submit(page);
 
@@ -126,7 +126,7 @@ test.describe('Form validation', () => {
     await expectCellError(page, 'items-item-0', 'items.0.item', RequiredMessage);
     await expectCellError(
       page,
-      'items-qty-0',
+      'items-quantity-0',
       'items.0.quantity',
       'Must be greater than or equal to 1.',
     );
@@ -185,5 +185,20 @@ test.describe('Form validation', () => {
 
     await expect(page.getByTestId('form-validation-result')).toContainText('Status: VALID');
     await expect(resultBody(page)).toContainText('"status": "VALID"');
+  });
+
+  test('should showcase external validation errors on top of valid form data', async ({ page }) => {
+    await page.goto('/form-validation');
+    await ready(page);
+
+    await page.getByTestId('form-validation-load-valid').click();
+    await ready(page);
+
+    await page.getByTestId('form-validation-apply-external').click();
+
+    await expect(page.getByTestId('form-validation-result')).toContainText('Status: INVALID');
+    await expectControlError(page, 'username', 'Username is already taken.');
+    await expectControlError(page, 'email', 'Email domain is not accepted.');
+    await expect(resultBody(page)).toContainText('"type": "server"');
   });
 });

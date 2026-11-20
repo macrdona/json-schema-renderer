@@ -3,10 +3,20 @@ import {
   AbstractCustomContent,
   JsonSchema,
   JsonSchemaType,
+  TranslatePipe,
 } from '@macrdona/json-schema-renderer-core';
-import { readEnum, readString, StatusGlyph, StatusKind } from '../../shared';
+import {
+  readEnum,
+  readTranslatable,
+  StatusGlyph,
+  StatusKind,
+  TranslatableOptionSchema,
+} from '../../shared';
 
 const KINDS: readonly StatusKind[] = Object.values(StatusKind);
+const KindOption = 'kind';
+const MessageOption = 'message';
+const EmptyString = '';
 
 const TEXT_CLASS_BY_KIND: Record<StatusKind, string> = {
   [StatusKind.Info]: 'text-info',
@@ -20,7 +30,7 @@ const TEXT_CLASS_BY_KIND: Record<StatusKind, string> = {
   templateUrl: './status-icon.html',
   styleUrl: './status-icon.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [StatusGlyph],
+  imports: [StatusGlyph, TranslatePipe],
 })
 export class StatusIcon extends AbstractCustomContent {
   static readonly contentSelector = 'status-icon';
@@ -29,13 +39,21 @@ export class StatusIcon extends AbstractCustomContent {
     type: JsonSchemaType.Object,
     properties: {
       kind: { type: JsonSchemaType.String, enum: [...KINDS] },
-      message: { type: JsonSchemaType.String },
     },
+    allOf: [
+      {
+        properties: {
+          message: TranslatableOptionSchema,
+        },
+      },
+    ],
   };
 
   protected readonly kind = computed(() =>
-    readEnum(this.uiElement().options, 'kind', KINDS, StatusKind.Info),
+    readEnum(this.uiElement().options, KindOption, KINDS, StatusKind.Info),
   );
   protected readonly textClass = computed(() => TEXT_CLASS_BY_KIND[this.kind()]);
-  protected readonly message = computed(() => readString(this.uiElement().options, 'message', ''));
+  protected readonly message = computed(() =>
+    readTranslatable(this.uiElement().options, MessageOption, EmptyString),
+  );
 }

@@ -30,6 +30,11 @@ describe('TextInputTests', () => {
   const buildError = (type: string, translation: string): CustomValidationError =>
     new CustomValidationError(type, { type: TranslatableType.TranslationKey, translation });
 
+  const translationKey = (translation: string) => ({
+    type: TranslatableType.TranslationKey,
+    translation,
+  });
+
   const render = (
     config: {
       options?: Record<string, unknown>;
@@ -123,7 +128,7 @@ describe('TextInputTests', () => {
   });
 
   it('should render the label option when provided', () => {
-    render({ options: { label: 'Full name' } });
+    render({ options: { label: translationKey('Full name') } });
 
     expect(query('label')?.textContent?.trim()).toBe('Full name');
   });
@@ -156,13 +161,21 @@ describe('TextInputTests', () => {
     expect(formDataApi.clearValue).toHaveBeenCalledWith(controlId);
   });
 
+  it('should mark the control as untouched on focus', () => {
+    render();
+    const input = query<HTMLInputElement>('input') as HTMLInputElement;
+
+    input.dispatchEvent(new Event('focus'));
+
+    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(controlId);
+  });
+
   it('should mark the control as touched on blur', () => {
     render();
     const input = query<HTMLInputElement>('input') as HTMLInputElement;
 
     input.dispatchEvent(new Event('blur'));
 
-    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(controlId);
     expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
   });
 
@@ -184,7 +197,7 @@ describe('TextInputTests', () => {
   });
 
   it('should render the placeholder option when provided', () => {
-    render({ options: { placeholder: 'Type here' } });
+    render({ options: { placeholder: translationKey('Type here') } });
 
     expect(query('input')?.getAttribute('placeholder')).toBe('Type here');
   });
@@ -196,7 +209,7 @@ describe('TextInputTests', () => {
   });
 
   it('should render the help text when provided', () => {
-    render({ options: { helpText: 'Your legal name' } });
+    render({ options: { helpText: translationKey('Your legal name') } });
 
     const help = query(`#${controlId}-help`);
 
@@ -283,7 +296,6 @@ describe('TextInputTests', () => {
     events$.next({ type: FormControlEventType.FormSubmit });
     fixture.detectChanges();
 
-    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(controlId);
     expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
   });
 
@@ -301,9 +313,13 @@ describe('TextInputTests', () => {
 
   test.each([
     { helpText: undefined, invalid: false, expected: null },
-    { helpText: 'Help', invalid: false, expected: `${controlId}-help` },
+    { helpText: translationKey('Help'), invalid: false, expected: `${controlId}-help` },
     { helpText: undefined, invalid: true, expected: `${controlId}-error` },
-    { helpText: 'Help', invalid: true, expected: `${controlId}-help ${controlId}-error` },
+    {
+      helpText: translationKey('Help'),
+      invalid: true,
+      expected: `${controlId}-help ${controlId}-error`,
+    },
   ])(
     'should set aria-describedby to $expected when helpText is $helpText and invalid is $invalid',
     ({ helpText, invalid, expected }) => {
@@ -317,7 +333,7 @@ describe('TextInputTests', () => {
   );
 
   it('should validate the element options against the options schema', () => {
-    const options = { label: 'Full name' };
+    const options = { label: translationKey('Full name') };
 
     render({ options });
 
