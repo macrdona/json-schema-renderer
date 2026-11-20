@@ -1,5 +1,6 @@
 export {
   ConditionOperator,
+  ElementRegistryKind,
   FormControlEventType,
   FormControlStatuses,
   FormSubmitStatus,

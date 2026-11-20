@@ -1,4 +1,4 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import {
   FormArray,
   FormControl,
@@ -64,12 +64,13 @@ export class FormService {
     readonly CustomValidatorToken[] | null;
 
   private form: FormGroup | null = null;
+  private readonly validationSync = signal(0);
 
   // #region Form details
 
   hasControl(controlId: string): boolean {
     if (!this.schemaUtils.isValidIndexedPropertyId(controlId)) {
-      throw new JsonSchemaRendererError(InvalidControlIdMessage(controlId));
+      this.throwError(InvalidControlIdMessage(controlId));
     }
     const control = this.getForm().get(controlId);
     return control instanceof FormControl || control instanceof FormArray;
@@ -99,7 +100,7 @@ export class FormService {
   getValue(controlId: string): unknown {
     const control = this.getControl(controlId);
     if (control.disabled) {
-      return null;
+      return control instanceof FormArray ? [] : null;
     }
 
     return control.value;
@@ -133,6 +134,10 @@ export class FormService {
     return this.getControl(controlId).disabled;
   }
 
+  validationSyncCount(): number {
+    return this.validationSync();
+  }
+
   getStatus(controlId: string): FormControlStatus {
     return this.getControl(controlId).status;
   }
@@ -144,7 +149,7 @@ export class FormService {
 
   private getControl(controlId: string): FormControl | FormArray {
     if (!this.hasControl(controlId)) {
-      throw new JsonSchemaRendererError(MissingControlMessage(controlId));
+      this.throwError(MissingControlMessage(controlId));
     }
 
     return this.getForm().get(controlId) as FormControl | FormArray;
@@ -156,7 +161,7 @@ export class FormService {
       return control;
     }
 
-    throw new JsonSchemaRendererError(NotFormControlMessage(controlId));
+    this.throwError(NotFormControlMessage(controlId));
   }
 
   private getFormArray(controlId: string): FormArray {
@@ -165,12 +170,12 @@ export class FormService {
       return control;
     }
 
-    throw new JsonSchemaRendererError(NotFormArrayMessage(controlId));
+    this.throwError(NotFormArrayMessage(controlId));
   }
 
   private ensureInitialized(): void {
     if (this.form === null) {
-      throw new JsonSchemaRendererError(UninitializedMessage);
+      this.throwError(UninitializedMessage);
     }
   }
 
@@ -197,27 +202,44 @@ export class FormService {
     control.setValue(null);
   }
 
-  disable(controlId: string): void {
+  disable(controlId: string, onlySelf = false): void {
     const control = this.getControl(controlId);
+    const parent = control.parent;
+    if (parent instanceof FormArray) {
+      const index = parent.controls.indexOf(control);
+      if (index >= 0) {
+        parent.removeAt(index);
+      }
+      return;
+    }
+
     if (control instanceof FormArray) {
       control.clear();
     } else {
       control.setValue(null);
     }
 
-    control.disable();
+    control.disable({ onlySelf });
   }
 
-  enable(controlId: string): void {
-    this.getControl(controlId).enable();
+  enable(controlId: string, onlySelf = false): void {
+    this.getControl(controlId).enable({ onlySelf });
   }
 
-  markAsDirty(controlId: string): void {
-    this.getControl(controlId).markAsDirty();
+  markAsDirty(controlId: string, onlySelf = false): void {
+    this.getControl(controlId).markAsDirty({ onlySelf });
   }
 
-  markAsTouched(controlId: string): void {
-    this.getControl(controlId).markAsTouched();
+  markAsPristine(controlId: string, onlySelf = false): void {
+    this.getControl(controlId).markAsPristine({ onlySelf });
+  }
+
+  markAsTouched(controlId: string, onlySelf = false): void {
+    this.getControl(controlId).markAsTouched({ onlySelf });
+  }
+
+  markAsUntouched(controlId: string, onlySelf = false): void {
+    this.getControl(controlId).markAsUntouched({ onlySelf });
   }
 
   updateArrayValue(controlId: string, index: number, value: unknown): void {
@@ -271,7 +293,7 @@ export class FormService {
 
   private assertIndex(array: FormArray, controlId: string, index: number): void {
     if (!Number.isInteger(index) || index < 0 || index >= array.length) {
-      throw new JsonSchemaRendererError(ArrayIndexMessage(controlId, index));
+      this.throwError(ArrayIndexMessage(controlId, index));
     }
   }
 
@@ -288,18 +310,18 @@ export class FormService {
 
   initialize(data: Record<string, unknown> | null | undefined): void {
     if (this.form !== null) {
-      throw new JsonSchemaRendererError(AlreadyInitializedMessage);
+      this.throwError(AlreadyInitializedMessage);
     }
 
     const source = data ?? {};
     if (!this.isPlainObject(source)) {
-      throw new JsonSchemaRendererError(ObjectParseMessage);
+      this.throwError(ObjectParseMessage);
     }
 
     const rootSchema = this.getRootDataSchema();
     const resolved = this.schemaUtils.resolveSchema(rootSchema, rootSchema);
     if (this.schemaUtils.getPropertyType(resolved) !== JsonSchemaType.Object) {
-      throw new JsonSchemaRendererError(ObjectParseMessage);
+      this.throwError(ObjectParseMessage);
     }
 
     this.form = this.buildGroup(rootSchema, resolved, source, EmptyString);
@@ -360,7 +382,7 @@ export class FormService {
     if (itemType === JsonSchemaType.Object) {
       this.assertArrayItemIsValid(rootSchema, itemSchema);
     } else if (itemType === JsonSchemaType.Array || itemType === JsonSchemaType.Jsonb) {
-      throw new JsonSchemaRendererError(UnsupportedArrayItemsMessage);
+      this.throwError(UnsupportedArrayItemsMessage);
     }
 
     return new FormArray(
@@ -393,7 +415,7 @@ export class FormService {
       const type = this.schemaUtils.getPropertyType(resolved);
 
       if (type === JsonSchemaType.Object) {
-        throw new JsonSchemaRendererError(ArrayItemObjectDepthMessage(key));
+        this.throwError(ArrayItemObjectDepthMessage(key));
       }
 
       if (type !== JsonSchemaType.Array) {
@@ -402,7 +424,7 @@ export class FormService {
 
       const items = resolved.items;
       if (items === undefined || Array.isArray(items)) {
-        throw new JsonSchemaRendererError(ArrayItemItemsSchemaMessage(key));
+        this.throwError(ArrayItemItemsSchemaMessage(key));
       }
 
       const resolvedItems = this.schemaUtils.resolveSchema(rootSchema, items);
@@ -412,7 +434,7 @@ export class FormService {
         itemType === JsonSchemaType.Array ||
         itemType === JsonSchemaType.Jsonb
       ) {
-        throw new JsonSchemaRendererError(ArrayItemPrimitiveMessage(key));
+        this.throwError(ArrayItemPrimitiveMessage(key));
       }
     }
   }
@@ -432,7 +454,7 @@ export class FormService {
     }
 
     if (!this.isPlainObject(value)) {
-      throw new JsonSchemaRendererError(ObjectParseMessage);
+      this.throwError(ObjectParseMessage);
     }
 
     return value;
@@ -449,7 +471,7 @@ export class FormService {
     }
 
     if (!Array.isArray(value)) {
-      throw new JsonSchemaRendererError(ArrayParseMessage);
+      this.throwError(ArrayParseMessage);
     }
 
     return value;
@@ -597,6 +619,7 @@ export class FormService {
     const form = this.getForm();
     form.updateValueAndValidity({ emitEvent: false });
     form.markAllAsTouched();
+    this.validationSync.update((count) => count + 1);
 
     if (form.invalid) {
       return {
@@ -650,4 +673,9 @@ export class FormService {
   }
 
   // #endregion
+
+  private throwError(message: string): never {
+    this.logger.error(message);
+    throw new JsonSchemaRendererError(message);
+  }
 }

@@ -191,6 +191,59 @@ describe('ConditionEvaluationServiceTests', () => {
           value: 'c',
         }),
       ).toBe(true);
+      expect(
+        service.evaluate({
+          propertyId: 'tags',
+          operator: ConditionOperator.In,
+          value: ['a', 'c'],
+        }),
+      ).toBe(true);
+      expect(
+        service.evaluate({
+          propertyId: 'tags',
+          operator: ConditionOperator.Nin,
+          value: ['a', 'c'],
+        }),
+      ).toBe(false);
+    });
+
+    it('should evaluate in and nin against a disabled form array without throwing', () => {
+      formService.hasControl.mockReturnValue(true);
+      formService.isFormArrayOfControls.mockReturnValue(true);
+      formService.getValue.mockReturnValue([]);
+
+      expect(
+        service.evaluate({
+          propertyId: 'tags',
+          operator: ConditionOperator.In,
+          value: 'a',
+        }),
+      ).toBe(false);
+      expect(
+        service.evaluate({
+          propertyId: 'tags',
+          operator: ConditionOperator.Nin,
+          value: 'a',
+        }),
+      ).toBe(true);
+    });
+
+    it('should warn and return false when in receives a null form array value', () => {
+      formService.hasControl.mockReturnValue(true);
+      formService.isFormArrayOfControls.mockReturnValue(true);
+      formService.getValue.mockReturnValue(null);
+
+      expect(
+        service.evaluate({
+          propertyId: 'tags',
+          operator: ConditionOperator.In,
+          value: 'a',
+        }),
+      ).toBe(false);
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Operator in/nin is only supported for a form array of form controls at "tags".',
+        undefined,
+      );
     });
 
     it('should warn and return false for unsupported in targets', () => {
@@ -501,6 +554,9 @@ describe('ConditionEvaluationServiceTests', () => {
 
       expect(act).toThrow(
         new JsonSchemaRendererError('Unable to evaluate an unrecognized condition shape.'),
+      );
+      expect(logger.error).toHaveBeenCalledWith(
+        'Unable to evaluate an unrecognized condition shape.',
       );
     });
 

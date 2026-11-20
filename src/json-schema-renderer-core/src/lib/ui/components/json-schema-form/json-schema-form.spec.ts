@@ -224,6 +224,15 @@ describe('JsonSchemaFormTests', () => {
       expect(logger.debug).toHaveBeenNthCalledWith(7, 'Form initialization completed.');
     });
 
+    it('should log and rethrow when initialization fails', () => {
+      schemaService.initialize.mockImplementation(() => {
+        throw new Error('boom');
+      });
+
+      expect(() => initialize()).toThrow('boom');
+      expect(logger.error).toHaveBeenCalledWith('Form initialization failed.');
+    });
+
     it('should start bindings and emit formReady when all controls are ready', () => {
       const ready$ = new Subject<void>();
       controlReadyService.whenAllReady.mockReturnValue(ready$);

@@ -32,11 +32,14 @@ describe('FormDataApiTests', () => {
       disable: vi.fn(),
       enable: vi.fn(),
       markAsDirty: vi.fn(),
+      markAsPristine: vi.fn(),
       markAsTouched: vi.fn(),
+      markAsUntouched: vi.fn(),
       isInvalid: vi.fn(),
       isTouched: vi.fn(),
       isDirty: vi.fn(),
       isDisabled: vi.fn(),
+      validationSyncCount: vi.fn(),
       getStatus: vi.fn(),
       updateArrayValue: vi.fn(),
       addArrayValue: vi.fn(),
@@ -165,7 +168,13 @@ describe('FormDataApiTests', () => {
     it('should delegate to FormService', () => {
       service.disable('name');
 
-      expect(formService.disable).toHaveBeenCalledWith('name');
+      expect(formService.disable).toHaveBeenCalledWith('name', false);
+    });
+
+    it('should pass onlySelf to FormService', () => {
+      service.disable('name', true);
+
+      expect(formService.disable).toHaveBeenCalledWith('name', true);
     });
   });
 
@@ -173,7 +182,13 @@ describe('FormDataApiTests', () => {
     it('should delegate to FormService', () => {
       service.enable('name');
 
-      expect(formService.enable).toHaveBeenCalledWith('name');
+      expect(formService.enable).toHaveBeenCalledWith('name', false);
+    });
+
+    it('should pass onlySelf to FormService', () => {
+      service.enable('name', true);
+
+      expect(formService.enable).toHaveBeenCalledWith('name', true);
     });
   });
 
@@ -181,7 +196,27 @@ describe('FormDataApiTests', () => {
     it('should delegate to FormService', () => {
       service.markAsDirty('name');
 
-      expect(formService.markAsDirty).toHaveBeenCalledWith('name');
+      expect(formService.markAsDirty).toHaveBeenCalledWith('name', false);
+    });
+
+    it('should pass onlySelf to FormService', () => {
+      service.markAsDirty('name', true);
+
+      expect(formService.markAsDirty).toHaveBeenCalledWith('name', true);
+    });
+  });
+
+  describe('markAsPristine', () => {
+    it('should delegate to FormService', () => {
+      service.markAsPristine('name');
+
+      expect(formService.markAsPristine).toHaveBeenCalledWith('name', false);
+    });
+
+    it('should pass onlySelf to FormService', () => {
+      service.markAsPristine('name', true);
+
+      expect(formService.markAsPristine).toHaveBeenCalledWith('name', true);
     });
   });
 
@@ -189,7 +224,27 @@ describe('FormDataApiTests', () => {
     it('should delegate to FormService', () => {
       service.markAsTouched('name');
 
-      expect(formService.markAsTouched).toHaveBeenCalledWith('name');
+      expect(formService.markAsTouched).toHaveBeenCalledWith('name', false);
+    });
+
+    it('should pass onlySelf to FormService', () => {
+      service.markAsTouched('name', true);
+
+      expect(formService.markAsTouched).toHaveBeenCalledWith('name', true);
+    });
+  });
+
+  describe('markAsUntouched', () => {
+    it('should delegate to FormService', () => {
+      service.markAsUntouched('name');
+
+      expect(formService.markAsUntouched).toHaveBeenCalledWith('name', false);
+    });
+
+    it('should pass onlySelf to FormService', () => {
+      service.markAsUntouched('name', true);
+
+      expect(formService.markAsUntouched).toHaveBeenCalledWith('name', true);
     });
   });
 
@@ -226,6 +281,15 @@ describe('FormDataApiTests', () => {
 
       expect(service.isDisabled('name')).toBe(true);
       expect(formService.isDisabled).toHaveBeenCalledWith('name');
+    });
+  });
+
+  describe('validationSyncCount', () => {
+    it('should delegate to FormService', () => {
+      formService.validationSyncCount.mockReturnValue(2);
+
+      expect(service.validationSyncCount()).toBe(2);
+      expect(formService.validationSyncCount).toHaveBeenCalledOnce();
     });
   });
 

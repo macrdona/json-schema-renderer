@@ -130,6 +130,7 @@ export class ConditionEvaluationService {
       );
     }
 
+    this.logger.error(UnknownConditionMessage);
     throw new JsonSchemaRendererError(UnknownConditionMessage);
   }
 
@@ -196,12 +197,13 @@ export class ConditionEvaluationService {
       return false;
     }
 
-    const formArray = propertyValue as unknown[];
-    if (expectIn) {
-      return candidates.some((entry) => formArray.includes(entry));
+    if (!Array.isArray(propertyValue)) {
+      this.logger.warn(UnsupportedInOperatorWarning(propertyId), correlationId);
+      return false;
     }
 
-    return candidates.some((entry) => !formArray.includes(entry));
+    const isMember = candidates.some((entry) => propertyValue.includes(entry));
+    return expectIn ? isMember : !isMember;
   }
 
   private isSupportedMembershipTarget(propertyId: string, propertyValue: unknown): boolean {

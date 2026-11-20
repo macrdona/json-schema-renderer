@@ -4,7 +4,9 @@ import {
   ControlElement,
   ControlReadyApi,
   CustomValidationError,
+  ElementRegistryKind,
   ElementType,
+  FormControlEventType,
   FormDataApi,
   SchemaApi,
   SystemConfigurationApi,
@@ -49,7 +51,7 @@ describe('DropdownTests', () => {
       formDataApi.getErrors.mockReturnValue(config.errors);
       formDataApi.isInvalid.mockReturnValue(true);
       formDataApi.isTouched.mockReturnValue(true);
-      events$.next({});
+      events$.next({ type: FormControlEventType.TouchedChange, touched: true });
       fixture.detectChanges();
     }
   };
@@ -74,6 +76,7 @@ describe('DropdownTests', () => {
       events: vi.fn().mockReturnValue(events$),
       updateValue: vi.fn(),
       clearValue: vi.fn(),
+      markAsUntouched: vi.fn(),
       markAsTouched: vi.fn(),
     } as unknown as Mocked<FormDataApi>;
     schemaApi = {
@@ -189,6 +192,7 @@ describe('DropdownTests', () => {
 
     select.dispatchEvent(new Event('blur'));
 
+    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(controlId);
     expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
   });
 
@@ -252,7 +256,7 @@ describe('DropdownTests', () => {
 
     formDataApi.isInvalid.mockReturnValue(false);
     formDataApi.getErrors.mockReturnValue([]);
-    events$.next({});
+    events$.next({ type: FormControlEventType.ValueChange, value: null });
     fixture.detectChanges();
 
     expect(query(`#${controlId}-error`)).toBeNull();
@@ -282,6 +286,7 @@ describe('DropdownTests', () => {
     render({ options });
 
     expect(schemaApi.validateElementOptions).toHaveBeenCalledWith(
+      ElementRegistryKind.FormControl,
       Dropdown.controlSelector,
       fixture.componentInstance.optionsSchema,
       options,

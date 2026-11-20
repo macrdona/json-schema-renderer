@@ -13,8 +13,6 @@ import {
 
 const UnresolvedComponentMessage = (kind: string, selector: string): string =>
   `Unable to resolve ${kind} component for selector "${selector}".`;
-const DuplicateRegistrationMessage = (kind: string, selector: string): string =>
-  `Duplicate ${kind} registration for selector "${selector}".`;
 
 @Injectable({ providedIn: 'root' })
 export class ElementRegistryService {
@@ -90,7 +88,7 @@ export class ElementRegistryService {
       return existing;
     }
 
-    setMap(this.buildMap(this.readTokens(token), getSelector, kind));
+    setMap(this.buildMap(this.readTokens(token), getSelector));
 
     const refreshed = getMap()?.get(selector);
     if (refreshed === undefined) {
@@ -107,17 +105,11 @@ export class ElementRegistryService {
   private buildMap<T>(
     components: readonly T[],
     getSelector: (component: T) => string,
-    kind: string,
   ): Map<string, T> {
     const map = new Map<string, T>();
 
     for (const component of components) {
-      const selector = getSelector(component);
-      if (map.has(selector)) {
-        throw new JsonSchemaRendererError(DuplicateRegistrationMessage(kind, selector));
-      }
-
-      map.set(selector, component);
+      map.set(getSelector(component), component);
     }
 
     return map;

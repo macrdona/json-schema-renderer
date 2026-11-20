@@ -50,20 +50,28 @@ export class FormDataApi {
     this.formService.clearValue(controlId);
   }
 
-  disable(controlId: string): void {
-    this.formService.disable(controlId);
+  disable(controlId: string, onlySelf = false): void {
+    this.formService.disable(controlId, onlySelf);
   }
 
-  enable(controlId: string): void {
-    this.formService.enable(controlId);
+  enable(controlId: string, onlySelf = false): void {
+    this.formService.enable(controlId, onlySelf);
   }
 
-  markAsDirty(controlId: string): void {
-    this.formService.markAsDirty(controlId);
+  markAsDirty(controlId: string, onlySelf = false): void {
+    this.formService.markAsDirty(controlId, onlySelf);
   }
 
-  markAsTouched(controlId: string): void {
-    this.formService.markAsTouched(controlId);
+  markAsPristine(controlId: string, onlySelf = false): void {
+    this.formService.markAsPristine(controlId, onlySelf);
+  }
+
+  markAsTouched(controlId: string, onlySelf = false): void {
+    this.formService.markAsTouched(controlId, onlySelf);
+  }
+
+  markAsUntouched(controlId: string, onlySelf = false): void {
+    this.formService.markAsUntouched(controlId, onlySelf);
   }
 
   isInvalid(controlId: string): boolean {
@@ -80,6 +88,10 @@ export class FormDataApi {
 
   isDisabled(controlId: string): boolean {
     return this.formService.isDisabled(controlId);
+  }
+
+  validationSyncCount(): number {
+    return this.formService.validationSyncCount();
   }
 
   getStatus(controlId: string): FormControlStatus {

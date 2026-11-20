@@ -4,7 +4,9 @@ import {
   ControlElement,
   ControlReadyApi,
   CustomValidationError,
+  ElementRegistryKind,
   ElementType,
+  FormControlEventType,
   FormDataApi,
   SchemaApi,
   SystemConfigurationApi,
@@ -49,7 +51,7 @@ describe('CheckboxTests', () => {
       formDataApi.getErrors.mockReturnValue(config.errors);
       formDataApi.isInvalid.mockReturnValue(true);
       formDataApi.isTouched.mockReturnValue(true);
-      events$.next({});
+      events$.next({ type: FormControlEventType.TouchedChange, touched: true });
       fixture.detectChanges();
     }
   };
@@ -68,6 +70,7 @@ describe('CheckboxTests', () => {
       isDisabled: vi.fn().mockReturnValue(false),
       events: vi.fn().mockReturnValue(events$),
       updateValue: vi.fn(),
+      markAsUntouched: vi.fn(),
       markAsTouched: vi.fn(),
     } as unknown as Mocked<FormDataApi>;
     schemaApi = {
@@ -147,6 +150,7 @@ describe('CheckboxTests', () => {
 
     input.dispatchEvent(new Event('blur'));
 
+    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(controlId);
     expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
   });
 
@@ -207,7 +211,7 @@ describe('CheckboxTests', () => {
 
     formDataApi.isInvalid.mockReturnValue(false);
     formDataApi.getErrors.mockReturnValue([]);
-    events$.next({});
+    events$.next({ type: FormControlEventType.ValueChange, value: null });
     fixture.detectChanges();
 
     expect(query(`#${controlId}-error`)).toBeNull();
@@ -237,6 +241,7 @@ describe('CheckboxTests', () => {
     render({ options });
 
     expect(schemaApi.validateElementOptions).toHaveBeenCalledWith(
+      ElementRegistryKind.FormControl,
       Checkbox.controlSelector,
       fixture.componentInstance.optionsSchema,
       options,

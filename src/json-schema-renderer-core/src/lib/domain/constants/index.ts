@@ -1,4 +1,5 @@
 export { ConditionOperator } from './condition-operator';
+export { ElementRegistryKind } from './element-registry-kind';
 export { FormControlEventType } from './form-control-event-type';
 export { FormControlStatuses } from './form-control-statuses';
 export { FormSubmitStatus } from './form-submit-status';

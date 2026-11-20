@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import Ajv, { type ValidateFunction } from 'ajv';
-import { SchemaUtils } from '../schema-utils/schema-utils';
+import { ElementRegistryKind } from '../../constants';
 import {
   FormDefinition,
   JsonSchema,
@@ -12,6 +12,7 @@ import {
 import jsonSchemaMeta from '../../meta-schemas/json-schema.meta.json';
 import uiSchemaMeta from '../../meta-schemas/ui-schema.meta.json';
 import viewModelSchemaMeta from '../../meta-schemas/view-model-schema.meta.json';
+import { SchemaUtils } from '../schema-utils/schema-utils';
 
 const SchemaName = {
   JsonSchema: 'jsonSchema',
@@ -42,7 +43,8 @@ const RootObjectTypeMessage = (schemaName: string): string =>
 export class SchemaService {
   private readonly schemaUtils = inject(SchemaUtils);
   private readonly dataSchemas = new Map<string, JsonSchema>();
-  private readonly optionValidators = new Map<string, ValidateFunction>();
+  private readonly propertySchemas = new Map<string, Map<string, JsonSchema>>();
+  private readonly optionValidators = new Map<ElementRegistryKind, Map<string, ValidateFunction>>();
   private readonly ajv = this.createAjv();
   private readonly validators = this.compileValidators();
 
@@ -76,7 +78,7 @@ export class SchemaService {
       );
     }
 
-    this.dataSchemas.set(instanceId, structuredClone(definition.jsonSchema));
+    this.dataSchemas.set(instanceId, this.freezeSchema(structuredClone(definition.jsonSchema)));
   }
 
   getDataSchema(instanceId: string): JsonSchema {
@@ -85,7 +87,7 @@ export class SchemaService {
       throw new JsonSchemaRendererError(UninitializedMessage);
     }
 
-    return structuredClone(dataSchema);
+    return dataSchema;
   }
 
   getPropertySchema(instanceId: string, propertyId: string): JsonSchema {
@@ -93,24 +95,82 @@ export class SchemaService {
       throw new JsonSchemaRendererError(InvalidPropertyIdMessage(propertyId));
     }
 
-    return structuredClone(
-      this.schemaUtils.resolvePropertySchema(this.getDataSchema(instanceId), propertyId),
+    const cache = this.getPropertySchemaCache(instanceId);
+    const cached = cache.get(propertyId);
+    if (cached !== undefined) {
+      return cached;
+    }
+
+    const resolved = this.schemaUtils.resolvePropertySchema(
+      this.getDataSchema(instanceId),
+      propertyId,
     );
+    cache.set(propertyId, resolved);
+    return resolved;
   }
 
   clear(instanceId: string): void {
     this.dataSchemas.delete(instanceId);
+    this.propertySchemas.delete(instanceId);
   }
 
-  validateElementOptions(selector: string, optionsSchema: JsonSchema, options: unknown): void {
-    let validate = this.optionValidators.get(selector);
+  validateElementOptions(
+    registryKind: ElementRegistryKind,
+    selector: string,
+    optionsSchema: JsonSchema,
+    options: unknown,
+  ): void {
+    let validators = this.optionValidators.get(registryKind);
+    if (validators === undefined) {
+      validators = new Map<string, ValidateFunction>();
+      this.optionValidators.set(registryKind, validators);
+    }
+
+    let validate = validators.get(selector);
     if (validate === undefined) {
       this.validateSchema(`optionsSchema(${selector})`, optionsSchema, this.validators.jsonSchema);
       validate = this.ajv.compile(optionsSchema);
-      this.optionValidators.set(selector, validate);
+      validators.set(selector, validate);
     }
 
     this.validateSchema(`options(${selector})`, options, validate);
+  }
+
+  private getPropertySchemaCache(instanceId: string): Map<string, JsonSchema> {
+    this.getDataSchema(instanceId);
+    const existing = this.propertySchemas.get(instanceId);
+    if (existing !== undefined) {
+      return existing;
+    }
+
+    const cache = new Map<string, JsonSchema>();
+    this.propertySchemas.set(instanceId, cache);
+    return cache;
+  }
+
+  private freezeSchema(schema: JsonSchema): JsonSchema {
+    this.deepFreeze(schema);
+    return schema;
+  }
+
+  private deepFreeze(value: unknown, visited: WeakSet<object> = new WeakSet<object>()): void {
+    if (value === null || typeof value !== 'object' || visited.has(value)) {
+      return;
+    }
+
+    visited.add(value);
+    Object.freeze(value);
+
+    if (Array.isArray(value)) {
+      for (const entry of value) {
+        this.deepFreeze(entry, visited);
+      }
+      return;
+    }
+
+    for (const entry of Object.values(value as Record<string, unknown>)) {
+      this.deepFreeze(entry, visited);
+    }
   }
 
   private createAjv(): Ajv {

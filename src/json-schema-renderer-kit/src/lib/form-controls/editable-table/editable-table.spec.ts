@@ -1,10 +1,13 @@
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   ControlElement,
   ControlReadyApi,
   CustomValidationError,
+  ElementRegistryKind,
   ElementType,
+  FormControlEventType,
+  FormControlStatuses,
   FormDataApi,
   SchemaApi,
   SystemConfigurationApi,
@@ -34,6 +37,7 @@ describe('EditableTableTests', () => {
   let invalidIds: Set<string>;
   let touchedIds: Set<string>;
   let errorsById: Map<string, CustomValidationError[]>;
+  let validationSyncCount: ReturnType<typeof signal<number>>;
 
   const controlId = 'items';
 
@@ -60,12 +64,10 @@ describe('EditableTableTests', () => {
     (config.rows ?? []).forEach((row, index) => {
       if (row.itemErrors || row.itemInvalid) {
         invalidIds.add(cellId(index, 'item'));
-        touchedIds.add(cellId(index, 'item'));
         errorsById.set(cellId(index, 'item'), row.itemErrors ?? []);
       }
       if (row.quantityErrors || row.quantityInvalid) {
         invalidIds.add(cellId(index, 'quantity'));
-        touchedIds.add(cellId(index, 'quantity'));
         errorsById.set(cellId(index, 'quantity'), row.quantityErrors ?? []);
       }
     });
@@ -105,7 +107,7 @@ describe('EditableTableTests', () => {
       formDataApi.isTouched.mockImplementation(
         (id: string) => id === controlId || touchedIds.has(id),
       );
-      events$.next({});
+      events$.next({ type: FormControlEventType.TouchedChange, touched: true });
       fixture.detectChanges();
     }
   };
@@ -129,12 +131,34 @@ describe('EditableTableTests', () => {
     fixture.detectChanges();
   };
 
+  const focus = (inputId: string): void => {
+    query<HTMLInputElement>(`#${inputId}`)?.dispatchEvent(
+      new FocusEvent('focus', { bubbles: true }),
+    );
+    fixture.detectChanges();
+  };
+
+  const blur = (inputId: string): void => {
+    query<HTMLInputElement>(`#${inputId}`)?.dispatchEvent(
+      new FocusEvent('blur', { bubbles: true }),
+    );
+    fixture.detectChanges();
+  };
+
+  const typeInto = (inputId: string, value: string): void => {
+    const input = query<HTMLInputElement>(`#${inputId}`) as HTMLInputElement;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  };
+
   beforeEach(async () => {
     events$ = new Subject<unknown>();
     rows = [];
     invalidIds = new Set<string>();
     touchedIds = new Set<string>();
     errorsById = new Map<string, CustomValidationError[]>();
+    validationSyncCount = signal(0);
     formDataApi = {
       hasControl: vi.fn().mockReturnValue(true),
       getValue: vi.fn().mockImplementation(() => rows),
@@ -142,24 +166,30 @@ describe('EditableTableTests', () => {
       isInvalid: vi.fn().mockReturnValue(false),
       isTouched: vi.fn().mockReturnValue(false),
       isDisabled: vi.fn().mockReturnValue(false),
+      validationSyncCount: vi.fn().mockImplementation(() => validationSyncCount()),
       events: vi.fn().mockReturnValue(events$),
       addArrayValue: vi.fn().mockImplementation((_id: string, value: unknown) => {
         rows = [...rows, value as Record<string, unknown>];
-        events$.next({});
+        events$.next({ type: FormControlEventType.ValueChange, value: rows });
       }),
       removeArrayValue: vi.fn().mockImplementation((_id: string, index: number) => {
         rows = rows.filter((_, entryIndex) => entryIndex !== index);
-        events$.next({});
+        events$.next({ type: FormControlEventType.ValueChange, value: rows });
       }),
       updateValue: vi.fn().mockImplementation((id: string, value: unknown) => {
         const [, index, property] = id.split('.');
         rows = rows.map((row, entryIndex) =>
           entryIndex === Number(index) ? { ...row, [property as string]: value } : row,
         );
-        events$.next({});
+        events$.next({ type: FormControlEventType.ValueChange, value: rows });
       }),
       clearValue: vi.fn(),
-      markAsTouched: vi.fn(),
+      markAsUntouched: vi.fn().mockImplementation((id: string) => {
+        touchedIds.delete(id);
+      }),
+      markAsTouched: vi.fn().mockImplementation((id: string) => {
+        touchedIds.add(id);
+      }),
     } as unknown as Mocked<FormDataApi>;
     schemaApi = {
       validateElementOptions: vi.fn(),
@@ -240,7 +270,8 @@ describe('EditableTableTests', () => {
 
     input.dispatchEvent(new Event('blur'));
 
-    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(`${controlId}.0.item`);
+    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(`${controlId}.0.item`, true);
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(`${controlId}.0.item`, true);
   });
 
   it('should not render the table error when the control is valid', () => {
@@ -270,9 +301,150 @@ describe('EditableTableTests', () => {
 
     formDataApi.isInvalid.mockReturnValue(false);
     formDataApi.getErrors.mockReturnValue([]);
-    events$.next({});
+    events$.next({ type: FormControlEventType.ValueChange, value: null });
     fixture.detectChanges();
 
+    expect(query(`#${controlId}-error`)).toBeNull();
+  });
+
+  it('should render the table error when the array is empty', () => {
+    render({ errors: [buildError('minItems', 'Add at least one row.')] });
+
+    expect(query(`#${controlId}-error`)?.textContent?.trim()).toBe('Add at least one row.');
+  });
+
+  it('should mark the form array as touched when every cell is blurred', () => {
+    render({ rows: [{ item: 'Notebook', quantity: 3 }] });
+
+    focus(`${controlId}-item-0`);
+    blur(`${controlId}-item-0`);
+
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId, true);
+  });
+
+  it('should not mark the form array as touched when another cell is still focused', () => {
+    render({ rows: [{ item: 'Notebook', quantity: 3 }] });
+
+    focus(`${controlId}-item-0`);
+    focus(`${controlId}-qty-0`);
+    blur(`${controlId}-item-0`);
+
+    expect(formDataApi.markAsTouched).not.toHaveBeenCalledWith(controlId, true);
+  });
+
+  it('should hide table errors while a cell is focused', () => {
+    render({
+      rows: [{ item: 'Notebook', quantity: 3 }],
+      errors: [buildError('minItems', 'Add at least two rows.')],
+    });
+
+    focus(`${controlId}-item-0`);
+
+    expect(query(`#${controlId}-error`)).toBeNull();
+  });
+
+  it('should render table errors when the last focused cell blurs', () => {
+    render({
+      rows: [{ item: 'Notebook', quantity: 3 }],
+      errors: [buildError('minItems', 'Add at least two rows.')],
+    });
+    focus(`${controlId}-item-0`);
+    formDataApi.isInvalid.mockImplementation(
+      (id: string) => id === controlId || invalidIds.has(id),
+    );
+    formDataApi.isTouched.mockImplementation(
+      (id: string) => id === controlId || touchedIds.has(id),
+    );
+
+    blur(`${controlId}-item-0`);
+
+    expect(query(`#${controlId}-error`)?.textContent?.trim()).toBe('Add at least two rows.');
+  });
+
+  it('should not render table errors after a value change while a cell is focused', () => {
+    render({
+      rows: [{ item: 'Notebook', quantity: 3 }],
+      errors: [buildError('minItems', 'Add at least two rows.')],
+    });
+    focus(`${controlId}-item-0`);
+    formDataApi.isInvalid.mockImplementation(
+      (id: string) => id === controlId || invalidIds.has(id),
+    );
+    formDataApi.isTouched.mockImplementation(
+      (id: string) => id === controlId || touchedIds.has(id),
+    );
+
+    events$.next({ type: FormControlEventType.ValueChange, value: rows });
+    fixture.detectChanges();
+
+    expect(query(`#${controlId}-error`)).toBeNull();
+  });
+
+  it('should render table errors after a value change when every cell is blurred', () => {
+    render({ rows: [{ item: 'Notebook', quantity: 3 }] });
+    formDataApi.getErrors.mockImplementation((id: string) =>
+      id === controlId
+        ? [buildError('minItems', 'Add at least two rows.')]
+        : (errorsById.get(id) ?? []),
+    );
+    formDataApi.isInvalid.mockImplementation(
+      (id: string) => id === controlId || invalidIds.has(id),
+    );
+    formDataApi.isTouched.mockImplementation(
+      (id: string) => id === controlId || touchedIds.has(id),
+    );
+
+    events$.next({ type: FormControlEventType.ValueChange, value: rows });
+    fixture.detectChanges();
+
+    expect(query(`#${controlId}-error`)?.textContent?.trim()).toBe('Add at least two rows.');
+  });
+
+  it('should render table errors after a status change when every cell is blurred', () => {
+    render({ rows: [{ item: 'Notebook', quantity: 3 }] });
+    formDataApi.getErrors.mockImplementation((id: string) =>
+      id === controlId
+        ? [buildError('minItems', 'Add at least two rows.')]
+        : (errorsById.get(id) ?? []),
+    );
+    formDataApi.isInvalid.mockImplementation(
+      (id: string) => id === controlId || invalidIds.has(id),
+    );
+    formDataApi.isTouched.mockImplementation(
+      (id: string) => id === controlId || touchedIds.has(id),
+    );
+
+    events$.next({ type: FormControlEventType.StatusChange, status: FormControlStatuses.Invalid });
+    fixture.detectChanges();
+
+    expect(query(`#${controlId}-error`)?.textContent?.trim()).toBe('Add at least two rows.');
+  });
+
+  it('should mark the form array as touched when a row is added and every cell is blurred', () => {
+    render();
+
+    click(query('.btn-add-row'));
+
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId, true);
+  });
+
+  it('should mark the form array as touched when a row is removed and every cell is blurred', () => {
+    render({ rows: [{ item: 'Notebook' }] });
+
+    click(queryAll('button[aria-label="Remove row"]')[0]);
+
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId, true);
+  });
+
+  it('should keep cell errors visible while table errors are hidden by cell focus', () => {
+    render({
+      rows: [{ item: '', itemErrors: [buildError('required', 'Item is required.')] }],
+      errors: [buildError('minItems', 'Add at least two rows.')],
+    });
+    blur(`${controlId}-item-0`);
+    focus(`${controlId}-qty-0`);
+
+    expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(true);
     expect(query(`#${controlId}-error`)).toBeNull();
   });
 
@@ -282,6 +454,7 @@ describe('EditableTableTests', () => {
     render({ options });
 
     expect(schemaApi.validateElementOptions).toHaveBeenCalledWith(
+      ElementRegistryKind.FormControl,
       EditableTable.controlSelector,
       fixture.componentInstance.optionsSchema,
       options,
@@ -345,6 +518,7 @@ describe('EditableTableTests', () => {
 
   it('should not flag cells without errors', () => {
     render({ rows: [{ item: 'Notebook', quantity: 3 }] });
+    blur(`${controlId}-item-0`);
 
     const inputs = queryAll<HTMLInputElement>('tbody:not(.table-add) input');
 
@@ -353,11 +527,21 @@ describe('EditableTableTests', () => {
     expect(queryAll('td .invalid-feedback').length).toBe(0);
   });
 
-  it('should flag only the invalid item cell', () => {
+  it('should not flag an invalid cell before it is blurred', () => {
     render({
       rows: [{ item: '', itemErrors: [buildError('required', 'Item is required.')] }],
     });
 
+    expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(false);
+    expect(queryAll('td .invalid-feedback').length).toBe(0);
+  });
+
+  it('should flag only the invalid item cell after it is blurred', () => {
+    render({
+      rows: [{ item: '', itemErrors: [buildError('required', 'Item is required.')] }],
+    });
+
+    blur(`${controlId}-item-0`);
     const item = query(`#${controlId}-item-0`);
     const quantity = query(`#${controlId}-qty-0`);
 
@@ -367,7 +551,7 @@ describe('EditableTableTests', () => {
     expect(quantity?.hasAttribute('aria-invalid')).toBe(false);
   });
 
-  it('should flag only the invalid quantity cell', () => {
+  it('should flag only the invalid quantity cell after it is blurred', () => {
     render({
       rows: [
         {
@@ -377,6 +561,7 @@ describe('EditableTableTests', () => {
       ],
     });
 
+    blur(`${controlId}-qty-0`);
     const item = query(`#${controlId}-item-0`);
     const quantity = query(`#${controlId}-qty-0`);
 
@@ -385,22 +570,41 @@ describe('EditableTableTests', () => {
     expect(item?.classList.contains('is-invalid')).toBe(false);
   });
 
-  it('should flag only the row that has errors', () => {
+  it('should not flag other cells when one cell is blurred', () => {
+    render({
+      rows: [
+        { itemErrors: [buildError('required', 'Item is required.')] },
+        { itemErrors: [buildError('required', 'Item is required.')] },
+      ],
+    });
+
+    blur(`${controlId}-item-0`);
+
+    expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(true);
+    expect(query(`#${controlId}-item-1`)?.classList.contains('is-invalid')).toBe(false);
+    expect(query(`#${controlId}-qty-0`)?.classList.contains('is-invalid')).toBe(false);
+  });
+
+  it('should flag only the row that has errors after it is blurred', () => {
     render({
       rows: [{ item: 'Notebook' }, { itemErrors: [buildError('required', 'Item is required.')] }],
     });
+
+    blur(`${controlId}-item-1`);
 
     expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(false);
     expect(query(`#${controlId}-item-1`)?.classList.contains('is-invalid')).toBe(true);
   });
 
-  it('should flag a cell whose errors are not custom validation errors', () => {
+  it('should flag a cell whose errors are not custom validation errors after it is blurred', () => {
     render({ rows: [{ itemInvalid: true }] });
+
+    blur(`${controlId}-item-0`);
 
     expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(true);
   });
 
-  it('should render every custom validation error message for a cell', () => {
+  it('should render every custom validation error message for a cell after it is blurred', () => {
     render({
       rows: [
         {
@@ -412,13 +616,15 @@ describe('EditableTableTests', () => {
       ],
     });
 
+    blur(`${controlId}-item-0`);
+
     expect(cellMessages(`${controlId}-item-0`)).toEqual([
       'Item is required.',
       'Item is too short.',
     ]);
   });
 
-  it('should render quantity errors inside the quantity cell', () => {
+  it('should render quantity errors inside the quantity cell after it is blurred', () => {
     render({
       rows: [
         {
@@ -427,11 +633,13 @@ describe('EditableTableTests', () => {
       ],
     });
 
+    blur(`${controlId}-qty-0`);
+
     expect(cellMessages(`${controlId}-qty-0`)).toEqual(['Minimum is 1.']);
     expect(cellMessages(`${controlId}-item-0`)).toEqual([]);
   });
 
-  it('should render errors independently for each row', () => {
+  it('should render errors independently for each cell after it is blurred', () => {
     render({
       rows: [
         { itemErrors: [buildError('required', 'Row one.')] },
@@ -439,13 +647,66 @@ describe('EditableTableTests', () => {
       ],
     });
 
+    blur(`${controlId}-item-0`);
+    blur(`${controlId}-item-1`);
+
     expect(cellMessages(`${controlId}-item-0`)).toEqual(['Row one.']);
     expect(cellMessages(`${controlId}-item-1`)).toEqual(['Row two.']);
   });
 
-  it('should render no messages when the cell is invalid without custom errors', () => {
+  it('should render no messages when the cell is invalid without custom errors after it is blurred', () => {
     render({ rows: [{ itemInvalid: true }] });
 
+    blur(`${controlId}-item-0`);
+
     expect(cellMessages(`${controlId}-item-0`)).toEqual([]);
+  });
+
+  it('should clear cell errors while typing and not show them again until blur', () => {
+    const required = buildError('required', 'Item is required.');
+    render({ rows: [{ item: '', itemErrors: [required] }] });
+    blur(`${controlId}-item-0`);
+
+    expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(true);
+
+    invalidIds.delete(cellId(0, 'item'));
+    errorsById.delete(cellId(0, 'item'));
+    typeInto(`${controlId}-item-0`, 'Notebook');
+
+    expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(false);
+
+    invalidIds.add(cellId(0, 'item'));
+    errorsById.set(cellId(0, 'item'), [required]);
+    typeInto(`${controlId}-item-0`, '');
+
+    expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(false);
+
+    blur(`${controlId}-item-0`);
+
+    expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(true);
+  });
+
+  it('should not show cell errors when the table is touched without a cell blur', () => {
+    render({
+      rows: [{ itemErrors: [buildError('required', 'Item is required.')] }],
+    });
+
+    events$.next({});
+    fixture.detectChanges();
+
+    expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(false);
+  });
+
+  it('should flag invalid cells after a form validation sync without a cell blur', () => {
+    render({
+      rows: [{ item: '', itemErrors: [buildError('required', 'Item is required.')] }],
+    });
+    touchedIds.add(cellId(0, 'item'));
+
+    validationSyncCount.set(1);
+    fixture.detectChanges();
+
+    expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(true);
+    expect(cellMessages(`${controlId}-item-0`)).toEqual(['Item is required.']);
   });
 });

@@ -29,6 +29,7 @@ export class RadioGroup extends AbstractCustomFormControl {
   };
 
   protected readonly groupId = computed(() => this.uiElement().controlId);
+  protected readonly radioName = crypto.randomUUID();
   protected readonly helpId = computed(() => `${this.groupId()}-help`);
   protected readonly errorId = computed(() => `${this.groupId()}-error`);
   protected readonly label = computed(() =>
@@ -64,6 +65,8 @@ export class RadioGroup extends AbstractCustomFormControl {
   }
 
   protected onBlur(): void {
-    this.formDataApi.markAsTouched(this.uiElement().controlId);
+    const controlId = this.uiElement().controlId;
+    this.formDataApi.markAsUntouched(controlId);
+    this.formDataApi.markAsTouched(controlId);
   }
 }

@@ -2,6 +2,7 @@ export {
   BindingType,
   ConditionOperator,
   ControlAction,
+  ElementRegistryKind,
   ElementType,
   FormControlEventType,
   FormControlStatuses,

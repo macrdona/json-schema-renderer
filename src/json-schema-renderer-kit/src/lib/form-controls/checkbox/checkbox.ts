@@ -58,6 +58,8 @@ export class Checkbox extends AbstractCustomFormControl {
   }
 
   protected onBlur(): void {
-    this.formDataApi.markAsTouched(this.uiElement().controlId);
+    const controlId = this.uiElement().controlId;
+    this.formDataApi.markAsUntouched(controlId);
+    this.formDataApi.markAsTouched(controlId);
   }
 }

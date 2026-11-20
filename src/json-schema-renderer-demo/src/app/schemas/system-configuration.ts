@@ -2,11 +2,11 @@ import { LogLevel, SystemConfiguration } from '@macrdona/json-schema-renderer-co
 
 export const demoSystemConfiguration: Partial<SystemConfiguration> = {
   languageCode: 'en',
-  logLevel: LogLevel.Warn,
+  logLevel: LogLevel.Debug,
 };
 
 export const demoValidationSystemConfiguration: Partial<SystemConfiguration> = {
   languageCode: 'en',
-  logLevel: LogLevel.Warn,
+  logLevel: LogLevel.Debug,
   enableFormDataValidation: true,
 };

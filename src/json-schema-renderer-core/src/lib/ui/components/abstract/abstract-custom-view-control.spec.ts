@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { type Mocked, vi } from 'vitest';
+import { ElementRegistryKind } from '../../../domain/constants';
 import { ControlElement, ElementType, JsonSchema, JsonSchemaType } from '../../../domain/models';
 import {
   ControlReadyApi,
@@ -95,6 +96,7 @@ describe('AbstractCustomViewControlTests', () => {
       fixture.detectChanges();
 
       expect(schemaApi.validateElementOptions).toHaveBeenCalledWith(
+        ElementRegistryKind.ViewControl,
         'read-only-card',
         fixture.componentInstance.optionsSchema,
         options,

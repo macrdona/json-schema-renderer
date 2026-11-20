@@ -1,3 +1,7 @@
 :host {
   display: block;
 }
+
+.table-edit tbody:not(.table-add) td {
+  vertical-align: top;
+}

@@ -4,7 +4,9 @@ import {
   ControlElement,
   ControlReadyApi,
   CustomValidationError,
+  ElementRegistryKind,
   ElementType,
+  FormControlEventType,
   FormDataApi,
   SchemaApi,
   SystemConfigurationApi,
@@ -50,7 +52,7 @@ describe('TextInputTests', () => {
       formDataApi.getErrors.mockReturnValue(config.errors);
       formDataApi.isInvalid.mockReturnValue(true);
       formDataApi.isTouched.mockReturnValue(true);
-      events$.next({});
+      events$.next({ type: FormControlEventType.TouchedChange, touched: true });
       fixture.detectChanges();
     }
   };
@@ -70,6 +72,7 @@ describe('TextInputTests', () => {
       events: vi.fn().mockReturnValue(events$),
       updateValue: vi.fn(),
       clearValue: vi.fn(),
+      markAsUntouched: vi.fn(),
       markAsTouched: vi.fn(),
     } as unknown as Mocked<FormDataApi>;
     schemaApi = {
@@ -156,6 +159,7 @@ describe('TextInputTests', () => {
 
     input.dispatchEvent(new Event('blur'));
 
+    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(controlId);
     expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
   });
 
@@ -244,12 +248,22 @@ describe('TextInputTests', () => {
     expect(messages).toEqual(['This field is required.', 'Too short.']);
   });
 
+  it('should hide errors on value change while the input is still invalid', () => {
+    render({ errors: [buildError('const', 'Must equal CONFIRM.')] });
+
+    events$.next({ type: FormControlEventType.ValueChange, value: 'CONFIR' });
+    fixture.detectChanges();
+
+    expect(query(`#${controlId}-error`)).toBeNull();
+    expect(query('input')?.classList.contains('is-invalid')).toBe(false);
+  });
+
   it('should remove the errors when the control becomes valid', () => {
     render({ errors: [buildError('required', 'This field is required.')] });
 
     formDataApi.isInvalid.mockReturnValue(false);
     formDataApi.getErrors.mockReturnValue([]);
-    events$.next({});
+    events$.next({ type: FormControlEventType.ValueChange, value: null });
     fixture.detectChanges();
 
     expect(query(`#${controlId}-error`)).toBeNull();
@@ -279,6 +293,7 @@ describe('TextInputTests', () => {
     render({ options });
 
     expect(schemaApi.validateElementOptions).toHaveBeenCalledWith(
+      ElementRegistryKind.FormControl,
       TextInput.controlSelector,
       fixture.componentInstance.optionsSchema,
       options,

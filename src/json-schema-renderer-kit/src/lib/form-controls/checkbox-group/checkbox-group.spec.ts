@@ -4,7 +4,10 @@ import {
   ControlElement,
   ControlReadyApi,
   CustomValidationError,
+  ElementRegistryKind,
   ElementType,
+  FormControlEventType,
+  FormControlStatuses,
   FormDataApi,
   SchemaApi,
   SystemConfigurationApi,
@@ -51,7 +54,7 @@ describe('CheckboxGroupTests', () => {
       formDataApi.getErrors.mockReturnValue(config.errors);
       formDataApi.isInvalid.mockReturnValue(true);
       formDataApi.isTouched.mockReturnValue(true);
-      events$.next({});
+      events$.next({ type: FormControlEventType.TouchedChange, touched: true });
       fixture.detectChanges();
     }
   };
@@ -71,6 +74,16 @@ describe('CheckboxGroupTests', () => {
     fixture.detectChanges();
   };
 
+  const focusCheckbox = (index: number): void => {
+    checkboxes()[index].dispatchEvent(new FocusEvent('focus', { bubbles: true }));
+    fixture.detectChanges();
+  };
+
+  const blurCheckbox = (index: number): void => {
+    checkboxes()[index].dispatchEvent(new FocusEvent('blur', { bubbles: true }));
+    fixture.detectChanges();
+  };
+
   beforeEach(async () => {
     events$ = new Subject<unknown>();
     selected = [];
@@ -84,12 +97,13 @@ describe('CheckboxGroupTests', () => {
       events: vi.fn().mockReturnValue(events$),
       addArrayValue: vi.fn().mockImplementation((_id: string, value: unknown) => {
         selected = [...selected, value];
-        events$.next({});
+        events$.next({ type: FormControlEventType.ValueChange, value: selected });
       }),
       removeArrayValue: vi.fn().mockImplementation((_id: string, index: number) => {
         selected = selected.filter((_, entryIndex) => entryIndex !== index);
-        events$.next({});
+        events$.next({ type: FormControlEventType.ValueChange, value: selected });
       }),
+      markAsUntouched: vi.fn(),
       markAsTouched: vi.fn(),
     } as unknown as Mocked<FormDataApi>;
     schemaApi = {
@@ -228,7 +242,7 @@ describe('CheckboxGroupTests', () => {
 
     formDataApi.isInvalid.mockReturnValue(false);
     formDataApi.getErrors.mockReturnValue([]);
-    events$.next({});
+    events$.next({ type: FormControlEventType.ValueChange, value: null });
     fixture.detectChanges();
 
     expect(query(`#${controlId}-error`)).toBeNull();
@@ -258,6 +272,7 @@ describe('CheckboxGroupTests', () => {
     render({ options });
 
     expect(schemaApi.validateElementOptions).toHaveBeenCalledWith(
+      ElementRegistryKind.FormControl,
       CheckboxGroup.controlSelector,
       fixture.componentInstance.optionsSchema,
       options,
@@ -314,12 +329,90 @@ describe('CheckboxGroupTests', () => {
     expect(selected).toEqual(['Sports']);
   });
 
-  it('should mark the form array as touched when a checkbox changes', () => {
+  it('should mark the form array as touched when every checkbox is blurred', () => {
     render({ options: { choices: ['News', 'Sports'] } });
 
-    toggle(0, true);
+    focusCheckbox(0);
+    blurCheckbox(0);
 
+    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(controlId);
     expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
+  });
+
+  it('should not mark the form array as touched when another checkbox is still focused', () => {
+    render({ options: { choices: ['News', 'Sports'] } });
+
+    focusCheckbox(0);
+    focusCheckbox(1);
+    blurCheckbox(0);
+
+    expect(formDataApi.markAsTouched).not.toHaveBeenCalled();
+  });
+
+  it('should hide errors while a checkbox is focused', () => {
+    render({
+      options: { choices: ['News', 'Sports'] },
+      errors: [buildError('minItems', 'Select at least one.')],
+    });
+
+    focusCheckbox(0);
+
+    expect(query(`#${controlId}-error`)).toBeNull();
+    expect(queryAll('.is-invalid').length).toBe(0);
+  });
+
+  it('should render errors when the last focused checkbox blurs', () => {
+    render({
+      options: { choices: ['News', 'Sports'] },
+      errors: [buildError('minItems', 'Select at least one.')],
+    });
+    focusCheckbox(0);
+    formDataApi.isInvalid.mockReturnValue(true);
+    formDataApi.isTouched.mockReturnValue(true);
+
+    blurCheckbox(0);
+
+    expect(query(`#${controlId}-error`)?.textContent?.trim()).toBe('Select at least one.');
+  });
+
+  it('should not render errors after a value change while a checkbox is focused', () => {
+    render({
+      options: { choices: ['News', 'Sports'] },
+      errors: [buildError('minItems', 'Select at least one.')],
+    });
+    focusCheckbox(0);
+    formDataApi.isInvalid.mockReturnValue(true);
+    formDataApi.isTouched.mockReturnValue(true);
+
+    events$.next({ type: FormControlEventType.ValueChange, value: ['News'] });
+    fixture.detectChanges();
+
+    expect(query(`#${controlId}-error`)).toBeNull();
+    expect(queryAll('.is-invalid').length).toBe(0);
+  });
+
+  it('should render errors after a value change when every checkbox is blurred', () => {
+    render({ options: { choices: ['News', 'Sports'] } });
+    formDataApi.getErrors.mockReturnValue([buildError('minItems', 'Select at least one.')]);
+    formDataApi.isInvalid.mockReturnValue(true);
+    formDataApi.isTouched.mockReturnValue(true);
+
+    events$.next({ type: FormControlEventType.ValueChange, value: [] });
+    fixture.detectChanges();
+
+    expect(query(`#${controlId}-error`)?.textContent?.trim()).toBe('Select at least one.');
+  });
+
+  it('should render errors after a status change when every checkbox is blurred', () => {
+    render({ options: { choices: ['News', 'Sports'] } });
+    formDataApi.getErrors.mockReturnValue([buildError('minItems', 'Select at least one.')]);
+    formDataApi.isInvalid.mockReturnValue(true);
+    formDataApi.isTouched.mockReturnValue(true);
+
+    events$.next({ type: FormControlEventType.StatusChange, status: FormControlStatuses.Invalid });
+    fixture.detectChanges();
+
+    expect(query(`#${controlId}-error`)?.textContent?.trim()).toBe('Select at least one.');
   });
 
   it('should not add the choice again when it is already selected and the checkbox is checked', () => {
@@ -341,6 +434,18 @@ describe('CheckboxGroupTests', () => {
 
     expect(formDataApi.removeArrayValue).toHaveBeenCalledWith(controlId, 1);
     expect(selected).toEqual(['News']);
+  });
+
+  it('should remove by the form array index when non-string entries are present', () => {
+    render({
+      options: { choices: ['News', 'Sports'] },
+      values: ['News', 1, 'Sports'],
+    });
+
+    toggle(1, false);
+
+    expect(formDataApi.removeArrayValue).toHaveBeenCalledWith(controlId, 2);
+    expect(selected).toEqual(['News', 1]);
   });
 
   it('should not remove anything when an unselected checkbox is unchecked', () => {

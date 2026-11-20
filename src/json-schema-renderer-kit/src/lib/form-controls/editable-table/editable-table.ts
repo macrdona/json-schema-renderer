@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  signal,
+  untracked,
+} from '@angular/core';
 import {
   AbstractCustomFormControl,
   CustomValidationError,
@@ -22,6 +29,8 @@ const EmptyRow = {
 
 const PropertyPathSeparator = '.';
 const EmptyString = '';
+const CellBlurred = true;
+const CellFocused = false;
 
 type CellView = {
   invalid: boolean;
@@ -34,6 +43,18 @@ const EmptyCellView: CellView = {
 };
 
 type CellStates = Readonly<Record<ItemProperty, CellView>>;
+
+const EmptyCellStates: CellStates = {
+  [ItemProperty.Item]: EmptyCellView,
+  [ItemProperty.Quantity]: EmptyCellView,
+};
+
+type CellBlurredStates = Readonly<Record<ItemProperty, boolean>>;
+
+const EmptyCellBlurredStates: CellBlurredStates = {
+  [ItemProperty.Item]: CellBlurred,
+  [ItemProperty.Quantity]: CellBlurred,
+};
 
 @Component({
   selector: 'jsr-editable-table',
@@ -67,33 +88,50 @@ export class EditableTable extends AbstractCustomFormControl {
     const value = this.controlValue();
     return Array.isArray(value) ? value : [];
   });
-  private readonly cellStates = computed(() => {
-    this.controlSynced();
-    return this.rows().map((_, index) => ({
-      [ItemProperty.Item]: this.readCellView(index, ItemProperty.Item),
-      [ItemProperty.Quantity]: this.readCellView(index, ItemProperty.Quantity),
-    }));
-  });
+  private readonly cellViews = signal<readonly CellStates[]>([]);
+  private readonly cellBlurred = signal<readonly CellBlurredStates[]>([]);
   protected readonly rowViews = computed(() => {
-    const states = this.cellStates();
+    const views = this.cellViews();
     return this.rows().map((row, index) => {
       const record = this.isPlainObject(row) ? row : {};
-      const cellState = states[index];
+      const cellState = views[index] ?? EmptyCellStates;
       return {
         itemValue: this.displayValue(record[ItemProperty.Item]),
         quantityValue: this.displayValue(record[ItemProperty.Quantity]),
-        item: cellState?.[ItemProperty.Item] ?? EmptyCellView,
-        quantity: cellState?.[ItemProperty.Quantity] ?? EmptyCellView,
+        item: cellState[ItemProperty.Item],
+        quantity: cellState[ItemProperty.Quantity],
       };
     });
   });
+  private readonly areAllCellsBlurred = computed(() =>
+    this.cellBlurredStates().every(
+      (row) => row[ItemProperty.Item] === CellBlurred && row[ItemProperty.Quantity] === CellBlurred,
+    ),
+  );
+  protected readonly tableErrors = computed(() => {
+    this.controlSynced();
+    return this.resolveTableErrors();
+  });
+  protected readonly isTableInvalid = computed(() => this.tableErrors().length > 0);
+
+  constructor() {
+    super();
+    effect(() => {
+      this.formDataApi.validationSyncCount();
+      untracked(() => this.writeSubmittedCellViews());
+    });
+  }
 
   protected addRow(): void {
     this.formDataApi.addArrayValue(this.uiElement().controlId, { ...EmptyRow });
+    this.syncTableTouched();
   }
 
   protected removeRow(index: number): void {
     this.formDataApi.removeArrayValue(this.uiElement().controlId, index);
+    this.cellViews.update((views) => views.filter((_, rowIndex) => rowIndex !== index));
+    this.cellBlurred.update((states) => states.filter((_, rowIndex) => rowIndex !== index));
+    this.syncTableTouched();
   }
 
   protected onCellInput(rowIndex: number, property: ItemProperty, event: Event): void {
@@ -101,6 +139,7 @@ export class EditableTable extends AbstractCustomFormControl {
     const controlId = this.cellControlId(rowIndex, property);
     if (input.value.length === 0) {
       this.formDataApi.clearValue(controlId);
+      this.clearCellView(rowIndex, property);
       return;
     }
 
@@ -110,15 +149,91 @@ export class EditableTable extends AbstractCustomFormControl {
     }
 
     this.formDataApi.updateValue(controlId, value);
+    this.clearCellView(rowIndex, property);
+  }
+
+  protected onCellFocus(rowIndex: number, property: ItemProperty): void {
+    this.setCellBlurred(rowIndex, property, CellFocused);
   }
 
   protected onCellBlur(rowIndex: number, property: ItemProperty): void {
     const controlId = this.cellControlId(rowIndex, property);
-    if (!this.formDataApi.hasControl(controlId)) {
+    if (this.formDataApi.hasControl(controlId)) {
+      this.formDataApi.markAsUntouched(controlId, true);
+      this.formDataApi.markAsTouched(controlId, true);
+      this.writeCellView(rowIndex, property);
+    }
+
+    this.setCellBlurred(rowIndex, property, CellBlurred);
+    this.syncTableTouched();
+  }
+
+  private resolveTableErrors(): CustomValidationError[] {
+    if (!this.areAllCellsBlurred()) {
+      return [];
+    }
+
+    const controlId = this.uiElement().controlId;
+    if (!this.formDataApi.isTouched(controlId) || !this.formDataApi.isInvalid(controlId)) {
+      return [];
+    }
+
+    return this.formDataApi.getErrors(controlId);
+  }
+
+  private syncTableTouched(): void {
+    if (!this.areAllCellsBlurred()) {
       return;
     }
 
-    this.formDataApi.markAsTouched(controlId);
+    this.formDataApi.markAsTouched(this.uiElement().controlId, true);
+  }
+
+  private cellBlurredStates(): CellBlurredStates[] {
+    const count = this.rows().length;
+    const current = this.cellBlurred();
+    return Array.from(
+      { length: count },
+      (_, index) => current[index] ?? { ...EmptyCellBlurredStates },
+    );
+  }
+
+  private setCellBlurred(rowIndex: number, property: ItemProperty, blurred: boolean): void {
+    this.cellBlurred.set(
+      this.cellBlurredStates().map((row, index) =>
+        index === rowIndex ? { ...row, [property]: blurred } : row,
+      ),
+    );
+  }
+
+  private clearCellView(rowIndex: number, property: ItemProperty): void {
+    this.patchCellView(rowIndex, property, EmptyCellView);
+  }
+
+  private writeSubmittedCellViews(): void {
+    this.rows().forEach((_, rowIndex) => {
+      this.writeCellView(rowIndex, ItemProperty.Item);
+      this.writeCellView(rowIndex, ItemProperty.Quantity);
+    });
+  }
+
+  private writeCellView(rowIndex: number, property: ItemProperty): void {
+    this.patchCellView(rowIndex, property, this.readCellView(rowIndex, property));
+  }
+
+  private patchCellView(rowIndex: number, property: ItemProperty, view: CellView): void {
+    this.cellViews.update((views) => {
+      const next = views.map((row) => ({ ...row }));
+      while (next.length <= rowIndex) {
+        next.push({ ...EmptyCellStates });
+      }
+
+      next[rowIndex] = {
+        ...next[rowIndex],
+        [property]: view,
+      };
+      return next;
+    });
   }
 
   private readCellView(rowIndex: number, property: ItemProperty): CellView {
