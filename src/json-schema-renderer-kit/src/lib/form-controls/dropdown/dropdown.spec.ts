@@ -94,6 +94,11 @@ describe('DropdownTests', () => {
       option.textContent?.trim(),
     );
 
+  const visibleOptionTexts = (): (string | undefined)[] =>
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('option:not([hidden])')).map(
+      (option) => option.textContent?.trim(),
+    );
+
   beforeEach(async () => {
     events$ = new Subject<unknown>();
     formDataApi = {
@@ -166,10 +171,10 @@ describe('DropdownTests', () => {
     expect(optionTexts()).toEqual(['No Selection']);
   });
 
-  it('should render Choose an option when the property is required and no choices are provided', () => {
+  it('should not render a visible empty option when the property is required and no choices are provided', () => {
     render({ required: true });
 
-    expect(optionTexts()).toEqual(['Choose an option']);
+    expect(visibleOptionTexts()).toEqual([]);
   });
 
   it('should render the custom placeholder and choices when provided', () => {
@@ -220,10 +225,32 @@ describe('DropdownTests', () => {
     expect(query<HTMLOptionElement>('option')?.disabled).toBe(false);
   });
 
-  it('should disable the empty option for required properties', () => {
-    render({ required: true });
+  it('should not render a visible empty option for required properties', () => {
+    render({ required: true, options: { choices: [choice('Peru'), choice('Chile')] } });
 
-    expect(query<HTMLOptionElement>('option')?.disabled).toBe(true);
+    expect(visibleOptionTexts()).toEqual(['Peru', 'Chile']);
+  });
+
+  it('should not pre-select a choice when a required property has no value', () => {
+    render({ required: true, options: { choices: [choice('Peru'), choice('Chile')] } });
+
+    const select = query<HTMLSelectElement>('select');
+    const selected = select?.selectedOptions[0];
+
+    expect(select?.value).toBe('');
+    expect(selected?.textContent?.trim()).toBe('');
+    expect(selected?.hidden).toBe(true);
+  });
+
+  it('should not pre-select a choice when an optional property has no value', () => {
+    render({ options: { choices: [choice('Peru'), choice('Chile')] } });
+
+    const select = query<HTMLSelectElement>('select');
+    const selected = select?.selectedOptions[0];
+
+    expect(select?.value).toBe('');
+    expect(selected?.textContent?.trim()).toBe('No Selection');
+    expect(selected?.disabled).toBe(false);
   });
 
   it('should reflect the form control value in the select', () => {

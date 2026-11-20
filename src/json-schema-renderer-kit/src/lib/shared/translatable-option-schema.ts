@@ -64,6 +64,11 @@ export const TableColumnOptionSchema: JsonSchema = {
       type: 'string',
       minLength: MIN_TRANSLATION_LENGTH,
     },
+    choices: {
+      type: 'array',
+      minItems: MIN_TRANSLATION_LENGTH,
+      items: ChoiceOptionSchema,
+    },
   },
   allOf: [
     {

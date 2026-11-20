@@ -12,16 +12,25 @@ import {
   readTranslatable,
   TableColumnOptionSchema,
   TranslatableOptionSchema,
+  type KitChoice,
 } from '../../shared';
 import { AbstractKitFormControl, KitFormControlOption } from '../abstract';
 import { TextInputType } from '../text-input/text-input-type';
-import { createEmptyRow, resolveEditableTableColumns } from './editable-table-column';
+import {
+  createEmptyRow,
+  EditableTableColumnKind,
+  resolveEditableTableColumns,
+  type EditableTableColumn,
+} from './editable-table-column';
 
 const PropertyPathSeparator = '.';
 const EmptyString = '';
 const ActionsLabel = 'Actions';
 const RemoveRowLabel = 'Remove row';
 const DefaultAddRowLabel = 'Add row';
+const EmptyOptionLabel = 'No Selection';
+const NumberColumnWidth = '9.5rem';
+const CheckboxColumnWidth = '4rem';
 const MIN_COLUMNS = 1;
 
 type ActiveCell = { rowIndex: number; propertyId: string; edited: boolean };
@@ -39,10 +48,14 @@ const EmptyCellView: CellView = {
 type ColumnCellView = {
   propertyId: string;
   label: Translatable;
+  kind: EditableTableColumn['kind'];
   inputType: TextInputType;
+  step: string | null;
+  choices: readonly KitChoice[];
+  required: boolean;
   inputId: string;
   value: string;
-  isNumber: boolean;
+  checked: boolean;
   invalid: boolean;
   errors: CustomValidationError[];
 };
@@ -83,7 +96,8 @@ export class EditableTable extends AbstractKitFormControl {
 
   protected readonly ActionsLabel = ActionsLabel;
   protected readonly RemoveRowLabel = RemoveRowLabel;
-  protected readonly TextInputType = TextInputType;
+  protected readonly EmptyOptionLabel = EmptyOptionLabel;
+  protected readonly EditableTableColumnKind = EditableTableColumnKind;
 
   protected readonly caption = computed(() =>
     readOptionalTranslatable(this.uiElement().options, KitFormControlOption.Caption),
@@ -114,15 +128,22 @@ export class EditableTable extends AbstractKitFormControl {
     return this.rows().map((row, rowIndex) => {
       const record = this.isPlainObject(row) ? row : {};
       return {
-        cells: columns.map((column) => ({
-          propertyId: column.propertyId,
-          label: column.label,
-          inputType: column.inputType,
-          inputId: this.cellInputId(rowIndex, column.propertyId),
-          value: this.displayValue(record[column.propertyId]),
-          isNumber: column.inputType === TextInputType.Number,
-          ...this.cellView(rowIndex, column.propertyId, active),
-        })),
+        cells: columns.map((column) => {
+          const value = record[column.propertyId];
+          return {
+            propertyId: column.propertyId,
+            label: column.label,
+            kind: column.kind,
+            inputType: column.inputType,
+            step: column.step,
+            choices: column.choices,
+            required: column.required,
+            inputId: this.cellInputId(rowIndex, column.propertyId),
+            value: this.displayValue(value),
+            checked: value === true,
+            ...this.cellView(rowIndex, column.propertyId, active),
+          };
+        }),
       };
     });
   });
@@ -154,12 +175,16 @@ export class EditableTable extends AbstractKitFormControl {
   protected onCellInput(rowIndex: number, propertyId: string, event: Event): void {
     const input = event.target as HTMLInputElement;
     const column = this.columns().find((entry) => entry.propertyId === propertyId);
-    if (column === undefined) {
+    if (
+      column === undefined ||
+      column.kind === EditableTableColumnKind.Checkbox ||
+      column.kind === EditableTableColumnKind.Select
+    ) {
       return;
     }
 
     const isEmpty = input.value === EmptyString;
-    const isNumber = column.inputType === TextInputType.Number;
+    const isNumber = column.kind === EditableTableColumnKind.Number;
     if (isNumber && !isEmpty && !Number.isFinite(input.valueAsNumber)) {
       return;
     }
@@ -173,6 +198,39 @@ export class EditableTable extends AbstractKitFormControl {
     }
 
     this.activeCell.update((cell) => (cell === null ? null : { ...cell, edited: true }));
+  }
+
+  protected onCheckboxChange(rowIndex: number, propertyId: string, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const controlId = this.cellControlId(rowIndex, propertyId);
+    this.formDataApi.markAsDirty(controlId);
+    this.formDataApi.updateValue(controlId, input.checked);
+    this.activeCell.update((cell) => (cell === null ? null : { ...cell, edited: true }));
+  }
+
+  protected onSelectChange(rowIndex: number, propertyId: string, event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const controlId = this.cellControlId(rowIndex, propertyId);
+    this.formDataApi.markAsDirty(controlId);
+    if (select.value.length === 0) {
+      this.formDataApi.clearValue(controlId);
+    } else {
+      this.formDataApi.updateValue(controlId, select.value);
+    }
+
+    this.activeCell.update((cell) => (cell === null ? null : { ...cell, edited: true }));
+  }
+
+  protected columnWidth(column: EditableTableColumn): string | null {
+    if (column.kind === EditableTableColumnKind.Number) {
+      return NumberColumnWidth;
+    }
+
+    if (column.kind === EditableTableColumnKind.Checkbox) {
+      return CheckboxColumnWidth;
+    }
+
+    return null;
   }
 
   protected onCellFocus(rowIndex: number, propertyId: string): void {

@@ -210,6 +210,28 @@ describe('ReadOnlyTableTests', () => {
       expect(query('tbody tr td:last-child')?.classList.contains('text-end')).toBe(true);
     });
 
+    it('should right align nullable numeric columns', () => {
+      render({
+        schema: {
+          type: JsonSchemaType.Array,
+          items: {
+            type: JsonSchemaType.Object,
+            properties: {
+              name: { type: JsonSchemaType.String },
+              qty: { type: [JsonSchemaType.Integer, JsonSchemaType.Null] },
+            },
+          },
+        },
+        options: {
+          columns: [tableColumn('name', 'Name'), tableColumn('qty', 'Qty')],
+        },
+        rows: [{ name: 'Widget', qty: 2 }],
+      });
+
+      expect(queryAll('thead th')[1].classList.contains('text-end')).toBe(true);
+      expect(query('tbody tr td:last-child')?.classList.contains('text-end')).toBe(true);
+    });
+
     it('should throw when the schema defines no columns', () => {
       expect(() =>
         render({
@@ -223,6 +245,18 @@ describe('ReadOnlyTableTests', () => {
 
     it('should throw when UI options define no columns', () => {
       expect(() => render({ options: { columns: [] } })).toThrow(JsonSchemaRendererError);
+    });
+
+    it('should throw when a column label is not translatable', () => {
+      expect(() =>
+        render({
+          options: {
+            columns: [tableColumn('item', 'Item'), { propertyId: 'qty', label: 'Qty' }],
+          },
+        }),
+      ).toThrow(
+        '[json-schema-renderer] Invalid table column definition for "qty": label must be a Translatable.',
+      );
     });
   });
 });

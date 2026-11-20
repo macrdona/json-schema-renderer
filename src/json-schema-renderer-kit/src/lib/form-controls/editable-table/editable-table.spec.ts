@@ -320,8 +320,59 @@ describe('EditableTableTests', () => {
     expect(headers).toEqual(['Name', 'Price', 'Notes', 'Actions']);
     expect(query<HTMLInputElement>(`#${controlId}-name-0`)?.value).toBe('Widget');
     expect(query<HTMLInputElement>(`#${controlId}-price-0`)?.value).toBe('9.5');
+    expect(query<HTMLInputElement>(`#${controlId}-price-0`)?.step).toBe('any');
     expect(query<HTMLInputElement>(`#${controlId}-notes-0`)?.value).toBe('Blue');
     expect(query(`#${controlId}-item-0`)).toBeNull();
+  });
+
+  it('should render decimal step, select, and boolean columns', () => {
+    schemaApi.getPropertySchema.mockReturnValue({
+      type: JsonSchemaType.Array,
+      items: {
+        type: JsonSchemaType.Object,
+        properties: {
+          price: { type: JsonSchemaType.Number, multipleOf: 0.5 },
+          supplier: { type: JsonSchemaType.String, enum: ['acme', 'globex'] },
+          taxable: { type: JsonSchemaType.Boolean, default: false },
+        },
+        required: ['supplier'],
+      },
+    });
+    rows = [{ price: 12.5, supplier: 'acme', taxable: true }];
+    formDataApi.getValue.mockImplementation(() => rows);
+    formDataApi.hasControl.mockImplementation((id: string) => {
+      if (id === controlId) {
+        return true;
+      }
+
+      return /^items\.\d+\.(price|supplier|taxable)$/.test(id);
+    });
+    const element: ControlElement = {
+      elementType: ElementType.Control,
+      controlId,
+      controlSelector: EditableTable.controlSelector,
+      options: {
+        columns: [
+          tableColumn('price', 'Price'),
+          tableColumn('supplier', 'Supplier'),
+          tableColumn('taxable', 'Taxable'),
+        ],
+      },
+    };
+    fixture = TestBed.createComponent(EditableTable);
+    fixture.componentRef.setInput('uiElement', element);
+    fixture.detectChanges();
+
+    const supplier = query<HTMLSelectElement>(`#${controlId}-supplier-0`);
+    expect(query<HTMLInputElement>(`#${controlId}-price-0`)?.step).toBe('0.5');
+    expect(query<HTMLInputElement>(`#${controlId}-price-0`)?.type).toBe('number');
+    expect(supplier?.tagName).toBe('SELECT');
+    expect(supplier?.value).toBe('acme');
+    expect(Array.from(supplier?.options ?? []).map((option) => option.textContent?.trim())).toEqual(
+      ['acme', 'globex'],
+    );
+    expect(query<HTMLInputElement>(`#${controlId}-taxable-0`)?.type).toBe('checkbox');
+    expect(query<HTMLInputElement>(`#${controlId}-taxable-0`)?.checked).toBe(true);
   });
 
   it('should render the caption option when provided', () => {

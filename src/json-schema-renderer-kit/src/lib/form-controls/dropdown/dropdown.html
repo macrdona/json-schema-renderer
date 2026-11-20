@@ -14,12 +14,15 @@
     [attr.aria-describedby]="describedBy()"
     [attr.aria-invalid]="isInvalid() ? true : null"
   >
-    <option
-      value=""
-      [disabled]="isPropertyRequired()"
-      [selected]="selectedValue().length === 0"
-      [textContent]="emptyOptionLabel() | translate: languageCode()"
-    ></option>
+    @if (!isPropertyRequired()) {
+      <option
+        value=""
+        [selected]="selectedValue().length === 0"
+        [textContent]="emptyOptionLabel() | translate: languageCode()"
+      ></option>
+    } @else if (selectedValue().length === 0) {
+      <option value="" selected hidden></option>
+    }
     @for (choice of choices(); track choice.value) {
       <option
         [value]="choice.value"

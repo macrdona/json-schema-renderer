@@ -13,8 +13,9 @@
           @for (column of columns(); track column.propertyId) {
             <th
               scope="col"
-              [class.text-end]="column.inputType === TextInputType.Number"
-              [style.width]="column.inputType === TextInputType.Number ? '9.5rem' : null"
+              [class.text-end]="column.kind === EditableTableColumnKind.Number"
+              [class.text-center]="column.kind === EditableTableColumnKind.Checkbox"
+              [style.width]="columnWidth(column)"
             >
               {{ column.label | translate: languageCode() }}
             </th>
@@ -28,23 +29,68 @@
         @for (row of rowViews(); track $index; let rowIndex = $index) {
           <tr>
             @for (cell of row.cells; track cell.propertyId) {
-              <td>
+              <td [class.text-center]="cell.kind === EditableTableColumnKind.Checkbox">
                 <label class="visually-hidden" [attr.for]="cell.inputId">{{
                   cell.label | translate: languageCode()
                 }}</label>
-                <input
-                  [id]="cell.inputId"
-                  class="form-control"
-                  [class.text-end]="cell.isNumber"
-                  [type]="cell.inputType"
-                  [class.is-invalid]="cell.invalid"
-                  [value]="cell.value"
-                  [disabled]="isControlDisabled()"
-                  (input)="onCellInput(rowIndex, cell.propertyId, $event)"
-                  (focus)="onCellFocus(rowIndex, cell.propertyId)"
-                  (blur)="onCellBlur(rowIndex, cell.propertyId)"
-                  [attr.aria-invalid]="cell.invalid ? true : null"
-                />
+                @if (cell.kind === EditableTableColumnKind.Checkbox) {
+                  <input
+                    [id]="cell.inputId"
+                    class="form-check-input"
+                    type="checkbox"
+                    [class.is-invalid]="cell.invalid"
+                    [checked]="cell.checked"
+                    [disabled]="isControlDisabled()"
+                    (change)="onCheckboxChange(rowIndex, cell.propertyId, $event)"
+                    (focus)="onCellFocus(rowIndex, cell.propertyId)"
+                    (blur)="onCellBlur(rowIndex, cell.propertyId)"
+                    [attr.aria-invalid]="cell.invalid ? true : null"
+                  />
+                } @else if (cell.kind === EditableTableColumnKind.Select) {
+                  <select
+                    [id]="cell.inputId"
+                    class="form-select"
+                    [class.is-invalid]="cell.invalid"
+                    [value]="cell.value"
+                    [disabled]="isControlDisabled()"
+                    (change)="onSelectChange(rowIndex, cell.propertyId, $event)"
+                    (focus)="onCellFocus(rowIndex, cell.propertyId)"
+                    (blur)="onCellBlur(rowIndex, cell.propertyId)"
+                    [attr.aria-invalid]="cell.invalid ? true : null"
+                  >
+                    @if (!cell.required) {
+                      <option
+                        value=""
+                        [selected]="cell.value.length === 0"
+                        [textContent]="EmptyOptionLabel"
+                      ></option>
+                    } @else if (cell.value.length === 0) {
+                      <option value="" selected hidden></option>
+                    }
+                    @for (choice of cell.choices; track choice.value) {
+                      <option
+                        [value]="choice.value"
+                        [selected]="cell.value === choice.value"
+                        [textContent]="choice.label | translate: languageCode()"
+                      ></option>
+                    }
+                  </select>
+                } @else {
+                  <input
+                    [id]="cell.inputId"
+                    class="form-control"
+                    [class.text-end]="cell.kind === EditableTableColumnKind.Number"
+                    [type]="cell.inputType"
+                    [attr.step]="cell.step"
+                    [class.is-invalid]="cell.invalid"
+                    [value]="cell.value"
+                    [disabled]="isControlDisabled()"
+                    (input)="onCellInput(rowIndex, cell.propertyId, $event)"
+                    (focus)="onCellFocus(rowIndex, cell.propertyId)"
+                    (blur)="onCellBlur(rowIndex, cell.propertyId)"
+                    [attr.aria-invalid]="cell.invalid ? true : null"
+                  />
+                }
                 @if (cell.invalid) {
                   <div class="invalid-feedback text-start">
                     @for (error of cell.errors; track error.type) {

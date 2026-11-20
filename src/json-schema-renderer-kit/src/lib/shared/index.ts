@@ -18,4 +18,4 @@ export {
 } from './translatable-option-schema';
 export { StatusGlyph, StatusKind } from './status-glyph/status-glyph';
 export { requireTableColumns, resolveItemProperties } from './table-columns';
-export type { TableColumn, TableColumnDefinition } from './table-columns';
+export type { TableColumn } from './table-columns';

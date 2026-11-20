@@ -41,6 +41,14 @@ export const ValidationConstCode = {
   Confirm: 'CONFIRM',
 } as const;
 
+export const ValidationSupplier = {
+  Acme: 'acme',
+  Globex: 'globex',
+  Initech: 'initech',
+} as const;
+
+export type ValidationSupplier = (typeof ValidationSupplier)[keyof typeof ValidationSupplier];
+
 export const formValidationDefinition: FormDefinition = {
   jsonSchema: {
     type: JsonSchemaType.Object,
@@ -125,8 +133,28 @@ export const formValidationDefinition: FormDefinition = {
               minimum: 1,
               default: 1,
             },
+            price: {
+              type: JsonSchemaType.Number,
+              title: 'Price',
+              exclusiveMinimum: 0,
+              multipleOf: 0.5,
+            },
+            supplier: {
+              type: JsonSchemaType.String,
+              title: 'Supplier',
+              enum: [
+                ValidationSupplier.Acme,
+                ValidationSupplier.Globex,
+                ValidationSupplier.Initech,
+              ],
+            },
+            taxable: {
+              type: JsonSchemaType.Boolean,
+              title: 'Taxable',
+              default: false,
+            },
           },
-          required: ['item', 'quantity'],
+          required: ['item', 'quantity', 'price', 'supplier', 'taxable'],
         },
         minItems: 1,
       },
@@ -160,7 +188,7 @@ export const formValidationDefinition: FormDefinition = {
         contentSelector: 'paragraph',
         options: {
           text: translationKey(
-            'Exercises required, type, string, number, format, enum, const, array, and editable table validators.',
+            'Exercises required, type, string, number, format, enum, const, array, and editable table columns (string, integer, number, select, boolean).',
           ),
         },
       },
@@ -286,8 +314,24 @@ export const formValidationDefinition: FormDefinition = {
         controlId: 'items',
         controlSelector: 'editable-table',
         options: {
-          caption: translationKey('Add at least one line item.'),
-          columns: [tableColumn('item', 'Item'), tableColumn('quantity', 'Qty')],
+          caption: translationKey(
+            'Editable table columns: string, integer, decimal number, select, and boolean.',
+          ),
+          columns: [
+            tableColumn('item', 'Item'),
+            tableColumn('quantity', 'Qty'),
+            tableColumn('price', 'Price'),
+            {
+              propertyId: 'supplier',
+              label: translationKey('Supplier'),
+              choices: [
+                { value: ValidationSupplier.Acme, label: translationKey('Acme') },
+                { value: ValidationSupplier.Globex, label: translationKey('Globex') },
+                { value: ValidationSupplier.Initech, label: translationKey('Initech') },
+              ],
+            },
+            tableColumn('taxable', 'Taxable'),
+          ],
         },
       },
     ],
@@ -313,7 +357,19 @@ export const validValidationFormData: Record<string, unknown> = {
   acceptTerms: true,
   topics: [ValidationTopic.Product, ValidationTopic.Security],
   items: [
-    { item: 'Notebook', quantity: 2 },
-    { item: 'Pencil', quantity: 5 },
+    {
+      item: 'Notebook',
+      quantity: 2,
+      price: 12.5,
+      supplier: ValidationSupplier.Acme,
+      taxable: true,
+    },
+    {
+      item: 'Pencil',
+      quantity: 5,
+      price: 1.5,
+      supplier: ValidationSupplier.Globex,
+      taxable: false,
+    },
   ],
 };

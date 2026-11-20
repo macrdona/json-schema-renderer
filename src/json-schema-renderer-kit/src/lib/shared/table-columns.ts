@@ -3,11 +3,7 @@ import {
   JsonSchemaRendererError,
   type Translatable,
 } from '@macrdona/json-schema-renderer-core';
-
-export type TableColumnDefinition = {
-  propertyId: string;
-  label: Translatable;
-};
+import type { TableColumnOption } from './option-readers';
 
 export type TableColumn = {
   propertyId: string;
@@ -34,7 +30,7 @@ export function resolveItemProperties(
 
 export function requireTableColumns(
   schema: JsonSchema,
-  columnDefinitions: readonly TableColumnDefinition[],
+  columnDefinitions: readonly TableColumnOption[],
   controlSelector: string,
 ): readonly TableColumn[] {
   const properties = resolveItemProperties(schema);

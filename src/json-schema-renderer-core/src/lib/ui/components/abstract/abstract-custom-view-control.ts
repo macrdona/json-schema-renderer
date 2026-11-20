@@ -24,26 +24,16 @@ export abstract class AbstractCustomViewControl implements AfterViewInit {
   constructor() {
     effect(() => {
       const element = this.uiElement();
-      if (!this.hasOptions(element.options)) {
-        return;
-      }
-
       this.schemaApi.validateElementOptions(
         ElementRegistryKind.ViewControl,
         element.controlSelector,
         this.optionsSchema,
-        element.options,
+        element.options ?? {},
       );
     });
   }
 
   ngAfterViewInit(): void {
     this.controlReadyApi.markReady(this.uiElement().controlId);
-  }
-
-  private hasOptions(
-    options: Record<string, unknown> | null | undefined,
-  ): options is Record<string, unknown> {
-    return options != null && Object.keys(options).length > 0;
   }
 }

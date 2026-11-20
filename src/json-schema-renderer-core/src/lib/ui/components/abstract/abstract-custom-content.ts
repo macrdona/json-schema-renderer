@@ -17,22 +17,12 @@ export abstract class AbstractCustomContent {
   constructor() {
     effect(() => {
       const element = this.uiElement();
-      if (!this.hasOptions(element.options)) {
-        return;
-      }
-
       this.schemaApi.validateElementOptions(
         ElementRegistryKind.Content,
         element.contentSelector,
         this.optionsSchema,
-        element.options,
+        element.options ?? {},
       );
     });
-  }
-
-  private hasOptions(
-    options: Record<string, unknown> | null | undefined,
-  ): options is Record<string, unknown> {
-    return options != null && Object.keys(options).length > 0;
   }
 }

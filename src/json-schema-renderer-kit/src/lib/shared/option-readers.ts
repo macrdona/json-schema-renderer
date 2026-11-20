@@ -1,4 +1,5 @@
 import {
+  JsonSchemaRendererError,
   TranslatableType,
   type Translatable,
   type TranslationKey,
@@ -12,6 +13,7 @@ const TranslationProperty = 'translation';
 const ValueProperty = 'value';
 const LabelProperty = 'label';
 const PropertyIdProperty = 'propertyId';
+const ChoicesProperty = 'choices';
 
 export function readString(options: ElementOptions, key: string, fallback: string): string {
   const value = options?.[key];
@@ -142,6 +144,7 @@ export type KitChoice = {
 export type TableColumnOption = {
   propertyId: string;
   label: Translatable;
+  choices?: readonly KitChoice[];
 };
 
 export function readChoiceArray(
@@ -184,13 +187,27 @@ export function readTableColumnOptions(
   for (const entry of value) {
     const column = readTableColumnOption(entry);
     if (column === undefined) {
-      return [];
+      throw new JsonSchemaRendererError(invalidTableColumnMessage(entry));
     }
 
     columns.push(column);
   }
 
   return columns;
+}
+
+function invalidTableColumnMessage(value: unknown): string {
+  if (typeof value !== 'object' || value === null) {
+    return 'Invalid table column definition: expected an object with propertyId and label.';
+  }
+
+  const record = value as Record<string, unknown>;
+  const propertyId = record[PropertyIdProperty];
+  if (typeof propertyId === 'string' && propertyId.length > 0) {
+    return `Invalid table column definition for "${propertyId}": label must be a Translatable.`;
+  }
+
+  return 'Invalid table column definition: propertyId must be a non-empty string and label must be a Translatable.';
 }
 
 function readChoice(value: unknown): KitChoice | undefined {
@@ -220,5 +237,24 @@ function readTableColumnOption(value: unknown): TableColumnOption | undefined {
     return undefined;
   }
 
-  return { propertyId, label };
+  const choicesValue = record[ChoicesProperty];
+  if (choicesValue === undefined) {
+    return { propertyId, label };
+  }
+
+  if (!Array.isArray(choicesValue) || choicesValue.length === 0) {
+    return undefined;
+  }
+
+  const choices: KitChoice[] = [];
+  for (const entry of choicesValue) {
+    const choice = readChoice(entry);
+    if (choice === undefined) {
+      return undefined;
+    }
+
+    choices.push(choice);
+  }
+
+  return { propertyId, label, choices };
 }

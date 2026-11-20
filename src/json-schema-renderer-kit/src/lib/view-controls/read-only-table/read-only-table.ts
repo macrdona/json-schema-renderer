@@ -13,6 +13,7 @@ import {
   TranslatableOptionSchema,
   type TableColumn,
 } from '../../shared';
+import { primaryType } from '../../validators/validator-utils';
 
 const EmptyString = '';
 const CaptionOption = 'caption';
@@ -76,7 +77,7 @@ export class ReadOnlyTable extends AbstractCustomViewControl {
   });
 
   protected isNumericColumn(column: TableColumn): boolean {
-    const type = column.schema.type;
+    const type = primaryType(column.schema);
     return type === JsonSchemaType.Integer || type === JsonSchemaType.Number;
   }
 

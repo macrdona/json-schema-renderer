@@ -11,7 +11,6 @@ import { isRequiredProperty } from '../../validators/validator-utils';
 import { AbstractKitSimpleFormControl, KitFormControlOption } from '../abstract';
 
 const EmptyString = '';
-const DefaultRequiredPlaceholder = 'Choose an option';
 const DefaultNoSelectionLabel = 'No Selection';
 const EMPTY_CHOICES: readonly KitChoice[] = [];
 const MIN_CHOICES = 1;
@@ -54,7 +53,7 @@ export class Dropdown extends AbstractKitSimpleFormControl {
     readTranslatable(
       this.uiElement().options,
       KitFormControlOption.Placeholder,
-      this.isPropertyRequired() ? DefaultRequiredPlaceholder : DefaultNoSelectionLabel,
+      DefaultNoSelectionLabel,
     ),
   );
   protected readonly choices = computed(() =>

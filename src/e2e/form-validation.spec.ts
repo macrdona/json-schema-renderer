@@ -30,8 +30,14 @@ const validResultSnippets = [
   '"security"',
   '"item": "Notebook"',
   '"quantity": 2',
+  '"price": 12.5',
+  '"supplier": "acme"',
+  '"taxable": true',
   '"item": "Pencil"',
   '"quantity": 5',
+  '"price": 1.5',
+  '"supplier": "globex"',
+  '"taxable": false',
 ] as const;
 
 const ready = async (page: Page): Promise<void> => {
