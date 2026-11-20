@@ -73,6 +73,7 @@ describe('RadioGroupTests', () => {
       isDisabled: vi.fn().mockReturnValue(false),
       events: vi.fn().mockReturnValue(events$),
       updateValue: vi.fn(),
+      markAsDirty: vi.fn(),
       markAsUntouched: vi.fn(),
       markAsTouched: vi.fn(),
     } as unknown as Mocked<FormDataApi>;
@@ -189,6 +190,7 @@ describe('RadioGroupTests', () => {
     radio.checked = true;
     radio.dispatchEvent(new Event('change'));
 
+    expect(formDataApi.markAsDirty).toHaveBeenCalledWith(controlId);
     expect(formDataApi.updateValue).toHaveBeenCalledWith(controlId, 'Pro');
   });
 
@@ -250,6 +252,16 @@ describe('RadioGroupTests', () => {
     const messages = queryAll(`#${controlId}-error > div`).map((node) => node.textContent?.trim());
 
     expect(messages).toEqual(['Choose a plan.', 'Not allowed.']);
+  });
+
+  it('should mark the control as touched on form submit', () => {
+    render();
+
+    events$.next({ type: FormControlEventType.FormSubmit });
+    fixture.detectChanges();
+
+    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(controlId);
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
   });
 
   it('should remove the errors when the control becomes valid', () => {

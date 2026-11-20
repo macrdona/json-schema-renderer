@@ -17,4 +17,7 @@ export type FormControlEvent =
   | {
       type: typeof FormControlEventType.PristineChange;
       pristine: boolean;
+    }
+  | {
+      type: typeof FormControlEventType.FormSubmit;
     };

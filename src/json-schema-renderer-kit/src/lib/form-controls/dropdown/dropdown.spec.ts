@@ -76,6 +76,7 @@ describe('DropdownTests', () => {
       events: vi.fn().mockReturnValue(events$),
       updateValue: vi.fn(),
       clearValue: vi.fn(),
+      markAsDirty: vi.fn(),
       markAsUntouched: vi.fn(),
       markAsTouched: vi.fn(),
     } as unknown as Mocked<FormDataApi>;
@@ -173,6 +174,7 @@ describe('DropdownTests', () => {
     select.value = 'Peru';
     select.dispatchEvent(new Event('change'));
 
+    expect(formDataApi.markAsDirty).toHaveBeenCalledWith(controlId);
     expect(formDataApi.updateValue).toHaveBeenCalledWith(controlId, 'Peru');
   });
 
@@ -183,6 +185,7 @@ describe('DropdownTests', () => {
     select.value = '';
     select.dispatchEvent(new Event('change'));
 
+    expect(formDataApi.markAsDirty).toHaveBeenCalledWith(controlId);
     expect(formDataApi.clearValue).toHaveBeenCalledWith(controlId);
   });
 
@@ -249,6 +252,16 @@ describe('DropdownTests', () => {
     ).map((node) => node.textContent?.trim());
 
     expect(messages).toEqual(['Select a country.', 'Value is not allowed.']);
+  });
+
+  it('should mark the control as touched on form submit', () => {
+    render();
+
+    events$.next({ type: FormControlEventType.FormSubmit });
+    fixture.detectChanges();
+
+    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(controlId);
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
   });
 
   it('should remove the errors when the control becomes valid', () => {

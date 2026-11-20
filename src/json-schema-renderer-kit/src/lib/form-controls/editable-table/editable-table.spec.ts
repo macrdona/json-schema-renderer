@@ -181,6 +181,7 @@ describe('EditableTableTests', () => {
         events$.next({ type: FormControlEventType.ValueChange, value: rows });
       }),
       clearValue: vi.fn(),
+      markAsDirty: vi.fn(),
       markAsUntouched: vi.fn().mockImplementation((id: string) => {
         touchedIds.delete(id);
       }),
@@ -258,6 +259,8 @@ describe('EditableTableTests', () => {
     input.value = 'Pen';
     input.dispatchEvent(new Event('input'));
 
+    expect(formDataApi.markAsDirty).toHaveBeenCalledWith(`${controlId}.0.item`, true);
+    expect(formDataApi.markAsDirty).toHaveBeenCalledWith(controlId, true);
     expect(formDataApi.updateValue).toHaveBeenCalledWith(`${controlId}.0.item`, 'Pen');
   });
 
@@ -327,6 +330,31 @@ describe('EditableTableTests', () => {
     blur(`${controlId}-item-0`);
 
     expect(formDataApi.markAsTouched).not.toHaveBeenCalledWith(controlId, true);
+  });
+
+  it('should mark every cell and the table as touched on form submit', () => {
+    render({
+      rows: [
+        { item: 'Notebook', quantity: 3 },
+        { item: 'Pen', quantity: 1 },
+      ],
+    });
+    formDataApi.markAsTouched.mockClear();
+    formDataApi.markAsUntouched.mockClear();
+
+    events$.next({ type: FormControlEventType.FormSubmit });
+    fixture.detectChanges();
+
+    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(`${controlId}.0.item`, true);
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(`${controlId}.0.item`, true);
+    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(`${controlId}.0.quantity`, true);
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(`${controlId}.0.quantity`, true);
+    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(`${controlId}.1.item`, true);
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(`${controlId}.1.item`, true);
+    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(`${controlId}.1.quantity`, true);
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(`${controlId}.1.quantity`, true);
+    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(controlId, true);
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId, true);
   });
 
   it('should hide table errors while a cell is focused', () => {
@@ -593,12 +621,12 @@ describe('EditableTableTests', () => {
     expect(query(`#${controlId}-item-1`)?.classList.contains('is-invalid')).toBe(true);
   });
 
-  it('should flag a cell whose errors are not custom validation errors after it is blurred', () => {
+  it('should not flag a cell that is invalid without custom validation errors after it is blurred', () => {
     render({ rows: [{ itemInvalid: true }] });
 
     blur(`${controlId}-item-0`);
 
-    expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(true);
+    expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(false);
   });
 
   it('should render every custom validation error message for a cell after it is blurred', () => {

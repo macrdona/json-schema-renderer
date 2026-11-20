@@ -25,7 +25,7 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
   readonly uiElement = input.required<ControlElement>();
 
   abstract readonly optionsSchema: JsonSchema;
-  protected overideStateManagement: boolean = false;
+  protected overrideStateManagement: boolean = false;
 
   protected readonly formDataApi = inject(FormDataApi);
   protected readonly controlReadyApi = inject(ControlReadyApi);
@@ -35,9 +35,8 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
 
   protected readonly languageCode = computed(() => this.systemConfigurationApi.getLanguageCode());
   protected readonly controlErrors = signal<CustomValidationError[]>([]);
-  protected readonly isInvalid = computed(() => this.controlErrors().length > 0);
   protected readonly controlValue = signal<unknown>(undefined);
-  protected readonly controlSynced = signal(0);
+  protected readonly controlEvent = signal<FormControlEvent | null>(null);
 
   constructor() {
     effect(() => {
@@ -61,13 +60,13 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
 
     effect((onCleanup) => {
       const controlId = this.uiElement().controlId;
-      if (!this.formDataApi.hasControl(controlId) || this.overideStateManagement) {
+      if (!this.formDataApi.hasControl(controlId) || this.overrideStateManagement) {
         return;
       }
 
       this.syncControlValue();
       this.syncControlErrors();
-      this.markControlSynced();
+      this.controlEvent.set(null);
 
       const subscription = this.formDataApi.events(controlId).subscribe((event) => {
         this.onControlEvent(event);
@@ -83,21 +82,10 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
   private onControlEvent(event: FormControlEvent): void {
     if (event.type === FormControlEventType.ValueChange) {
       this.syncControlValue();
-      this.hideControlErrors();
-    } else if (event.type === FormControlEventType.TouchedChange) {
-      if (event.touched) {
-        this.syncControlErrors();
-      } else {
-        this.hideControlErrors();
-      }
-    } else if (
-      event.type === FormControlEventType.StatusChange &&
-      this.formDataApi.isDisabled(this.uiElement().controlId)
-    ) {
-      this.hideControlErrors();
     }
 
-    this.markControlSynced();
+    this.syncControlErrors();
+    this.controlEvent.set(event);
     this.logger?.debug(ControlEventHandledMessage(this.uiElement().controlId, event.type));
   }
 
@@ -106,18 +94,7 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
     this.controlValue.set(this.formDataApi.getValue(controlId));
   }
 
-  private markControlSynced(): void {
-    this.controlSynced.update((count) => count + 1);
-  }
-
   private syncControlErrors(): void {
-    const controlId = this.uiElement().controlId;
-    const showErrors =
-      this.formDataApi.isInvalid(controlId) && this.formDataApi.isTouched(controlId);
-    this.controlErrors.set(showErrors ? this.formDataApi.getErrors(controlId) : []);
-  }
-
-  private hideControlErrors(): void {
-    this.controlErrors.set([]);
+    this.controlErrors.set(this.formDataApi.getErrors(this.uiElement().controlId));
   }
 }

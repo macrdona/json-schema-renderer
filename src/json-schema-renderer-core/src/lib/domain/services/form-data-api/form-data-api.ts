@@ -1,12 +1,13 @@
 import { inject, Injectable } from '@angular/core';
 import {
+  FormSubmittedEvent,
   PristineChangeEvent,
   StatusChangeEvent,
   TouchedChangeEvent,
   ValueChangeEvent,
   type FormControlStatus,
 } from '@angular/forms';
-import { filter, map, type Observable } from 'rxjs';
+import { filter, map, merge, type Observable } from 'rxjs';
 import { FormControlEventType } from '../../constants';
 import { type CustomValidationError, type FormControlEvent } from '../../models';
 import { FormService } from '../form-service/form-service';
@@ -36,7 +37,7 @@ export class FormDataApi {
   }
 
   events(controlId: string): Observable<FormControlEvent> {
-    return this.formService.events(controlId).pipe(
+    return merge(this.formService.events(controlId), this.formService.formSubmittedEvents()).pipe(
       map((event) => this.toFormControlEvent(event)),
       filter((event): event is FormControlEvent => event !== null),
     );
@@ -121,6 +122,10 @@ export class FormDataApi {
 
     if (event instanceof PristineChangeEvent) {
       return { type: FormControlEventType.PristineChange, pristine: event.pristine };
+    }
+
+    if (event instanceof FormSubmittedEvent) {
+      return { type: FormControlEventType.FormSubmit };
     }
 
     return null;

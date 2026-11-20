@@ -1,7 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  signal,
+  untracked,
+} from '@angular/core';
 import {
   AbstractCustomFormControl,
   CustomValidationError,
+  FormControlEventType,
   JsonSchema,
   JsonSchemaType,
   TranslatePipe,
@@ -74,7 +82,7 @@ export class EditableTable extends AbstractCustomFormControl {
     readString(this.uiElement().options, 'caption', 'Sample rows. Edit any cell.'),
   );
   protected readonly isControlDisabled = computed(() => {
-    this.controlSynced();
+    this.controlEvent();
     return this.formDataApi.isDisabled(this.uiElement().controlId);
   });
   protected readonly rows = computed(() => {
@@ -84,7 +92,7 @@ export class EditableTable extends AbstractCustomFormControl {
   private readonly cellViews = signal<readonly CellStates[]>([]);
   private readonly cellBlurred = signal<readonly CellBlurredStates[]>([]);
   protected readonly rowViews = computed(() => {
-    this.controlSynced();
+    this.controlEvent();
     const views = this.cellViews();
     const showTouchedCells =
       this.formDataApi.isTouched(this.uiElement().controlId) && this.areAllCellsTouched();
@@ -115,18 +123,33 @@ export class EditableTable extends AbstractCustomFormControl {
     ),
   );
   protected readonly tableErrors = computed(() => {
-    this.controlSynced();
+    this.controlEvent();
     return this.resolveTableErrors();
   });
   protected readonly isTableInvalid = computed(() => this.tableErrors().length > 0);
 
+  constructor() {
+    super();
+    effect(() => {
+      if (this.controlEvent()?.type !== FormControlEventType.FormSubmit) {
+        return;
+      }
+
+      untracked(() => this.markControlsTouchedOnSubmit());
+    });
+  }
+
   protected addRow(): void {
-    this.formDataApi.addArrayValue(this.uiElement().controlId, { ...EmptyRow });
+    const controlId = this.uiElement().controlId;
+    this.formDataApi.markAsDirty(controlId);
+    this.formDataApi.addArrayValue(controlId, { ...EmptyRow });
     this.syncTableTouched();
   }
 
   protected removeRow(index: number): void {
-    this.formDataApi.removeArrayValue(this.uiElement().controlId, index);
+    const controlId = this.uiElement().controlId;
+    this.formDataApi.markAsDirty(controlId);
+    this.formDataApi.removeArrayValue(controlId, index);
     this.cellViews.update((views) => views.filter((_, rowIndex) => rowIndex !== index));
     this.cellBlurred.update((states) => states.filter((_, rowIndex) => rowIndex !== index));
     this.syncTableTouched();
@@ -136,6 +159,7 @@ export class EditableTable extends AbstractCustomFormControl {
     const input = event.target as HTMLInputElement;
     const controlId = this.cellControlId(rowIndex, property);
     if (input.value.length === 0) {
+      this.markCellDirty(controlId);
       this.formDataApi.clearValue(controlId);
       this.clearCellView(rowIndex, property);
       return;
@@ -146,8 +170,33 @@ export class EditableTable extends AbstractCustomFormControl {
       return;
     }
 
+    this.markCellDirty(controlId);
     this.formDataApi.updateValue(controlId, value);
     this.clearCellView(rowIndex, property);
+  }
+
+  private markCellDirty(controlId: string): void {
+    this.formDataApi.markAsDirty(controlId, true);
+    this.formDataApi.markAsDirty(this.uiElement().controlId, true);
+  }
+
+  private markControlsTouchedOnSubmit(): void {
+    for (let rowIndex = 0; rowIndex < this.rows().length; rowIndex++) {
+      for (const property of [ItemProperty.Item, ItemProperty.Quantity]) {
+        const controlId = this.cellControlId(rowIndex, property);
+        if (!this.formDataApi.hasControl(controlId)) {
+          continue;
+        }
+
+        this.formDataApi.markAsUntouched(controlId, true);
+        this.formDataApi.markAsTouched(controlId, true);
+        this.writeCellView(rowIndex, property);
+      }
+    }
+
+    const controlId = this.uiElement().controlId;
+    this.formDataApi.markAsUntouched(controlId, true);
+    this.formDataApi.markAsTouched(controlId, true);
   }
 
   protected onCellFocus(rowIndex: number, property: ItemProperty): void {
@@ -172,11 +221,11 @@ export class EditableTable extends AbstractCustomFormControl {
     }
 
     const controlId = this.uiElement().controlId;
-    if (!this.formDataApi.isTouched(controlId) || !this.formDataApi.isInvalid(controlId)) {
+    if (!this.formDataApi.isTouched(controlId)) {
       return [];
     }
 
-    return this.formDataApi.getErrors(controlId);
+    return this.controlErrors();
   }
 
   private syncTableTouched(): void {
@@ -259,14 +308,14 @@ export class EditableTable extends AbstractCustomFormControl {
 
   private readCellView(rowIndex: number, property: ItemProperty): CellView {
     const controlId = this.cellControlId(rowIndex, property);
-    if (!this.formDataApi.hasControl(controlId)) {
+    if (!this.formDataApi.hasControl(controlId) || !this.formDataApi.isTouched(controlId)) {
       return EmptyCellView;
     }
 
-    const invalid = this.formDataApi.isInvalid(controlId) && this.formDataApi.isTouched(controlId);
+    const errors = this.formDataApi.getErrors(controlId);
     return {
-      invalid,
-      errors: invalid ? this.formDataApi.getErrors(controlId) : [],
+      invalid: errors.length > 0,
+      errors,
     };
   }
 

@@ -6,6 +6,7 @@
     [class.is-invalid]="isInvalid()"
     [checked]="isChecked()"
     [disabled]="isControlDisabled()"
+    (focus)="onFocus()"
     (change)="onChange($event)"
     (blur)="onBlur()"
     [attr.aria-describedby]="describedBy()"

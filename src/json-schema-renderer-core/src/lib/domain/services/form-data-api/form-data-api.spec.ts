@@ -8,7 +8,7 @@ import {
   TouchedChangeEvent,
   ValueChangeEvent,
 } from '@angular/forms';
-import { firstValueFrom, of } from 'rxjs';
+import { firstValueFrom, of, Subject } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
 import { FormControlEventType, FormControlStatuses, TranslatableType } from '../../constants';
 import { CustomValidationError } from '../../models';
@@ -18,8 +18,10 @@ import { FormDataApi } from './form-data-api';
 describe('FormDataApiTests', () => {
   let service: FormDataApi;
   let formService: Mocked<FormService>;
+  let formSubmitted$: Subject<FormSubmittedEvent>;
 
   beforeEach(async () => {
+    formSubmitted$ = new Subject<FormSubmittedEvent>();
     formService = {
       hasControl: vi.fn(),
       isFormControl: vi.fn(),
@@ -27,6 +29,7 @@ describe('FormDataApiTests', () => {
       getValue: vi.fn(),
       getErrors: vi.fn(),
       events: vi.fn(),
+      formSubmittedEvents: vi.fn().mockReturnValue(formSubmitted$.asObservable()),
       updateValue: vi.fn(),
       clearValue: vi.fn(),
       disable: vi.fn(),
@@ -137,13 +140,28 @@ describe('FormDataApiTests', () => {
       },
     );
 
-    it('should omit events that only expose the form control', () => {
-      formService.events.mockReturnValue(of(new FormSubmittedEvent(control)));
+    it('should map form submission events from the form submitted subject', () => {
+      formService.events.mockReturnValue(of());
       const events: unknown[] = [];
 
       service.events('name').subscribe((entry) => events.push(entry));
+      formSubmitted$.next(new FormSubmittedEvent(control));
 
-      expect(events).toEqual([]);
+      expect(formService.formSubmittedEvents).toHaveBeenCalledOnce();
+      expect(events).toEqual([{ type: FormControlEventType.FormSubmit }]);
+    });
+
+    it('should merge control events with form submission events', () => {
+      formService.events.mockReturnValue(of(new ValueChangeEvent('Grace', control)));
+      const events: unknown[] = [];
+
+      service.events('name').subscribe((entry) => events.push(entry));
+      formSubmitted$.next(new FormSubmittedEvent(control));
+
+      expect(events).toEqual([
+        { type: FormControlEventType.ValueChange, value: 'Grace' },
+        { type: FormControlEventType.FormSubmit },
+      ]);
     });
   });
 

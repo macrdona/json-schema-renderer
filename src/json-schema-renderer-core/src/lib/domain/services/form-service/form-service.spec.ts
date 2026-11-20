@@ -4,11 +4,12 @@ import {
   FormArray,
   FormControl,
   FormGroup,
+  FormSubmittedEvent,
   PristineChangeEvent,
   TouchedChangeEvent,
-  ValueChangeEvent,
   type ValidationErrors,
 } from '@angular/forms';
+import { firstValueFrom } from 'rxjs';
 import { vi } from 'vitest';
 import {
   FormControlStatuses,
@@ -734,18 +735,18 @@ describe('FormServiceTests', () => {
   });
 
   describe('updateValue', () => {
-    it('should parse the value and mark the control dirty', () => {
+    it('should parse the value without marking the control dirty', () => {
       service.initialize(data);
 
       service.updateValue('age', '40');
 
       const control = service.getForm().get('age') as FormControl;
       expect(control.value).toBe(40);
-      expect(control.dirty).toBe(true);
-      expect(service.getForm().dirty).toBe(true);
+      expect(control.dirty).toBe(false);
+      expect(service.getForm().dirty).toBe(false);
     });
 
-    it('should throw without marking the control dirty when parsing fails', () => {
+    it('should throw without changing the control when parsing fails', () => {
       service.initialize(data);
 
       expect(() => service.updateValue('age', 'nope')).toThrow(
@@ -805,24 +806,24 @@ describe('FormServiceTests', () => {
   });
 
   describe('clearValue', () => {
-    it('should clear a control and mark it dirty', () => {
+    it('should clear a control without marking it dirty', () => {
       service.initialize(data);
 
       service.clearValue('name');
 
       const control = service.getForm().get('name') as FormControl;
       expect(control.value).toBeNull();
-      expect(control.dirty).toBe(true);
+      expect(control.dirty).toBe(false);
     });
 
-    it('should clear an array and mark it dirty', () => {
+    it('should clear an array without marking it dirty', () => {
       service.initialize(data);
 
       service.clearValue('tags');
 
       const control = service.getForm().get('tags') as FormArray;
       expect(control.getRawValue()).toEqual([]);
-      expect(control.dirty).toBe(true);
+      expect(control.dirty).toBe(false);
     });
   });
 
@@ -908,15 +909,15 @@ describe('FormServiceTests', () => {
   });
 
   describe('updateArrayValue', () => {
-    it('should replace an array value and mark the array dirty', () => {
+    it('should replace an array value without marking the array dirty', () => {
       service.initialize(data);
 
       service.updateArrayValue('items', 0, { title: 'Two', scores: [3, '4'] });
 
       const array = service.getForm().get('items') as FormArray;
       expect(array.getRawValue()).toEqual([{ title: 'Two', scores: [3, 4] }]);
-      expect(array.dirty).toBe(true);
-      expect(array.at(0).dirty).toBe(true);
+      expect(array.dirty).toBe(false);
+      expect(array.at(0).dirty).toBe(false);
     });
 
     it('should attach validators to a replaced primitive item', async () => {
@@ -941,7 +942,7 @@ describe('FormServiceTests', () => {
   });
 
   describe('addArrayValue', () => {
-    it('should append a parsed value and mark the array dirty', () => {
+    it('should append a parsed value without marking the array dirty', () => {
       service.initialize(data);
 
       service.addArrayValue('tags', 'b');
@@ -952,7 +953,7 @@ describe('FormServiceTests', () => {
         { title: 'One', scores: [1.5] },
         { title: 'Two', scores: [] },
       ]);
-      expect((service.getForm().get('tags') as FormArray).dirty).toBe(true);
+      expect((service.getForm().get('tags') as FormArray).dirty).toBe(false);
     });
 
     it('should attach validators to an appended primitive item', async () => {
@@ -975,19 +976,19 @@ describe('FormServiceTests', () => {
       expect(() => service.addArrayValue('items', { title: 'Two', scores: ['nope'] })).toThrow(
         new JsonSchemaRendererError('Unable to parse value as number.'),
       );
-      expect((service.getForm().get('items') as FormArray).dirty).toBe(false);
+      expect((service.getForm().get('items') as FormArray).length).toBe(1);
     });
   });
 
   describe('removeArrayValue', () => {
-    it('should remove the value at the index and mark the array dirty', () => {
+    it('should remove the value at the index without marking the array dirty', () => {
       service.initialize({ tags: ['a', 'b'] });
 
       service.removeArrayValue('tags', 0);
 
       const array = service.getForm().get('tags') as FormArray;
       expect(array.getRawValue()).toEqual(['b']);
-      expect(array.dirty).toBe(true);
+      expect(array.dirty).toBe(false);
     });
 
     it('should throw when the index does not exist', () => {
@@ -1298,7 +1299,7 @@ describe('FormServiceTests', () => {
 
       expect(service.getErrors('name')).toEqual([nameError]);
       expect(service.getErrors('tags')).toEqual([tagsError]);
-      expect((service.getForm().get('name') as FormControl).touched).toBe(true);
+      expect((service.getForm().get('name') as FormControl).touched).toBe(false);
     });
 
     it('should omit and warn when the control id does not match a control or array', () => {
@@ -1362,7 +1363,7 @@ describe('FormServiceTests', () => {
         service.applyExternalErrors([{ controlId, error: serverError }]);
 
         expect(service.getErrors(controlId)).toEqual([serverError]);
-        expect(service.getForm().get(controlId)?.touched).toBe(true);
+        expect(service.getForm().get(controlId)?.touched).toBe(false);
       },
     );
 
@@ -1412,7 +1413,7 @@ describe('FormServiceTests', () => {
       service.applyExternalErrors([{ controlId: 'profile.city', error: serverError }]);
 
       expect(service.getErrors('profile.city')).toEqual([serverError]);
-      expect(service.getForm().get('profile.city')?.touched).toBe(true);
+      expect(service.getForm().get('profile.city')?.touched).toBe(false);
     });
 
     it('should not change any control when the list is empty', () => {
@@ -1437,12 +1438,12 @@ describe('FormServiceTests', () => {
       expect(service.getErrors('name')).toEqual([first, second]);
     });
 
-    it('should mark form arrays as touched', () => {
+    it('should not mark form arrays as touched', () => {
       service.initialize(data);
 
       service.applyExternalErrors([{ controlId: 'tags', error: createError('server', 'Tags.') }]);
 
-      expect(service.getForm().get('tags')?.touched).toBe(true);
+      expect(service.getForm().get('tags')?.touched).toBe(false);
     });
   });
 
@@ -1543,7 +1544,7 @@ describe('FormServiceTests', () => {
       });
     });
 
-    it('should update value and validity of nested controls and arrays', () => {
+    it('should update value and validity of nested controls and arrays without emitting events', () => {
       service.initialize(data);
       const tagsEvents: unknown[] = [];
       const itemsEvents: unknown[] = [];
@@ -1552,20 +1553,29 @@ describe('FormServiceTests', () => {
 
       service.submit();
 
-      expect(tagsEvents.some((event) => event instanceof ValueChangeEvent)).toBe(true);
-      expect(itemsEvents.some((event) => event instanceof ValueChangeEvent)).toBe(true);
+      expect(tagsEvents).toEqual([]);
+      expect(itemsEvents).toEqual([]);
     });
 
-    it('should mark all controls as touched', async () => {
+    it('should emit a form submitted event', async () => {
+      service.initialize(data);
+      const submitted = firstValueFrom(service.formSubmittedEvents());
+
+      service.submit();
+
+      await expect(submitted).resolves.toBeInstanceOf(FormSubmittedEvent);
+    });
+
+    it('should not mark controls as touched', async () => {
       const validated = await createValidatedService({ validators: [minLengthValidator] });
       validated.initialize({ name: 'A', tags: ['ab'] });
 
       validated.submit();
 
-      expect(validated.getForm().touched).toBe(true);
-      expect(validated.getForm().get('name')?.touched).toBe(true);
-      expect(validated.getForm().get('tags')?.touched).toBe(true);
-      expect(validated.getForm().get('tags.0')?.touched).toBe(true);
+      expect(validated.getForm().touched).toBe(false);
+      expect(validated.getForm().get('name')?.touched).toBe(false);
+      expect(validated.getForm().get('tags')?.touched).toBe(false);
+      expect(validated.getForm().get('tags.0')?.touched).toBe(false);
     });
 
     it('should not include data when the result is invalid', async () => {

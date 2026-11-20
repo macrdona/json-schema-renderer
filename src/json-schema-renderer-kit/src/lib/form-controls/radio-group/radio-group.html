@@ -12,6 +12,7 @@
         [checked]="isSelected(choice)"
         [disabled]="isControlDisabled()"
         [attr.aria-invalid]="isInvalid() ? true : null"
+        (focus)="onFocus()"
         (change)="onChange(choice)"
         (blur)="onBlur()"
       />

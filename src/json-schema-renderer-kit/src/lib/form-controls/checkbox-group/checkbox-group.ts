@@ -1,7 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  signal,
+  untracked,
+} from '@angular/core';
 import {
   AbstractCustomFormControl,
   CustomValidationError,
+  FormControlEventType,
   JsonSchema,
   JsonSchemaType,
   TranslatePipe,
@@ -46,7 +54,7 @@ export class CheckboxGroup extends AbstractCustomFormControl {
     readStringArray(this.uiElement().options, 'choices', DEFAULT_CHOICES),
   );
   protected readonly isControlDisabled = computed(() => {
-    this.controlSynced();
+    this.controlEvent();
     return this.formDataApi.isDisabled(this.uiElement().controlId);
   });
   protected readonly selected = computed(() => {
@@ -61,7 +69,7 @@ export class CheckboxGroup extends AbstractCustomFormControl {
     this.blurredStates().every((blurred) => blurred),
   );
   protected readonly groupErrors = computed(() => {
-    this.controlSynced();
+    this.controlEvent();
     return this.resolveGroupErrors();
   });
   protected readonly isGroupInvalid = computed(() => this.groupErrors().length > 0);
@@ -76,6 +84,21 @@ export class CheckboxGroup extends AbstractCustomFormControl {
     return ids.length > 0 ? ids.join(' ') : null;
   });
 
+  constructor() {
+    super();
+    effect(() => {
+      if (this.controlEvent()?.type !== FormControlEventType.FormSubmit) {
+        return;
+      }
+
+      untracked(() => {
+        const controlId = this.uiElement().controlId;
+        this.formDataApi.markAsUntouched(controlId);
+        this.formDataApi.markAsTouched(controlId);
+      });
+    });
+  }
+
   protected isSelected(choice: string): boolean {
     return this.selected().includes(choice);
   }
@@ -88,6 +111,7 @@ export class CheckboxGroup extends AbstractCustomFormControl {
   protected onChange(choice: string, event: Event): void {
     const checked = (event.target as HTMLInputElement).checked;
     const controlId = this.uiElement().controlId;
+    this.formDataApi.markAsDirty(controlId);
 
     if (checked) {
       if (!this.isSelected(choice)) {
@@ -122,11 +146,11 @@ export class CheckboxGroup extends AbstractCustomFormControl {
     }
 
     const controlId = this.uiElement().controlId;
-    if (!this.formDataApi.isTouched(controlId) || !this.formDataApi.isInvalid(controlId)) {
+    if (!this.formDataApi.isTouched(controlId)) {
       return [];
     }
 
-    return this.formDataApi.getErrors(controlId);
+    return this.controlErrors();
   }
 
   private blurredStates(): boolean[] {

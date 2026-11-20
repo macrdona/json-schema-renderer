@@ -1,11 +1,22 @@
-import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  signal,
+  untracked,
+} from '@angular/core';
 import {
   AbstractCustomFormControl,
+  FormControlEventType,
   JsonSchema,
   JsonSchemaType,
   TranslatePipe,
 } from '@macrdona/json-schema-renderer-core';
 import { readOptionalString, readString } from '../../shared';
+
+const ControlBlurred = true;
+const ControlFocused = false;
 
 @Component({
   selector: 'jsr-checkbox',
@@ -35,8 +46,17 @@ export class Checkbox extends AbstractCustomFormControl {
     readOptionalString(this.uiElement().options, 'helpText'),
   );
   protected readonly isChecked = computed(() => this.controlValue() === true);
+  private readonly isBlurred = signal(ControlBlurred);
+  protected readonly isInvalid = computed(() => {
+    this.controlEvent();
+    return (
+      this.isBlurred() &&
+      this.formDataApi.isTouched(this.uiElement().controlId) &&
+      this.controlErrors().length > 0
+    );
+  });
   protected readonly isControlDisabled = computed(() => {
-    this.controlSynced();
+    this.controlEvent();
     return this.formDataApi.isDisabled(this.uiElement().controlId);
   });
   protected readonly describedBy = computed(() => {
@@ -50,14 +70,33 @@ export class Checkbox extends AbstractCustomFormControl {
     return ids.length > 0 ? ids.join(' ') : null;
   });
 
+  constructor() {
+    super();
+    effect(() => {
+      if (this.controlEvent()?.type !== FormControlEventType.FormSubmit) {
+        return;
+      }
+
+      untracked(() => {
+        const controlId = this.uiElement().controlId;
+        this.formDataApi.markAsUntouched(controlId);
+        this.formDataApi.markAsTouched(controlId);
+      });
+    });
+  }
+
+  protected onFocus(): void {
+    this.isBlurred.set(ControlFocused);
+  }
+
   protected onChange(event: Event): void {
-    this.formDataApi.updateValue(
-      this.uiElement().controlId,
-      (event.target as HTMLInputElement).checked,
-    );
+    const controlId = this.uiElement().controlId;
+    this.formDataApi.markAsDirty(controlId);
+    this.formDataApi.updateValue(controlId, (event.target as HTMLInputElement).checked);
   }
 
   protected onBlur(): void {
+    this.isBlurred.set(ControlBlurred);
     const controlId = this.uiElement().controlId;
     this.formDataApi.markAsUntouched(controlId);
     this.formDataApi.markAsTouched(controlId);

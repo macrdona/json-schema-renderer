@@ -3,12 +3,13 @@ import {
   FormArray,
   FormControl,
   FormGroup,
+  FormSubmittedEvent,
   type AbstractControl,
   type FormControlStatus,
   type ValidationErrors,
   type ValidatorFn,
 } from '@angular/forms';
-import { type Observable } from 'rxjs';
+import { Observable, Subject } from 'rxjs';
 import { FormSubmitStatus, FormValidationErrorKey } from '../../constants';
 import {
   CustomValidationError,
@@ -64,6 +65,7 @@ export class FormService {
     readonly CustomValidatorToken[] | null;
 
   private form: FormGroup | null = null;
+  private readonly formSubmittedSubject = new Subject<FormSubmittedEvent>();
 
   // #region Form details
 
@@ -115,6 +117,10 @@ export class FormService {
 
   events(controlId: string): Observable<unknown> {
     return this.getControl(controlId).events as Observable<unknown>;
+  }
+
+  formSubmittedEvents(): Observable<FormSubmittedEvent> {
+    return this.formSubmittedSubject.asObservable();
   }
 
   isInvalid(controlId: string): boolean {
@@ -182,13 +188,11 @@ export class FormService {
     const rootSchema = this.getRootDataSchema();
     const control = this.getFormControl(controlId);
     const parsed = this.parsePropertyValue(rootSchema, controlId, value);
-    control.markAsDirty();
     control.setValue(parsed);
   }
 
   clearValue(controlId: string): void {
     const control = this.getControl(controlId);
-    control.markAsDirty();
     if (control instanceof FormArray) {
       control.clear();
       return;
@@ -247,8 +251,6 @@ export class FormService {
       value,
       controlId,
     );
-    array.markAsDirty();
-    replacement.markAsDirty();
     array.setControl(index, replacement);
   }
 
@@ -261,15 +263,12 @@ export class FormService {
       value,
       controlId,
     );
-    array.markAsDirty();
-    control.markAsDirty();
     array.push(control);
   }
 
   removeArrayValue(controlId: string, index: number): void {
     const array = this.getFormArray(controlId);
     this.assertIndex(array, controlId, index);
-    array.markAsDirty();
     array.removeAt(index);
   }
 
@@ -549,7 +548,6 @@ export class FormService {
 
     for (const [control, controlErrors] of errorsByControl) {
       this.setCustomErrors(control, controlErrors);
-      control.markAsTouched();
     }
   }
 
@@ -609,7 +607,7 @@ export class FormService {
   submit(): FormSubmitResult {
     const form = this.getForm();
     this.updateTreeValueAndValidity(form);
-    form.markAllAsTouched();
+    this.formSubmittedSubject.next(new FormSubmittedEvent(form));
 
     if (form.invalid) {
       return {
@@ -635,23 +633,25 @@ export class FormService {
   private updateTreeValueAndValidity(control: AbstractControl): void {
     if (control instanceof FormGroup) {
       Object.values(control.controls).forEach((child) => this.updateTreeValueAndValidity(child));
-    } else if (control instanceof FormArray) {
-      control.controls.forEach((child) => this.updateTreeValueAndValidity(child));
+      return;
     }
 
-    if (control instanceof FormControl || control instanceof FormArray) {
+    if (control instanceof FormArray) {
+      control.controls.forEach((child) => this.updateTreeValueAndValidity(child));
       this.updateControlValueAndValidity(control);
       return;
     }
 
-    control.updateValueAndValidity({ onlySelf: true });
+    if (control instanceof FormControl) {
+      this.updateControlValueAndValidity(control);
+    }
   }
 
   private updateControlValueAndValidity(control: FormControl | FormArray): void {
     const existingErrors = this.readCustomErrors(control.errors);
     control.updateValueAndValidity({
       onlySelf: true,
-      emitEvent: control instanceof FormArray,
+      emitEvent: false,
     });
     this.restoreCustomErrors(control, existingErrors);
   }

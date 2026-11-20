@@ -103,6 +103,7 @@ describe('CheckboxGroupTests', () => {
         selected = selected.filter((_, entryIndex) => entryIndex !== index);
         events$.next({ type: FormControlEventType.ValueChange, value: selected });
       }),
+      markAsDirty: vi.fn(),
       markAsUntouched: vi.fn(),
       markAsTouched: vi.fn(),
     } as unknown as Mocked<FormDataApi>;
@@ -325,6 +326,7 @@ describe('CheckboxGroupTests', () => {
 
     toggle(1, true);
 
+    expect(formDataApi.markAsDirty).toHaveBeenCalledWith(controlId);
     expect(formDataApi.addArrayValue).toHaveBeenCalledWith(controlId, 'Sports');
     expect(selected).toEqual(['Sports']);
   });
@@ -413,6 +415,16 @@ describe('CheckboxGroupTests', () => {
     fixture.detectChanges();
 
     expect(query(`#${controlId}-error`)?.textContent?.trim()).toBe('Select at least one.');
+  });
+
+  it('should mark the control as touched on form submit', () => {
+    render({ options: { choices: ['News', 'Sports'] } });
+
+    events$.next({ type: FormControlEventType.FormSubmit });
+    fixture.detectChanges();
+
+    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(controlId);
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
   });
 
   it('should not add the choice again when it is already selected and the checkbox is checked', () => {
