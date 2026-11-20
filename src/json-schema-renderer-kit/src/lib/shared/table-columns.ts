@@ -3,6 +3,7 @@ import {
   JsonSchemaRendererError,
   type Translatable,
 } from '@macrdona/json-schema-renderer-core';
+import { resolveItemsSchema, resolveSchema } from '../validators/validator-utils';
 import type { TableColumnOption } from './option-readers';
 
 export type TableColumn = {
@@ -16,12 +17,15 @@ const EmptySchemaColumnsMessage =
 const EmptyOptionColumnsMessage = 'requires at least one column defined in the UI schema options.';
 const UnknownColumnMessage = (controlSelector: string, propertyId: string): string =>
   `${controlSelector} column "${propertyId}" is not defined on the array item properties in the schema.`;
+const UnresolvedColumnMessage = (controlSelector: string, propertyId: string): string =>
+  `${controlSelector} column "${propertyId}" could not be resolved from the data schema.`;
 
 export function resolveItemProperties(
   schema: JsonSchema,
+  rootSchema: JsonSchema,
 ): Readonly<Record<string, JsonSchema>> | undefined {
-  const items = schema.items;
-  if (items === undefined || Array.isArray(items) || items.properties === undefined) {
+  const items = resolveItemsSchema(schema, rootSchema);
+  if (items === null || items.properties === undefined) {
     return undefined;
   }
 
@@ -30,10 +34,11 @@ export function resolveItemProperties(
 
 export function requireTableColumns(
   schema: JsonSchema,
+  rootSchema: JsonSchema,
   columnDefinitions: readonly TableColumnOption[],
   controlSelector: string,
 ): readonly TableColumn[] {
-  const properties = resolveItemProperties(schema);
+  const properties = resolveItemProperties(schema, rootSchema);
   if (properties === undefined || Object.keys(properties).length === 0) {
     throw new JsonSchemaRendererError(`${controlSelector} ${EmptySchemaColumnsMessage}`);
   }
@@ -50,10 +55,17 @@ export function requireTableColumns(
       );
     }
 
+    const resolved = resolveSchema(propertySchema, rootSchema);
+    if (resolved === null) {
+      throw new JsonSchemaRendererError(
+        UnresolvedColumnMessage(controlSelector, definition.propertyId),
+      );
+    }
+
     return {
       propertyId: definition.propertyId,
       label: definition.label,
-      schema: propertySchema,
+      schema: resolved,
     };
   });
 }

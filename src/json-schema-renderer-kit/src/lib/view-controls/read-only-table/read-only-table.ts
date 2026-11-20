@@ -55,6 +55,7 @@ export class ReadOnlyTable extends AbstractCustomViewControl {
   protected readonly columns = computed(() =>
     requireTableColumns(
       this.schemaApi.getPropertySchema(this.uiElement().controlId),
+      this.schemaApi.getDataSchema(),
       readTableColumnOptions(this.uiElement().options, ColumnsOption),
       ReadOnlyTable.controlSelector,
     ),

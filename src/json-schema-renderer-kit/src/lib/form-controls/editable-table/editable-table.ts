@@ -112,6 +112,7 @@ export class EditableTable extends AbstractKitFormControl {
   protected readonly columns = computed(() =>
     resolveEditableTableColumns(
       this.schemaApi.getPropertySchema(this.controlId()),
+      this.schemaApi.getDataSchema(),
       readTableColumnOptions(this.uiElement().options, KitFormControlOption.Columns),
     ),
   );

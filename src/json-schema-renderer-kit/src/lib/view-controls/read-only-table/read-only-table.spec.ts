@@ -58,7 +58,9 @@ describe('ReadOnlyTableTests', () => {
       schema?: Record<string, unknown>;
     } = {},
   ): void => {
-    schemaApi.getPropertySchema.mockReturnValue(config.schema ?? itemsPropertySchema);
+    const schema = config.schema ?? itemsPropertySchema;
+    schemaApi.getPropertySchema.mockReturnValue(schema);
+    schemaApi.getDataSchema.mockReturnValue(schema);
     const rows = config.rows ?? [
       { item: 'Option 1', description: 'Sample value', quantity: 2 },
       { item: 'Option 2', description: 'Sample value', quantity: 1 },
@@ -90,6 +92,7 @@ describe('ReadOnlyTableTests', () => {
     schemaApi = {
       validateElementOptions: vi.fn(),
       getPropertySchema: vi.fn().mockReturnValue(itemsPropertySchema),
+      getDataSchema: vi.fn().mockReturnValue(itemsPropertySchema),
     } as unknown as Mocked<SchemaApi>;
     controlReadyApi = {
       markReady: vi.fn(),

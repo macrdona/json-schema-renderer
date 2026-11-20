@@ -41,7 +41,7 @@ describe('EditableTableColumnTests', () => {
     };
 
     it('should resolve string, number, integer, select, and boolean columns', () => {
-      const result = resolveEditableTableColumns(schema, [
+      const result = resolveEditableTableColumns(schema, schema, [
         { propertyId: 'item', label: translationKey('Item') },
         { propertyId: 'quantity', label: translationKey('Qty') },
         { propertyId: 'email', label: translationKey('Email') },
@@ -134,7 +134,7 @@ describe('EditableTableColumnTests', () => {
         { value: 'globex', label: translationKey('Globex') },
       ];
 
-      const result = resolveEditableTableColumns(schema, [
+      const result = resolveEditableTableColumns(schema, schema, [
         { propertyId: 'supplier', label: translationKey('Supplier'), choices },
       ]);
 
@@ -142,36 +142,120 @@ describe('EditableTableColumnTests', () => {
       expect(result[0]?.choices).toEqual(choices);
     });
 
-    it('should use schema defaults for empty values', () => {
-      const result = resolveEditableTableColumns(
-        {
-          type: JsonSchemaType.Array,
-          items: {
-            type: JsonSchemaType.Object,
-            properties: {
-              quantity: { type: JsonSchemaType.Integer, default: 1 },
+    it('should resolve nullable enum columns as select choices without null', () => {
+      const nullableEnumSchema = {
+        type: JsonSchemaType.Array,
+        items: {
+          type: JsonSchemaType.Object,
+          properties: {
+            supplier: {
+              type: [JsonSchemaType.String, JsonSchemaType.Null],
+              enum: ['acme', 'globex', null],
             },
           },
         },
-        [{ propertyId: 'quantity', label: translationKey('Qty') }],
-      );
+      };
+
+      const result = resolveEditableTableColumns(nullableEnumSchema, nullableEnumSchema, [
+        { propertyId: 'supplier', label: translationKey('Supplier') },
+      ]);
+
+      expect(result[0]?.kind).toBe(EditableTableColumnKind.Select);
+      expect(result[0]?.choices).toEqual([
+        { value: 'acme', label: translationKey('acme') },
+        { value: 'globex', label: translationKey('globex') },
+      ]);
+    });
+
+    it('should resolve item and column schemas through $ref', () => {
+      const rootSchema = {
+        type: JsonSchemaType.Object,
+        definitions: {
+          lineItem: {
+            type: JsonSchemaType.Object,
+            required: ['supplier'],
+            properties: {
+              supplier: { $ref: '#/definitions/supplier' },
+              quantity: { type: JsonSchemaType.Integer },
+            },
+          },
+          supplier: {
+            type: JsonSchemaType.String,
+            enum: ['acme', 'globex'],
+          },
+        },
+        properties: {
+          items: {
+            type: JsonSchemaType.Array,
+            items: { $ref: '#/definitions/lineItem' },
+          },
+        },
+      };
+
+      const result = resolveEditableTableColumns(rootSchema.properties.items, rootSchema, [
+        { propertyId: 'supplier', label: translationKey('Supplier') },
+        { propertyId: 'quantity', label: translationKey('Qty') },
+      ]);
+
+      expect(result).toEqual([
+        {
+          propertyId: 'supplier',
+          label: translationKey('Supplier'),
+          kind: EditableTableColumnKind.Select,
+          inputType: TextInputType.Text,
+          step: null,
+          choices: [
+            { value: 'acme', label: translationKey('acme') },
+            { value: 'globex', label: translationKey('globex') },
+          ],
+          required: true,
+          emptyValue: '',
+        },
+        {
+          propertyId: 'quantity',
+          label: translationKey('Qty'),
+          kind: EditableTableColumnKind.Number,
+          inputType: TextInputType.Number,
+          step: '1',
+          choices: [],
+          required: false,
+          emptyValue: undefined,
+        },
+      ]);
+    });
+
+    it('should use schema defaults for empty values', () => {
+      const defaultSchema = {
+        type: JsonSchemaType.Array,
+        items: {
+          type: JsonSchemaType.Object,
+          properties: {
+            quantity: { type: JsonSchemaType.Integer, default: 1 },
+          },
+        },
+      };
+
+      const result = resolveEditableTableColumns(defaultSchema, defaultSchema, [
+        { propertyId: 'quantity', label: translationKey('Qty') },
+      ]);
 
       expect(result[0]?.emptyValue).toBe(1);
     });
 
     it('should use step any for number columns without multipleOf', () => {
-      const result = resolveEditableTableColumns(
-        {
-          type: JsonSchemaType.Array,
-          items: {
-            type: JsonSchemaType.Object,
-            properties: {
-              amount: { type: JsonSchemaType.Number },
-            },
+      const amountSchema = {
+        type: JsonSchemaType.Array,
+        items: {
+          type: JsonSchemaType.Object,
+          properties: {
+            amount: { type: JsonSchemaType.Number },
           },
         },
-        [{ propertyId: 'amount', label: translationKey('Amount') }],
-      );
+      };
+
+      const result = resolveEditableTableColumns(amountSchema, amountSchema, [
+        { propertyId: 'amount', label: translationKey('Amount') },
+      ]);
 
       expect(result[0]?.step).toBe('any');
     });
@@ -181,7 +265,9 @@ describe('EditableTableColumnTests', () => {
       { propertyId: 'tags', type: 'array' },
     ])('should reject $type columns', ({ propertyId, type }) => {
       expect(() =>
-        resolveEditableTableColumns(schema, [{ propertyId, label: translationKey(propertyId) }]),
+        resolveEditableTableColumns(schema, schema, [
+          { propertyId, label: translationKey(propertyId) },
+        ]),
       ).toThrow(
         `[json-schema-renderer] editable-table column "${propertyId}" has unsupported type "${type}". Only string, number, integer, and boolean columns are supported.`,
       );
@@ -239,19 +325,20 @@ describe('EditableTableColumnTests', () => {
 
   describe('unsupported column errors', () => {
     it('should throw JsonSchemaRendererError for unsupported types', () => {
-      expect(() =>
-        resolveEditableTableColumns(
-          {
-            type: JsonSchemaType.Array,
-            items: {
-              type: JsonSchemaType.Object,
-              properties: {
-                tags: { type: JsonSchemaType.Array },
-              },
-            },
+      const unsupportedSchema = {
+        type: JsonSchemaType.Array,
+        items: {
+          type: JsonSchemaType.Object,
+          properties: {
+            tags: { type: JsonSchemaType.Array },
           },
-          [{ propertyId: 'tags', label: translationKey('Tags') }],
-        ),
+        },
+      };
+
+      expect(() =>
+        resolveEditableTableColumns(unsupportedSchema, unsupportedSchema, [
+          { propertyId: 'tags', label: translationKey('Tags') },
+        ]),
       ).toThrow(JsonSchemaRendererError);
     });
   });

@@ -5,14 +5,9 @@ import {
   TranslatableType,
   type Translatable,
 } from '@macrdona/json-schema-renderer-core';
-import {
-  requireTableColumns,
-  resolveItemProperties,
-  type KitChoice,
-  type TableColumnOption,
-} from '../../shared';
+import { requireTableColumns, type KitChoice, type TableColumnOption } from '../../shared';
 import { ValidationFormat } from '../../validators/validation-format';
-import { allowsNull, primaryType } from '../../validators/validator-utils';
+import { allowsNull, primaryType, resolveItemsSchema } from '../../validators/validator-utils';
 import { TextInputType } from '../text-input/text-input-type';
 
 export const EditableTableColumnKind = {
@@ -55,34 +50,34 @@ const SelectRequiresChoicesMessage = (propertyId: string): string =>
 
 export function resolveEditableTableColumns(
   schema: JsonSchema,
+  rootSchema: JsonSchema,
   columnDefinitions: readonly TableColumnOption[],
 ): readonly EditableTableColumn[] {
-  const requiredProperties = resolveRequiredItemProperties(schema);
-  return requireTableColumns(schema, columnDefinitions, ControlSelector).map((column) => {
-    const definition = columnDefinitions.find((entry) => entry.propertyId === column.propertyId);
-    return toColumn(
-      column.propertyId,
-      column.schema,
-      column.label,
-      definition?.choices,
-      requiredProperties.has(column.propertyId),
-    );
-  });
+  const requiredProperties = resolveRequiredItemProperties(schema, rootSchema);
+  return requireTableColumns(schema, rootSchema, columnDefinitions, ControlSelector).map(
+    (column) => {
+      const definition = columnDefinitions.find((entry) => entry.propertyId === column.propertyId);
+      return toColumn(
+        column.propertyId,
+        column.schema,
+        column.label,
+        definition?.choices,
+        requiredProperties.has(column.propertyId),
+      );
+    },
+  );
 }
 
 export function createEmptyRow(columns: readonly EditableTableColumn[]): Record<string, unknown> {
   return Object.fromEntries(columns.map((column) => [column.propertyId, column.emptyValue]));
 }
 
-function resolveRequiredItemProperties(schema: JsonSchema): ReadonlySet<string> {
-  const properties = resolveItemProperties(schema);
-  const items = schema.items;
-  if (
-    properties === undefined ||
-    items === undefined ||
-    Array.isArray(items) ||
-    !Array.isArray(items.required)
-  ) {
+function resolveRequiredItemProperties(
+  schema: JsonSchema,
+  rootSchema: JsonSchema,
+): ReadonlySet<string> {
+  const items = resolveItemsSchema(schema, rootSchema);
+  if (items === null || !Array.isArray(items.required)) {
     return new Set();
   }
 
@@ -141,11 +136,18 @@ function resolveSelectChoices(
     return undefined;
   }
 
-  if (!schema.enum.every((entry): entry is string => typeof entry === 'string')) {
+  const enumValues = allowsNull(schema)
+    ? schema.enum.filter((entry) => entry !== null)
+    : schema.enum;
+
+  if (
+    enumValues.length === 0 ||
+    !enumValues.every((entry): entry is string => typeof entry === 'string')
+  ) {
     return undefined;
   }
 
-  return schema.enum.map((value) => ({
+  return enumValues.map((value) => ({
     value,
     label: { type: TranslatableType.TranslationKey, translation: value },
   }));

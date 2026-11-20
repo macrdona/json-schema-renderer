@@ -219,6 +219,7 @@ describe('EditableTableTests', () => {
     schemaApi = {
       validateElementOptions: vi.fn(),
       getPropertySchema: vi.fn().mockReturnValue(itemsPropertySchema),
+      getDataSchema: vi.fn().mockReturnValue(itemsPropertySchema),
     } as unknown as Mocked<SchemaApi>;
     systemConfigurationApi = {
       getLanguageCode: vi.fn().mockReturnValue('en'),
@@ -264,10 +265,12 @@ describe('EditableTableTests', () => {
   });
 
   it('should throw when the schema defines no columns', () => {
-    schemaApi.getPropertySchema.mockReturnValue({
+    const emptyColumnsSchema = {
       type: JsonSchemaType.Array,
       items: { type: JsonSchemaType.Object },
-    });
+    };
+    schemaApi.getPropertySchema.mockReturnValue(emptyColumnsSchema);
+    schemaApi.getDataSchema.mockReturnValue(emptyColumnsSchema);
 
     expect(() => render()).toThrow(JsonSchemaRendererError);
   });
@@ -277,7 +280,7 @@ describe('EditableTableTests', () => {
   });
 
   it('should adapt columns to the UI schema definitions and property schema types', () => {
-    schemaApi.getPropertySchema.mockReturnValue({
+    const adaptedSchema = {
       type: JsonSchemaType.Array,
       items: {
         type: JsonSchemaType.Object,
@@ -287,7 +290,9 @@ describe('EditableTableTests', () => {
           notes: { type: JsonSchemaType.String },
         },
       },
-    });
+    };
+    schemaApi.getPropertySchema.mockReturnValue(adaptedSchema);
+    schemaApi.getDataSchema.mockReturnValue(adaptedSchema);
     rows = [{ name: 'Widget', price: 9.5, notes: 'Blue' }];
     formDataApi.getValue.mockImplementation(() => rows);
     formDataApi.hasControl.mockImplementation((id: string) => {
@@ -326,7 +331,7 @@ describe('EditableTableTests', () => {
   });
 
   it('should render decimal step, select, and boolean columns', () => {
-    schemaApi.getPropertySchema.mockReturnValue({
+    const mixedColumnsSchema = {
       type: JsonSchemaType.Array,
       items: {
         type: JsonSchemaType.Object,
@@ -337,7 +342,9 @@ describe('EditableTableTests', () => {
         },
         required: ['supplier'],
       },
-    });
+    };
+    schemaApi.getPropertySchema.mockReturnValue(mixedColumnsSchema);
+    schemaApi.getDataSchema.mockReturnValue(mixedColumnsSchema);
     rows = [{ price: 12.5, supplier: 'acme', taxable: true }];
     formDataApi.getValue.mockImplementation(() => rows);
     formDataApi.hasControl.mockImplementation((id: string) => {
