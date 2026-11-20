@@ -3,12 +3,13 @@ import {
   FormArray,
   FormControl,
   FormGroup,
+  FormSubmittedEvent,
   type AbstractControl,
   type FormControlStatus,
   type ValidationErrors,
   type ValidatorFn,
 } from '@angular/forms';
-import { type Observable } from 'rxjs';
+import { Observable, Subject } from 'rxjs';
 import { FormSubmitStatus, FormValidationErrorKey } from '../../constants';
 import {
   CustomValidationError,
@@ -64,12 +65,13 @@ export class FormService {
     readonly CustomValidatorToken[] | null;
 
   private form: FormGroup | null = null;
+  private readonly formSubmittedSubject = new Subject<FormSubmittedEvent>();
 
   // #region Form details
 
   hasControl(controlId: string): boolean {
     if (!this.schemaUtils.isValidIndexedPropertyId(controlId)) {
-      throw new JsonSchemaRendererError(InvalidControlIdMessage(controlId));
+      this.throwError(InvalidControlIdMessage(controlId));
     }
     const control = this.getForm().get(controlId);
     return control instanceof FormControl || control instanceof FormArray;
@@ -99,7 +101,7 @@ export class FormService {
   getValue(controlId: string): unknown {
     const control = this.getControl(controlId);
     if (control.disabled) {
-      return null;
+      return control instanceof FormArray ? [] : null;
     }
 
     return control.value;
@@ -115,6 +117,10 @@ export class FormService {
 
   events(controlId: string): Observable<unknown> {
     return this.getControl(controlId).events as Observable<unknown>;
+  }
+
+  formSubmittedEvents(): Observable<FormSubmittedEvent> {
+    return this.formSubmittedSubject.asObservable();
   }
 
   isInvalid(controlId: string): boolean {
@@ -144,7 +150,7 @@ export class FormService {
 
   private getControl(controlId: string): FormControl | FormArray {
     if (!this.hasControl(controlId)) {
-      throw new JsonSchemaRendererError(MissingControlMessage(controlId));
+      this.throwError(MissingControlMessage(controlId));
     }
 
     return this.getForm().get(controlId) as FormControl | FormArray;
@@ -156,7 +162,7 @@ export class FormService {
       return control;
     }
 
-    throw new JsonSchemaRendererError(NotFormControlMessage(controlId));
+    this.throwError(NotFormControlMessage(controlId));
   }
 
   private getFormArray(controlId: string): FormArray {
@@ -165,12 +171,12 @@ export class FormService {
       return control;
     }
 
-    throw new JsonSchemaRendererError(NotFormArrayMessage(controlId));
+    this.throwError(NotFormArrayMessage(controlId));
   }
 
   private ensureInitialized(): void {
     if (this.form === null) {
-      throw new JsonSchemaRendererError(UninitializedMessage);
+      this.throwError(UninitializedMessage);
     }
   }
 
@@ -182,13 +188,11 @@ export class FormService {
     const rootSchema = this.getRootDataSchema();
     const control = this.getFormControl(controlId);
     const parsed = this.parsePropertyValue(rootSchema, controlId, value);
-    control.markAsDirty();
     control.setValue(parsed);
   }
 
   clearValue(controlId: string): void {
     const control = this.getControl(controlId);
-    control.markAsDirty();
     if (control instanceof FormArray) {
       control.clear();
       return;
@@ -197,27 +201,28 @@ export class FormService {
     control.setValue(null);
   }
 
-  disable(controlId: string): void {
-    const control = this.getControl(controlId);
-    if (control instanceof FormArray) {
-      control.clear();
-    } else {
-      control.setValue(null);
-    }
-
-    control.disable();
+  disable(controlId: string, onlySelf = false): void {
+    this.getControl(controlId).disable({ onlySelf });
   }
 
-  enable(controlId: string): void {
-    this.getControl(controlId).enable();
+  enable(controlId: string, onlySelf = false): void {
+    this.getControl(controlId).enable({ onlySelf });
   }
 
-  markAsDirty(controlId: string): void {
-    this.getControl(controlId).markAsDirty();
+  markAsDirty(controlId: string, onlySelf = false): void {
+    this.getControl(controlId).markAsDirty({ onlySelf });
   }
 
-  markAsTouched(controlId: string): void {
-    this.getControl(controlId).markAsTouched();
+  markAsPristine(controlId: string, onlySelf = false): void {
+    this.getControl(controlId).markAsPristine({ onlySelf });
+  }
+
+  markAsTouched(controlId: string, onlySelf = false): void {
+    this.getControl(controlId).markAsTouched({ onlySelf });
+  }
+
+  markAsUntouched(controlId: string, onlySelf = false): void {
+    this.getControl(controlId).markAsUntouched({ onlySelf });
   }
 
   updateArrayValue(controlId: string, index: number, value: unknown): void {
@@ -230,8 +235,6 @@ export class FormService {
       value,
       controlId,
     );
-    array.markAsDirty();
-    replacement.markAsDirty();
     array.setControl(index, replacement);
   }
 
@@ -244,15 +247,12 @@ export class FormService {
       value,
       controlId,
     );
-    array.markAsDirty();
-    control.markAsDirty();
     array.push(control);
   }
 
   removeArrayValue(controlId: string, index: number): void {
     const array = this.getFormArray(controlId);
     this.assertIndex(array, controlId, index);
-    array.markAsDirty();
     array.removeAt(index);
   }
 
@@ -271,7 +271,7 @@ export class FormService {
 
   private assertIndex(array: FormArray, controlId: string, index: number): void {
     if (!Number.isInteger(index) || index < 0 || index >= array.length) {
-      throw new JsonSchemaRendererError(ArrayIndexMessage(controlId, index));
+      this.throwError(ArrayIndexMessage(controlId, index));
     }
   }
 
@@ -288,18 +288,18 @@ export class FormService {
 
   initialize(data: Record<string, unknown> | null | undefined): void {
     if (this.form !== null) {
-      throw new JsonSchemaRendererError(AlreadyInitializedMessage);
+      this.throwError(AlreadyInitializedMessage);
     }
 
     const source = data ?? {};
     if (!this.isPlainObject(source)) {
-      throw new JsonSchemaRendererError(ObjectParseMessage);
+      this.throwError(ObjectParseMessage);
     }
 
     const rootSchema = this.getRootDataSchema();
     const resolved = this.schemaUtils.resolveSchema(rootSchema, rootSchema);
     if (this.schemaUtils.getPropertyType(resolved) !== JsonSchemaType.Object) {
-      throw new JsonSchemaRendererError(ObjectParseMessage);
+      this.throwError(ObjectParseMessage);
     }
 
     this.form = this.buildGroup(rootSchema, resolved, source, EmptyString);
@@ -360,7 +360,7 @@ export class FormService {
     if (itemType === JsonSchemaType.Object) {
       this.assertArrayItemIsValid(rootSchema, itemSchema);
     } else if (itemType === JsonSchemaType.Array || itemType === JsonSchemaType.Jsonb) {
-      throw new JsonSchemaRendererError(UnsupportedArrayItemsMessage);
+      this.throwError(UnsupportedArrayItemsMessage);
     }
 
     return new FormArray(
@@ -393,7 +393,7 @@ export class FormService {
       const type = this.schemaUtils.getPropertyType(resolved);
 
       if (type === JsonSchemaType.Object) {
-        throw new JsonSchemaRendererError(ArrayItemObjectDepthMessage(key));
+        this.throwError(ArrayItemObjectDepthMessage(key));
       }
 
       if (type !== JsonSchemaType.Array) {
@@ -402,7 +402,7 @@ export class FormService {
 
       const items = resolved.items;
       if (items === undefined || Array.isArray(items)) {
-        throw new JsonSchemaRendererError(ArrayItemItemsSchemaMessage(key));
+        this.throwError(ArrayItemItemsSchemaMessage(key));
       }
 
       const resolvedItems = this.schemaUtils.resolveSchema(rootSchema, items);
@@ -412,7 +412,7 @@ export class FormService {
         itemType === JsonSchemaType.Array ||
         itemType === JsonSchemaType.Jsonb
       ) {
-        throw new JsonSchemaRendererError(ArrayItemPrimitiveMessage(key));
+        this.throwError(ArrayItemPrimitiveMessage(key));
       }
     }
   }
@@ -432,7 +432,7 @@ export class FormService {
     }
 
     if (!this.isPlainObject(value)) {
-      throw new JsonSchemaRendererError(ObjectParseMessage);
+      this.throwError(ObjectParseMessage);
     }
 
     return value;
@@ -449,7 +449,7 @@ export class FormService {
     }
 
     if (!Array.isArray(value)) {
-      throw new JsonSchemaRendererError(ArrayParseMessage);
+      this.throwError(ArrayParseMessage);
     }
 
     return value;
@@ -487,11 +487,7 @@ export class FormService {
           }
         }
 
-        if (customValidationErrors.length === 0) {
-          return null;
-        }
-
-        return { [FormValidationErrorKey.CustomValidationErrors]: customValidationErrors };
+        return this.toCustomValidationErrors(customValidationErrors);
       },
     ];
   }
@@ -535,8 +531,7 @@ export class FormService {
     }
 
     for (const [control, controlErrors] of errorsByControl) {
-      control.setErrors({ [FormValidationErrorKey.CustomValidationErrors]: controlErrors });
-      control.markAsTouched();
+      this.setCustomErrors(control, controlErrors);
     }
   }
 
@@ -595,8 +590,8 @@ export class FormService {
 
   submit(): FormSubmitResult {
     const form = this.getForm();
-    form.updateValueAndValidity({ emitEvent: false });
-    form.markAllAsTouched();
+    this.updateTreeValueAndValidity(form);
+    this.formSubmittedSubject.next(new FormSubmittedEvent(form));
 
     if (form.invalid) {
       return {
@@ -617,6 +612,71 @@ export class FormService {
       status: FormSubmitStatus.Valid,
       data,
     };
+  }
+
+  private updateTreeValueAndValidity(control: AbstractControl): void {
+    if (control instanceof FormGroup) {
+      Object.values(control.controls).forEach((child) => this.updateTreeValueAndValidity(child));
+      control.updateValueAndValidity({
+        onlySelf: true,
+        emitEvent: false,
+      });
+      return;
+    }
+
+    if (control instanceof FormArray) {
+      control.controls.forEach((child) => this.updateTreeValueAndValidity(child));
+      this.updateControlValueAndValidity(control);
+      return;
+    }
+
+    if (control instanceof FormControl) {
+      this.updateControlValueAndValidity(control);
+    }
+  }
+
+  private updateControlValueAndValidity(control: FormControl | FormArray): void {
+    const existingErrors = this.readCustomErrors(control.errors);
+    control.updateValueAndValidity({
+      onlySelf: true,
+      emitEvent: false,
+    });
+    this.restoreCustomErrors(control, existingErrors);
+  }
+
+  private restoreCustomErrors(
+    control: FormControl | FormArray,
+    existingErrors: CustomValidationError[],
+  ): void {
+    if (existingErrors.length === 0) {
+      return;
+    }
+
+    const nextErrors = this.readCustomErrors(control.errors);
+    const merged = [...nextErrors];
+    for (const error of existingErrors) {
+      if (!merged.some((entry) => entry.type === error.type)) {
+        merged.push(error);
+      }
+    }
+
+    if (merged.length === nextErrors.length) {
+      return;
+    }
+
+    this.setCustomErrors(control, merged);
+  }
+
+  private setCustomErrors(control: FormControl | FormArray, errors: CustomValidationError[]): void {
+    control.setErrors(this.toCustomValidationErrors(errors));
+  }
+
+  private toCustomValidationErrors(errors: CustomValidationError[]): ValidationErrors | null {
+    if (errors.length === 0) {
+      return null;
+    }
+
+    return { [FormValidationErrorKey.CustomValidationErrors]: errors };
   }
 
   private cleanupValue(value: unknown): unknown {
@@ -650,4 +710,9 @@ export class FormService {
   }
 
   // #endregion
+
+  private throwError(message: string): never {
+    this.logger.error(message);
+    throw new JsonSchemaRendererError(message);
+  }
 }

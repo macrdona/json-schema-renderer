@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractCustomFormControl,
+  FormControlEventType,
   JsonSchema,
   JsonSchemaType,
   TranslatePipe,
@@ -8,6 +10,8 @@ import {
 import { readOptionalString, readString, readStringArray } from '../../shared';
 
 const DEFAULT_CHOICES: readonly string[] = ['Option 1', 'Option 2'];
+const ControlBlurred = true;
+const ControlFocused = false;
 
 @Component({
   selector: 'jsr-radio-group',
@@ -29,6 +33,7 @@ export class RadioGroup extends AbstractCustomFormControl {
   };
 
   protected readonly groupId = computed(() => this.uiElement().controlId);
+  protected readonly radioName = crypto.randomUUID();
   protected readonly helpId = computed(() => `${this.groupId()}-help`);
   protected readonly errorId = computed(() => `${this.groupId()}-error`);
   protected readonly label = computed(() =>
@@ -40,6 +45,15 @@ export class RadioGroup extends AbstractCustomFormControl {
   protected readonly choices = computed(() =>
     readStringArray(this.uiElement().options, 'choices', DEFAULT_CHOICES),
   );
+  private readonly isBlurred = signal(ControlBlurred);
+  protected readonly isInvalid = computed(() => {
+    this.controlSynced();
+    return (
+      this.isBlurred() &&
+      this.formDataApi.isTouched(this.uiElement().controlId) &&
+      this.controlErrors().length > 0
+    );
+  });
   protected readonly isControlDisabled = computed(() => {
     this.controlSynced();
     return this.formDataApi.isDisabled(this.uiElement().controlId);
@@ -55,15 +69,37 @@ export class RadioGroup extends AbstractCustomFormControl {
     return ids.length > 0 ? ids.join(' ') : null;
   });
 
+  constructor() {
+    super();
+    this.controlEvents$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
+      if (event.type !== FormControlEventType.FormSubmit) {
+        return;
+      }
+
+      const controlId = this.uiElement().controlId;
+      this.formDataApi.markAsUntouched(controlId);
+      this.formDataApi.markAsTouched(controlId);
+    });
+  }
+
   protected isSelected(choice: string): boolean {
     return this.controlValue() === choice;
   }
 
+  protected onFocus(): void {
+    this.isBlurred.set(ControlFocused);
+  }
+
   protected onChange(choice: string): void {
-    this.formDataApi.updateValue(this.uiElement().controlId, choice);
+    const controlId = this.uiElement().controlId;
+    this.formDataApi.markAsDirty(controlId);
+    this.formDataApi.updateValue(controlId, choice);
   }
 
   protected onBlur(): void {
-    this.formDataApi.markAsTouched(this.uiElement().controlId);
+    this.isBlurred.set(ControlBlurred);
+    const controlId = this.uiElement().controlId;
+    this.formDataApi.markAsUntouched(controlId);
+    this.formDataApi.markAsTouched(controlId);
   }
 }

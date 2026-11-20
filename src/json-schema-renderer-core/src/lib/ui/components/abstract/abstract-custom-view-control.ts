@@ -1,4 +1,5 @@
 import { AfterViewInit, computed, Directive, effect, inject, input } from '@angular/core';
+import { ElementRegistryKind } from '../../../domain/constants';
 import { ControlElement, JsonSchema } from '../../../domain/models';
 import {
   ControlReadyApi,
@@ -28,6 +29,7 @@ export abstract class AbstractCustomViewControl implements AfterViewInit {
       }
 
       this.schemaApi.validateElementOptions(
+        ElementRegistryKind.ViewControl,
         element.controlSelector,
         this.optionsSchema,
         element.options,

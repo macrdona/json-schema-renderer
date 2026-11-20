@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractCustomFormControl,
+  FormControlEventType,
   JsonSchema,
   JsonSchemaType,
   TranslatePipe,
@@ -45,6 +47,12 @@ export class Dropdown extends AbstractCustomFormControl {
   protected readonly choices = computed(() =>
     readStringArray(this.uiElement().options, 'choices', DEFAULT_CHOICES),
   );
+  protected readonly isInvalid = computed(() => {
+    this.controlSynced();
+    return (
+      this.formDataApi.isTouched(this.uiElement().controlId) && this.controlErrors().length > 0
+    );
+  });
   protected readonly isControlDisabled = computed(() => {
     this.controlSynced();
     return this.formDataApi.isDisabled(this.uiElement().controlId);
@@ -64,9 +72,23 @@ export class Dropdown extends AbstractCustomFormControl {
     return ids.length > 0 ? ids.join(' ') : null;
   });
 
+  constructor() {
+    super();
+    this.controlEvents$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
+      if (event.type !== FormControlEventType.FormSubmit) {
+        return;
+      }
+
+      const controlId = this.uiElement().controlId;
+      this.formDataApi.markAsUntouched(controlId);
+      this.formDataApi.markAsTouched(controlId);
+    });
+  }
+
   protected onChange(event: Event): void {
     const value = (event.target as HTMLSelectElement).value;
     const controlId = this.uiElement().controlId;
+    this.formDataApi.markAsDirty(controlId);
     if (value.length === 0) {
       this.formDataApi.clearValue(controlId);
       return;
@@ -76,6 +98,8 @@ export class Dropdown extends AbstractCustomFormControl {
   }
 
   protected onBlur(): void {
-    this.formDataApi.markAsTouched(this.uiElement().controlId);
+    const controlId = this.uiElement().controlId;
+    this.formDataApi.markAsUntouched(controlId);
+    this.formDataApi.markAsTouched(controlId);
   }
 }

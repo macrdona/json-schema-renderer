@@ -1,4 +1,5 @@
 import { computed, Directive, effect, inject, input } from '@angular/core';
+import { ElementRegistryKind } from '../../../domain/constants';
 import { ContentElement, JsonSchema } from '../../../domain/models';
 import { SchemaApi, SystemConfigurationApi } from '../../../domain/services';
 
@@ -21,6 +22,7 @@ export abstract class AbstractCustomContent {
       }
 
       this.schemaApi.validateElementOptions(
+        ElementRegistryKind.Content,
         element.contentSelector,
         this.optionsSchema,
         element.options,

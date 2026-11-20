@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { type Mocked, vi } from 'vitest';
+import { ElementRegistryKind } from '../../../domain/constants';
 import { ElementType, JsonSchema, JsonSchemaType, LayoutElement } from '../../../domain/models';
 import { SchemaApi, SystemConfigurationApi } from '../../../domain/services';
 import { AbstractCustomLayout } from './abstract-custom-layout';
@@ -61,6 +62,7 @@ describe('AbstractCustomLayoutTests', () => {
     fixture.detectChanges();
 
     expect(schemaApi.validateElementOptions).toHaveBeenCalledWith(
+      ElementRegistryKind.Layout,
       'column-layout',
       fixture.componentInstance.optionsSchema,
       options,
@@ -91,6 +93,7 @@ describe('AbstractCustomLayoutTests', () => {
 
     expect(schemaApi.validateElementOptions).toHaveBeenCalledTimes(2);
     expect(schemaApi.validateElementOptions).toHaveBeenLastCalledWith(
+      ElementRegistryKind.Layout,
       'column-layout',
       fixture.componentInstance.optionsSchema,
       { columns: 3 },

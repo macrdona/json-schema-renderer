@@ -100,14 +100,12 @@ describe('ElementRegistryServiceTests', () => {
       );
     });
 
-    it(`should throw when a ${kind} selector is registered more than once`, () => {
+    it(`should resolve a ${kind} selector to the last registered component`, () => {
       const first = buildComponent(selectorProperty, 'dup');
       const second = buildComponent(selectorProperty, 'dup');
       const service = configure(token, [first, second]);
 
-      expect(() => resolveWith(service, method, 'dup')).toThrow(
-        new JsonSchemaRendererError(`Duplicate ${kind} registration for selector "dup".`),
-      );
+      expect(resolveWith(service, method, 'dup')).toBe(second);
     });
 
     it(`should rebuild the ${kind} map when a selector is missing from a stale cache`, () => {

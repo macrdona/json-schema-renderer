@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { type Mocked, vi } from 'vitest';
+import { ElementRegistryKind } from '../../../domain/constants';
 import { ContentElement, ElementType, JsonSchema, JsonSchemaType } from '../../../domain/models';
 import { SchemaApi, SystemConfigurationApi } from '../../../domain/services';
 import { AbstractCustomContent } from './abstract-custom-content';
@@ -60,6 +61,7 @@ describe('AbstractCustomContentTests', () => {
     fixture.detectChanges();
 
     expect(schemaApi.validateElementOptions).toHaveBeenCalledWith(
+      ElementRegistryKind.Content,
       'rich-text',
       fixture.componentInstance.optionsSchema,
       options,
@@ -90,6 +92,7 @@ describe('AbstractCustomContentTests', () => {
 
     expect(schemaApi.validateElementOptions).toHaveBeenCalledTimes(2);
     expect(schemaApi.validateElementOptions).toHaveBeenLastCalledWith(
+      ElementRegistryKind.Content,
       'rich-text',
       fixture.componentInstance.optionsSchema,
       { text: 'Two' },

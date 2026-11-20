@@ -29,6 +29,8 @@ import {
 } from '../../../domain/services';
 import { UiElementMap } from '../ui-element-map/ui-element-map';
 
+const ViewInitializationFailedMessage = 'View initialization failed.';
+
 @Component({
   selector: 'json-schema-view',
   templateUrl: './json-schema-view.html',
@@ -73,39 +75,44 @@ export class JsonSchemaView implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
 
   ngOnInit(): void {
-    this.systemConfigurationService.initialize(this.systemConfiguration(), RenderType.View);
-    this.logger.debug('Configuration validated.');
+    try {
+      this.systemConfigurationService.initialize(this.systemConfiguration(), RenderType.View);
+      this.logger.debug('Configuration validated.');
 
-    this.schemaService.initialize(
-      this.systemConfigurationService.getInstanceId(),
-      this.viewDefinition(),
-    );
-    this.logger.debug('Schemas validated.');
+      this.schemaService.initialize(
+        this.systemConfigurationService.getInstanceId(),
+        this.viewDefinition(),
+      );
+      this.logger.debug('Schemas validated.');
 
-    this.supplementalDataService.initialize(
-      this.viewDefinition().supplementalDataSchema,
-      this.supplementalData(),
-    );
-    this.logger.debug('Supplemental data parsed.');
+      this.supplementalDataService.initialize(
+        this.viewDefinition().supplementalDataSchema,
+        this.supplementalData(),
+      );
+      this.logger.debug('Supplemental data parsed.');
 
-    this.viewDataService.initialize(this.viewData());
-    this.logger.debug('View data parsed.');
+      this.viewDataService.initialize(this.viewData());
+      this.logger.debug('View data parsed.');
 
-    this.bindingEvaluationService.register(this.viewDefinition().viewModelSchema);
-    this.logger.debug('View model bindings registered.');
+      this.bindingEvaluationService.register(this.viewDefinition().viewModelSchema);
+      this.logger.debug('View model bindings registered.');
 
-    this.controlReadyService.initialize(this.viewDefinition().uiSchema);
-    this.controlReadyService
-      .whenAllReady()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.bindingEvaluationService.start();
-        this.logger.debug('View model bindings started.');
-        this.viewReady.emit();
-      });
+      this.controlReadyService.initialize(this.viewDefinition().uiSchema);
+      this.controlReadyService
+        .whenAllReady()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(() => {
+          this.bindingEvaluationService.start();
+          this.logger.debug('View model bindings started.');
+          this.viewReady.emit();
+        });
 
-    this.isInitialized.set(true);
-    this.logger.debug('View initialization completed.');
+      this.isInitialized.set(true);
+      this.logger.debug('View initialization completed.');
+    } catch (error) {
+      this.logger.error(ViewInitializationFailedMessage);
+      throw error;
+    }
   }
 
   ngOnDestroy(): void {

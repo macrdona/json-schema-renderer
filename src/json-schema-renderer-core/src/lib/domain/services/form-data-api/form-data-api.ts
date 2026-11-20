@@ -1,12 +1,13 @@
 import { inject, Injectable } from '@angular/core';
 import {
+  FormSubmittedEvent,
   PristineChangeEvent,
   StatusChangeEvent,
   TouchedChangeEvent,
   ValueChangeEvent,
   type FormControlStatus,
 } from '@angular/forms';
-import { filter, map, type Observable } from 'rxjs';
+import { filter, map, merge, type Observable } from 'rxjs';
 import { FormControlEventType } from '../../constants';
 import { type CustomValidationError, type FormControlEvent } from '../../models';
 import { FormService } from '../form-service/form-service';
@@ -36,7 +37,7 @@ export class FormDataApi {
   }
 
   events(controlId: string): Observable<FormControlEvent> {
-    return this.formService.events(controlId).pipe(
+    return merge(this.formService.events(controlId), this.formService.formSubmittedEvents()).pipe(
       map((event) => this.toFormControlEvent(event)),
       filter((event): event is FormControlEvent => event !== null),
     );
@@ -50,20 +51,28 @@ export class FormDataApi {
     this.formService.clearValue(controlId);
   }
 
-  disable(controlId: string): void {
-    this.formService.disable(controlId);
+  disable(controlId: string, onlySelf = false): void {
+    this.formService.disable(controlId, onlySelf);
   }
 
-  enable(controlId: string): void {
-    this.formService.enable(controlId);
+  enable(controlId: string, onlySelf = false): void {
+    this.formService.enable(controlId, onlySelf);
   }
 
-  markAsDirty(controlId: string): void {
-    this.formService.markAsDirty(controlId);
+  markAsDirty(controlId: string, onlySelf = false): void {
+    this.formService.markAsDirty(controlId, onlySelf);
   }
 
-  markAsTouched(controlId: string): void {
-    this.formService.markAsTouched(controlId);
+  markAsPristine(controlId: string, onlySelf = false): void {
+    this.formService.markAsPristine(controlId, onlySelf);
+  }
+
+  markAsTouched(controlId: string, onlySelf = false): void {
+    this.formService.markAsTouched(controlId, onlySelf);
+  }
+
+  markAsUntouched(controlId: string, onlySelf = false): void {
+    this.formService.markAsUntouched(controlId, onlySelf);
   }
 
   isInvalid(controlId: string): boolean {
@@ -113,6 +122,10 @@ export class FormDataApi {
 
     if (event instanceof PristineChangeEvent) {
       return { type: FormControlEventType.PristineChange, pristine: event.pristine };
+    }
+
+    if (event instanceof FormSubmittedEvent) {
+      return { type: FormControlEventType.FormSubmit };
     }
 
     return null;

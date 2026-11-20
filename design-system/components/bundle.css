@@ -251,7 +251,8 @@ legend.form-label { float: none; width: auto; padding: 0; margin-bottom: .5rem; 
 .table-card { background: var(--surface-raised); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
 .table-card > .table, .table-card > .table-responsive > .table { margin-bottom: 0; }
 .table-card .table > :last-child > tr:last-child > * { border-bottom-width: 0; }
-.table-edit > :not(caption) > * > * { padding: .5rem; vertical-align: middle; }
+.table-edit > :not(caption) > * > * { padding: .5rem; }
+.table-edit > tbody > tr > * { vertical-align: top; }
 /* Header text lines up with the text inside the inputs below it (cell padding + 1px edge + input padding). */
 .table-edit thead th { padding: 1rem calc(.5rem + 1px + .625rem) .875rem; }
 .table-edit > tbody:first-of-type > tr:first-child > * { padding-top: .875rem; }

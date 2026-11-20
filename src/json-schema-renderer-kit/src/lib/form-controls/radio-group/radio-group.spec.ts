@@ -4,7 +4,9 @@ import {
   ControlElement,
   ControlReadyApi,
   CustomValidationError,
+  ElementRegistryKind,
   ElementType,
+  FormControlEventType,
   FormDataApi,
   SchemaApi,
   SystemConfigurationApi,
@@ -49,7 +51,7 @@ describe('RadioGroupTests', () => {
       formDataApi.getErrors.mockReturnValue(config.errors);
       formDataApi.isInvalid.mockReturnValue(true);
       formDataApi.isTouched.mockReturnValue(true);
-      events$.next({});
+      events$.next({ type: FormControlEventType.TouchedChange, touched: true });
       fixture.detectChanges();
     }
   };
@@ -71,6 +73,8 @@ describe('RadioGroupTests', () => {
       isDisabled: vi.fn().mockReturnValue(false),
       events: vi.fn().mockReturnValue(events$),
       updateValue: vi.fn(),
+      markAsDirty: vi.fn(),
+      markAsUntouched: vi.fn(),
       markAsTouched: vi.fn(),
     } as unknown as Mocked<FormDataApi>;
     schemaApi = {
@@ -151,6 +155,26 @@ describe('RadioGroupTests', () => {
     ]);
   });
 
+  it('should give radios in the same group a unique shared native name', () => {
+    render({ options: { choices: ['Free', 'Pro'] } });
+
+    const names = queryAll<HTMLInputElement>('input[type="radio"]').map((radio) => radio.name);
+
+    expect(names).toHaveLength(2);
+    expect(new Set(names).size).toBe(1);
+    expect(names[0]).not.toBe(controlId);
+  });
+
+  it('should isolate native radio names across component instances', () => {
+    render({ options: { choices: ['Free', 'Pro'] } });
+    const firstName = queryAll<HTMLInputElement>('input[type="radio"]')[0].name;
+
+    render({ options: { choices: ['Free', 'Pro'] } });
+    const secondName = queryAll<HTMLInputElement>('input[type="radio"]')[0].name;
+
+    expect(firstName).not.toBe(secondName);
+  });
+
   it('should reflect the form control value in the checked radio', () => {
     render({ options: { choices: ['Free', 'Pro'] }, value: 'Pro' });
 
@@ -166,6 +190,7 @@ describe('RadioGroupTests', () => {
     radio.checked = true;
     radio.dispatchEvent(new Event('change'));
 
+    expect(formDataApi.markAsDirty).toHaveBeenCalledWith(controlId);
     expect(formDataApi.updateValue).toHaveBeenCalledWith(controlId, 'Pro');
   });
 
@@ -175,6 +200,7 @@ describe('RadioGroupTests', () => {
 
     radio.dispatchEvent(new Event('blur'));
 
+    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(controlId);
     expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
   });
 
@@ -228,12 +254,22 @@ describe('RadioGroupTests', () => {
     expect(messages).toEqual(['Choose a plan.', 'Not allowed.']);
   });
 
+  it('should mark the control as touched on form submit', () => {
+    render();
+
+    events$.next({ type: FormControlEventType.FormSubmit });
+    fixture.detectChanges();
+
+    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(controlId);
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
+  });
+
   it('should remove the errors when the control becomes valid', () => {
     render({ errors: [buildError('required', 'Choose a plan.')] });
 
     formDataApi.isInvalid.mockReturnValue(false);
     formDataApi.getErrors.mockReturnValue([]);
-    events$.next({});
+    events$.next({ type: FormControlEventType.ValueChange, value: null });
     fixture.detectChanges();
 
     expect(query(`#${controlId}-error`)).toBeNull();
@@ -263,6 +299,7 @@ describe('RadioGroupTests', () => {
     render({ options });
 
     expect(schemaApi.validateElementOptions).toHaveBeenCalledWith(
+      ElementRegistryKind.FormControl,
       RadioGroup.controlSelector,
       fixture.componentInstance.optionsSchema,
       options,

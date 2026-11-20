@@ -4,7 +4,9 @@ import {
   ControlElement,
   ControlReadyApi,
   CustomValidationError,
+  ElementRegistryKind,
   ElementType,
+  FormControlEventType,
   FormDataApi,
   SchemaApi,
   SystemConfigurationApi,
@@ -49,7 +51,7 @@ describe('DropdownTests', () => {
       formDataApi.getErrors.mockReturnValue(config.errors);
       formDataApi.isInvalid.mockReturnValue(true);
       formDataApi.isTouched.mockReturnValue(true);
-      events$.next({});
+      events$.next({ type: FormControlEventType.TouchedChange, touched: true });
       fixture.detectChanges();
     }
   };
@@ -74,6 +76,8 @@ describe('DropdownTests', () => {
       events: vi.fn().mockReturnValue(events$),
       updateValue: vi.fn(),
       clearValue: vi.fn(),
+      markAsDirty: vi.fn(),
+      markAsUntouched: vi.fn(),
       markAsTouched: vi.fn(),
     } as unknown as Mocked<FormDataApi>;
     schemaApi = {
@@ -170,6 +174,7 @@ describe('DropdownTests', () => {
     select.value = 'Peru';
     select.dispatchEvent(new Event('change'));
 
+    expect(formDataApi.markAsDirty).toHaveBeenCalledWith(controlId);
     expect(formDataApi.updateValue).toHaveBeenCalledWith(controlId, 'Peru');
   });
 
@@ -180,6 +185,7 @@ describe('DropdownTests', () => {
     select.value = '';
     select.dispatchEvent(new Event('change'));
 
+    expect(formDataApi.markAsDirty).toHaveBeenCalledWith(controlId);
     expect(formDataApi.clearValue).toHaveBeenCalledWith(controlId);
   });
 
@@ -189,6 +195,7 @@ describe('DropdownTests', () => {
 
     select.dispatchEvent(new Event('blur'));
 
+    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(controlId);
     expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
   });
 
@@ -247,12 +254,22 @@ describe('DropdownTests', () => {
     expect(messages).toEqual(['Select a country.', 'Value is not allowed.']);
   });
 
+  it('should mark the control as touched on form submit', () => {
+    render();
+
+    events$.next({ type: FormControlEventType.FormSubmit });
+    fixture.detectChanges();
+
+    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(controlId);
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
+  });
+
   it('should remove the errors when the control becomes valid', () => {
     render({ errors: [buildError('required', 'Select a country.')] });
 
     formDataApi.isInvalid.mockReturnValue(false);
     formDataApi.getErrors.mockReturnValue([]);
-    events$.next({});
+    events$.next({ type: FormControlEventType.ValueChange, value: null });
     fixture.detectChanges();
 
     expect(query(`#${controlId}-error`)).toBeNull();
@@ -282,6 +299,7 @@ describe('DropdownTests', () => {
     render({ options });
 
     expect(schemaApi.validateElementOptions).toHaveBeenCalledWith(
+      ElementRegistryKind.FormControl,
       Dropdown.controlSelector,
       fixture.componentInstance.optionsSchema,
       options,

@@ -26,6 +26,7 @@
                 [value]="row.itemValue"
                 [disabled]="isControlDisabled()"
                 (input)="onCellInput($index, ItemProperty.Item, $event)"
+                (focus)="onCellFocus($index, ItemProperty.Item)"
                 (blur)="onCellBlur($index, ItemProperty.Item)"
                 [attr.aria-invalid]="row.item.invalid ? true : null"
               />
@@ -50,6 +51,7 @@
                 [value]="row.quantityValue"
                 [disabled]="isControlDisabled()"
                 (input)="onCellInput($index, ItemProperty.Quantity, $event)"
+                (focus)="onCellFocus($index, ItemProperty.Quantity)"
                 (blur)="onCellBlur($index, ItemProperty.Quantity)"
                 [attr.aria-invalid]="row.quantity.invalid ? true : null"
               />
@@ -97,9 +99,9 @@
       </tbody>
     </table>
   </div>
-  @if (isInvalid()) {
+  @if (isTableInvalid()) {
     <div [id]="errorId()" class="invalid-feedback d-block px-3 pb-2">
-      @for (error of controlErrors(); track error.type) {
+      @for (error of tableErrors(); track error.type) {
         <div>{{ error.message | translate: languageCode() }}</div>
       }
     </div>

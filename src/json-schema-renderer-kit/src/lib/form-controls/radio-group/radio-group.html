@@ -7,11 +7,12 @@
         class="form-check-input"
         type="radio"
         [class.is-invalid]="isInvalid()"
-        [name]="groupId()"
+        [name]="radioName"
         [value]="choice"
         [checked]="isSelected(choice)"
         [disabled]="isControlDisabled()"
         [attr.aria-invalid]="isInvalid() ? true : null"
+        (focus)="onFocus()"
         (change)="onChange(choice)"
         (blur)="onBlur()"
       />

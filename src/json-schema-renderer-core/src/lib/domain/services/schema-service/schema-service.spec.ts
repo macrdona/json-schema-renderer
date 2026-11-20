@@ -1,5 +1,6 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { ElementRegistryKind } from '../../constants';
 import {
   ElementType,
   FormDefinition,
@@ -617,15 +618,17 @@ describe('SchemaServiceTests', () => {
       );
     });
 
-    it('should return a defensive copy', () => {
+    it('should return a frozen cached schema', () => {
       service.initialize(instanceId, validDefinition);
 
       const first = service.getDataSchema(instanceId);
       const second = service.getDataSchema(instanceId);
 
-      first.properties!['firstName'] = { type: JsonSchemaType.Number };
-
-      expect(second).toEqual(validDefinition.jsonSchema);
+      expect(first).toBe(second);
+      expect(Object.isFrozen(first)).toBe(true);
+      expect(() => {
+        first.properties!['firstName'] = { type: JsonSchemaType.Number };
+      }).toThrow();
       expect(service.getDataSchema(instanceId)).toEqual(validDefinition.jsonSchema);
     });
   });
@@ -659,6 +662,7 @@ describe('SchemaServiceTests', () => {
     it('should accept options that match the component schema', () => {
       expect(() =>
         service.validateElementOptions(
+          ElementRegistryKind.FormControl,
           'text-input',
           {
             type: JsonSchemaType.Object,
@@ -675,6 +679,7 @@ describe('SchemaServiceTests', () => {
     it('should reject an options schema that is not a valid json schema', () => {
       const action = (): void =>
         service.validateElementOptions(
+          ElementRegistryKind.FormControl,
           'text-input',
           {
             type: 'not-a-type',
@@ -702,10 +707,17 @@ describe('SchemaServiceTests', () => {
         additionalProperties: false,
       };
 
-      service.validateElementOptions('text-input', optionsSchema, { label: 'Name' });
+      service.validateElementOptions(ElementRegistryKind.FormControl, 'text-input', optionsSchema, {
+        label: 'Name',
+      });
 
       const action = (): void =>
-        service.validateElementOptions('text-input', optionsSchema, { label: 1 });
+        service.validateElementOptions(
+          ElementRegistryKind.FormControl,
+          'text-input',
+          optionsSchema,
+          { label: 1 },
+        );
 
       expect(action).toThrow(SchemaValidationError);
       expect(action).toThrow('[json-schema-renderer] options(text-input) /label must be string');
@@ -723,20 +735,41 @@ describe('SchemaServiceTests', () => {
         additionalProperties: false,
       };
 
-      service.validateElementOptions('text-input', textSchema, { label: 'Name' });
-      service.validateElementOptions('number-input', numberSchema, { max: 10 });
-
-      expect(() => service.validateElementOptions('text-input', textSchema, { max: 10 })).toThrow(
-        SchemaValidationError,
+      service.validateElementOptions(ElementRegistryKind.FormControl, 'text-input', textSchema, {
+        label: 'Name',
+      });
+      service.validateElementOptions(
+        ElementRegistryKind.FormControl,
+        'number-input',
+        numberSchema,
+        { max: 10 },
       );
+
       expect(() =>
-        service.validateElementOptions('number-input', numberSchema, { label: 'Name' }),
+        service.validateElementOptions(ElementRegistryKind.FormControl, 'text-input', textSchema, {
+          max: 10,
+        }),
       ).toThrow(SchemaValidationError);
       expect(() =>
-        service.validateElementOptions('text-input', textSchema, { label: 'Other' }),
+        service.validateElementOptions(
+          ElementRegistryKind.FormControl,
+          'number-input',
+          numberSchema,
+          { label: 'Name' },
+        ),
+      ).toThrow(SchemaValidationError);
+      expect(() =>
+        service.validateElementOptions(ElementRegistryKind.FormControl, 'text-input', textSchema, {
+          label: 'Other',
+        }),
       ).not.toThrow();
       expect(() =>
-        service.validateElementOptions('number-input', numberSchema, { max: 20 }),
+        service.validateElementOptions(
+          ElementRegistryKind.FormControl,
+          'number-input',
+          numberSchema,
+          { max: 20 },
+        ),
       ).not.toThrow();
     });
 
@@ -748,12 +781,55 @@ describe('SchemaServiceTests', () => {
       };
 
       const invalidAttempt = (): void =>
-        service.validateElementOptions('text-input', invalidSchema, { label: 'Name' });
+        service.validateElementOptions(
+          ElementRegistryKind.FormControl,
+          'text-input',
+          invalidSchema,
+          { label: 'Name' },
+        );
       const validAttempt = (): void =>
-        service.validateElementOptions('text-input', validSchema, { label: 'Name' });
+        service.validateElementOptions(ElementRegistryKind.FormControl, 'text-input', validSchema, {
+          label: 'Name',
+        });
 
       expect(invalidAttempt).toThrow(SchemaValidationError);
       expect(validAttempt).not.toThrow();
+    });
+
+    it('should cache validators independently per registry kind for the same selector', () => {
+      const formSchema = {
+        type: JsonSchemaType.Object,
+        properties: { label: { type: JsonSchemaType.String } },
+        additionalProperties: false,
+      };
+      const viewSchema = {
+        type: JsonSchemaType.Object,
+        properties: { caption: { type: JsonSchemaType.String } },
+        additionalProperties: false,
+      };
+
+      service.validateElementOptions(ElementRegistryKind.FormControl, 'text-input', formSchema, {
+        label: 'Name',
+      });
+      service.validateElementOptions(ElementRegistryKind.ViewControl, 'text-input', viewSchema, {
+        caption: 'Title',
+      });
+
+      expect(() =>
+        service.validateElementOptions(ElementRegistryKind.FormControl, 'text-input', formSchema, {
+          caption: 'Title',
+        }),
+      ).toThrow(SchemaValidationError);
+      expect(() =>
+        service.validateElementOptions(ElementRegistryKind.ViewControl, 'text-input', viewSchema, {
+          label: 'Name',
+        }),
+      ).toThrow(SchemaValidationError);
+      expect(() =>
+        service.validateElementOptions(ElementRegistryKind.FormControl, 'text-input', formSchema, {
+          label: 'Other',
+        }),
+      ).not.toThrow();
     });
   });
 
@@ -802,12 +878,17 @@ describe('SchemaServiceTests', () => {
       });
     });
 
-    it('should return a defensive copy of the resolved property schema', () => {
+    it('should return a frozen cached property schema', () => {
       service.initialize(instanceId, definition);
 
-      const result = service.getPropertySchema(instanceId, 'personalInfo.firstName');
-      result.title = 'Changed';
+      const first = service.getPropertySchema(instanceId, 'personalInfo.firstName');
+      const second = service.getPropertySchema(instanceId, 'personalInfo.firstName');
 
+      expect(first).toBe(second);
+      expect(Object.isFrozen(first)).toBe(true);
+      expect(() => {
+        first.title = 'Changed';
+      }).toThrow();
       expect(service.getPropertySchema(instanceId, 'personalInfo.firstName').title).toBe('Name');
     });
 
