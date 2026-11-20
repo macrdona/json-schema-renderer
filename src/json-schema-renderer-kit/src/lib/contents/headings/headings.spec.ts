@@ -57,11 +57,11 @@ describe('HeadingsTests', () => {
     }).compileComponents();
   });
 
-  it('should render an h2 with the default text when no options are provided', () => {
+  it('should render an empty h2 when no options are provided', () => {
     render();
 
     expect(headingTags()).toEqual(['h2']);
-    expect(query('h2')?.textContent).toBe('Heading');
+    expect(query('h2')?.textContent).toBe('');
   });
 
   test.each([
@@ -72,7 +72,7 @@ describe('HeadingsTests', () => {
     { level: 5, tag: 'h5' },
     { level: 6, tag: 'h6' },
   ])('should render an $tag for level $level', ({ level, tag }) => {
-    render({ level });
+    render({ level, text: translationKey('Title') });
 
     expect(headingTags()).toEqual([tag]);
   });
@@ -83,7 +83,7 @@ describe('HeadingsTests', () => {
     { level: 7, tag: 'h6' },
     { level: 99, tag: 'h6' },
   ])('should clamp the out of range level $level to $tag', ({ level, tag }) => {
-    render({ level });
+    render({ level, text: translationKey('Title') });
 
     expect(headingTags()).toEqual([tag]);
   });
@@ -94,7 +94,7 @@ describe('HeadingsTests', () => {
     { name: 'a null level', level: null },
     { name: 'a NaN level', level: Number.NaN },
   ])('should fall back to an h2 for $name', ({ level }) => {
-    render({ level });
+    render({ level, text: translationKey('Title') });
 
     expect(headingTags()).toEqual(['h2']);
   });
@@ -124,11 +124,17 @@ describe('HeadingsTests', () => {
   });
 
   test.each([{ text: 5 }, { text: null }, { text: ['a'] }])(
-    'should fall back to the default text for $text',
+    'should render an empty heading for $text',
     ({ text }) => {
       render({ text });
 
-      expect(query('h2')?.textContent).toBe('Heading');
+      expect(query('h2')?.textContent).toBe('');
     },
   );
+
+  it('should require text in the options schema', () => {
+    render({ text: translationKey('Title') });
+
+    expect(fixture.componentInstance.optionsSchema.required).toEqual(['text']);
+  });
 });

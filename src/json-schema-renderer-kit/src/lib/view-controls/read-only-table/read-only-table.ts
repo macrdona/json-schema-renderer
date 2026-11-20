@@ -3,17 +3,25 @@ import {
   AbstractCustomViewControl,
   JsonSchema,
   JsonSchemaType,
+  TranslatePipe,
 } from '@macrdona/json-schema-renderer-core';
-import { readString } from '../../shared';
+import {
+  readOptionalTranslatable,
+  readTableColumnOptions,
+  requireTableColumns,
+  TableColumnOptionSchema,
+  TranslatableOptionSchema,
+  type TableColumn,
+} from '../../shared';
 
-interface ReadOnlyRow {
-  readonly name: string;
-  readonly description: string;
-  readonly quantity: number;
-}
+const EmptyString = '';
+const CaptionOption = 'caption';
+const ColumnsOption = 'columns';
+const MIN_COLUMNS = 1;
 
 @Component({
   selector: 'jsr-read-only-table',
+  imports: [TranslatePipe],
   templateUrl: './read-only-table.html',
   styleUrl: './read-only-table.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -23,17 +31,57 @@ export class ReadOnlyTable extends AbstractCustomViewControl {
 
   readonly optionsSchema: JsonSchema = {
     type: JsonSchemaType.Object,
+    required: [ColumnsOption],
     properties: {
-      caption: { type: JsonSchemaType.String },
+      columns: {
+        type: JsonSchemaType.Array,
+        minItems: MIN_COLUMNS,
+        items: TableColumnOptionSchema,
+      },
     },
+    allOf: [
+      {
+        properties: {
+          caption: TranslatableOptionSchema,
+        },
+      },
+    ],
   };
 
-  protected readonly rows: readonly ReadOnlyRow[] = [
-    { name: 'Option 1', description: 'Sample value', quantity: 2 },
-    { name: 'Option 2', description: 'Sample value', quantity: 1 },
-  ];
-
   protected readonly caption = computed(() =>
-    readString(this.uiElement().options, 'caption', 'Sample rows.'),
+    readOptionalTranslatable(this.uiElement().options, CaptionOption),
   );
+  protected readonly columns = computed(() =>
+    requireTableColumns(
+      this.schemaApi.getPropertySchema(this.uiElement().controlId),
+      readTableColumnOptions(this.uiElement().options, ColumnsOption),
+      ReadOnlyTable.controlSelector,
+    ),
+  );
+  protected readonly rows = computed((): readonly Record<string, unknown>[] => {
+    const controlId = this.uiElement().controlId;
+    if (!this.viewDataApi.hasProperty(controlId)) {
+      return [];
+    }
+
+    const value = this.viewDataApi.getValue(controlId);
+    if (!Array.isArray(value)) {
+      return [];
+    }
+
+    return value.filter(
+      (entry): entry is Record<string, unknown> =>
+        typeof entry === 'object' && entry !== null && !Array.isArray(entry),
+    );
+  });
+
+  protected isNumericColumn(column: TableColumn): boolean {
+    const type = column.schema.type;
+    return type === JsonSchemaType.Integer || type === JsonSchemaType.Number;
+  }
+
+  protected cellValue(row: Record<string, unknown>, propertyId: string): string {
+    const value = row[propertyId];
+    return value === null || value === undefined ? EmptyString : String(value);
+  }
 }

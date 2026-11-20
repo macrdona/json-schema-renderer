@@ -7,7 +7,7 @@ import {
 } from '@macrdona/json-schema-renderer-core';
 import {
   readEnum,
-  readTranslatable,
+  readOptionalTranslatable,
   StatusGlyph,
   StatusKind,
   TranslatableOptionSchema,
@@ -16,7 +16,6 @@ import {
 const KINDS: readonly StatusKind[] = Object.values(StatusKind);
 const KindOption = 'kind';
 const MessageOption = 'message';
-const EmptyString = '';
 
 const TEXT_CLASS_BY_KIND: Record<StatusKind, string> = {
   [StatusKind.Info]: 'text-info',
@@ -54,6 +53,6 @@ export class StatusIcon extends AbstractCustomContent {
   );
   protected readonly textClass = computed(() => TEXT_CLASS_BY_KIND[this.kind()]);
   protected readonly message = computed(() =>
-    readTranslatable(this.uiElement().options, MessageOption, EmptyString),
+    readOptionalTranslatable(this.uiElement().options, MessageOption),
   );
 }

@@ -56,9 +56,7 @@ export class ReadOnlyCard extends AbstractCustomViewControl {
     },
   ];
 
-  protected readonly title = computed(
-    () => readOptionalString(this.uiElement().options, 'title') ?? 'Account details',
-  );
+  protected readonly title = computed(() => readOptionalString(this.uiElement().options, 'title'));
   protected readonly layout = computed(() =>
     readEnum(this.uiElement().options, 'layout', LAYOUTS, FieldCardLayout.Columns),
   );

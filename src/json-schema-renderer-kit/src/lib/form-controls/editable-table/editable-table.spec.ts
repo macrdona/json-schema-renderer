@@ -9,6 +9,7 @@ import {
   FormControlEventType,
   FormControlStatuses,
   FormDataApi,
+  JsonSchemaRendererError,
   JsonSchemaType,
   SchemaApi,
   SystemConfigurationApi,
@@ -23,8 +24,8 @@ const itemsPropertySchema = {
   items: {
     type: JsonSchemaType.Object,
     properties: {
-      item: { type: JsonSchemaType.String, title: 'Item' },
-      quantity: { type: JsonSchemaType.Integer, title: 'Qty', default: 1 },
+      item: { type: JsonSchemaType.String },
+      quantity: { type: JsonSchemaType.Integer, default: 1 },
     },
   },
 };
@@ -59,6 +60,13 @@ describe('EditableTableTests', () => {
     type: TranslatableType.TranslationKey,
     translation,
   });
+
+  const tableColumn = (propertyId: string, label: string) => ({
+    propertyId,
+    label: translationKey(label),
+  });
+
+  const defaultColumns = [tableColumn('item', 'Item'), tableColumn('quantity', 'Qty')];
 
   const cellId = (rowIndex: number, property: string): string =>
     `${controlId}.${rowIndex}.${property}`;
@@ -107,7 +115,7 @@ describe('EditableTableTests', () => {
       elementType: ElementType.Control,
       controlId,
       controlSelector: EditableTable.controlSelector,
-      options: config.options,
+      options: { columns: defaultColumns, ...config.options },
     };
     fixture = TestBed.createComponent(EditableTable);
     fixture.componentRef.setInput('uiElement', element);
@@ -239,13 +247,13 @@ describe('EditableTableTests', () => {
     });
   });
 
-  it('should render the default caption when no caption option is provided', () => {
+  it('should omit the caption when no caption option is provided', () => {
     render();
 
-    expect(query('caption')?.textContent?.trim()).toBe('Sample rows. Edit any cell.');
+    expect(query('caption')).toBeNull();
   });
 
-  it('should render column headers from the property schema titles', () => {
+  it('should render column headers from the UI schema column labels', () => {
     render();
 
     const headers = queryAll<HTMLTableCellElement>('thead th').map((header) =>
@@ -255,15 +263,28 @@ describe('EditableTableTests', () => {
     expect(headers).toEqual(['Item', 'Qty', 'Actions']);
   });
 
-  it('should adapt columns to the properties defined in the schema', () => {
+  it('should throw when the schema defines no columns', () => {
+    schemaApi.getPropertySchema.mockReturnValue({
+      type: JsonSchemaType.Array,
+      items: { type: JsonSchemaType.Object },
+    });
+
+    expect(() => render()).toThrow(JsonSchemaRendererError);
+  });
+
+  it('should throw when UI options define no columns', () => {
+    expect(() => render({ options: { columns: [] } })).toThrow(JsonSchemaRendererError);
+  });
+
+  it('should adapt columns to the UI schema definitions and property schema types', () => {
     schemaApi.getPropertySchema.mockReturnValue({
       type: JsonSchemaType.Array,
       items: {
         type: JsonSchemaType.Object,
         properties: {
-          name: { type: JsonSchemaType.String, title: 'Name' },
-          price: { type: JsonSchemaType.Number, title: 'Price' },
-          notes: { type: JsonSchemaType.String, title: 'Notes' },
+          name: { type: JsonSchemaType.String },
+          price: { type: JsonSchemaType.Number },
+          notes: { type: JsonSchemaType.String },
         },
       },
     });
@@ -280,6 +301,13 @@ describe('EditableTableTests', () => {
       elementType: ElementType.Control,
       controlId,
       controlSelector: EditableTable.controlSelector,
+      options: {
+        columns: [
+          tableColumn('name', 'Name'),
+          tableColumn('price', 'Price'),
+          tableColumn('notes', 'Notes'),
+        ],
+      },
     };
     fixture = TestBed.createComponent(EditableTable);
     fixture.componentRef.setInput('uiElement', element);
@@ -297,7 +325,7 @@ describe('EditableTableTests', () => {
   });
 
   it('should render the caption option when provided', () => {
-    render({ options: { caption: translationKey('Order lines') } });
+    render({ options: { columns: defaultColumns, caption: translationKey('Order lines') } });
 
     expect(query('caption')?.textContent?.trim()).toBe('Order lines');
   });
@@ -312,6 +340,7 @@ describe('EditableTableTests', () => {
     systemConfigurationApi.getLanguageCode.mockReturnValue('es');
     render({
       options: {
+        columns: defaultColumns,
         addRowLabel: {
           type: TranslatableType.TranslationObject,
           translation: { en: 'Add row', es: 'Agregar fila' },
@@ -567,7 +596,7 @@ describe('EditableTableTests', () => {
   });
 
   it('should validate the element options against the options schema', () => {
-    const options = { caption: translationKey('Order lines') };
+    const options = { columns: defaultColumns, caption: translationKey('Order lines') };
 
     render({ options });
 

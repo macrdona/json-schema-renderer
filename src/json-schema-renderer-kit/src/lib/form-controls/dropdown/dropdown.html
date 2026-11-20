@@ -16,9 +16,9 @@
   >
     <option
       value=""
-      disabled
+      [disabled]="isPropertyRequired()"
       [selected]="selectedValue().length === 0"
-      [textContent]="placeholder() | translate: languageCode()"
+      [textContent]="emptyOptionLabel() | translate: languageCode()"
     ></option>
     @for (choice of choices(); track choice.value) {
       <option

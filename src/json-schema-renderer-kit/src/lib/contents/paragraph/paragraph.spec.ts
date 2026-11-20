@@ -52,17 +52,17 @@ describe('ParagraphTests', () => {
     }).compileComponents();
   });
 
-  it('should render the default text when no options are provided', () => {
+  it('should render an empty paragraph when no options are provided', () => {
     render();
 
     expect(paragraphs().length).toBe(1);
-    expect(paragraphs()[0].textContent).toBe('Paragraph text.');
+    expect(paragraphs()[0].textContent).toBe('');
   });
 
-  it('should render the default text when the options are empty', () => {
+  it('should render an empty paragraph when the options are empty', () => {
     render({});
 
-    expect(paragraphs()[0].textContent).toBe('Paragraph text.');
+    expect(paragraphs()[0].textContent).toBe('');
   });
 
   it('should render the custom text', () => {
@@ -90,11 +90,17 @@ describe('ParagraphTests', () => {
   });
 
   test.each([{ text: 5 }, { text: true }, { text: null }, { text: ['a'] }, { text: {} }])(
-    'should fall back to the default text for $text',
+    'should render an empty paragraph for $text',
     ({ text }) => {
       render({ text });
 
-      expect(paragraphs()[0].textContent).toBe('Paragraph text.');
+      expect(paragraphs()[0].textContent).toBe('');
     },
   );
+
+  it('should require text in the options schema', () => {
+    render({ text: translationKey('Hello') });
+
+    expect(fixture.componentInstance.optionsSchema.required).toEqual(['text']);
+  });
 });

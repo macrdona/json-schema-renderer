@@ -1,23 +1,23 @@
-import { JsonSchema, JsonSchemaType } from '@macrdona/json-schema-renderer-core';
+import { JsonSchema, JsonSchemaType, type Translatable } from '@macrdona/json-schema-renderer-core';
+import { requireTableColumns, type TableColumnDefinition } from '../../shared';
 import { TextInputType } from '../text-input/text-input-type';
 
 export type EditableTableColumn = {
   propertyId: string;
-  label: string;
+  label: Translatable;
   inputType: TextInputType;
   emptyValue: unknown;
 };
 
 const EmptyString = '';
+const ControlSelector = 'editable-table';
 
-export function resolveEditableTableColumns(schema: JsonSchema): readonly EditableTableColumn[] {
-  const items = schema.items;
-  if (items === undefined || Array.isArray(items) || items.properties === undefined) {
-    return [];
-  }
-
-  return Object.entries(items.properties).map(([propertyId, propertySchema]) =>
-    toColumn(propertyId, propertySchema),
+export function resolveEditableTableColumns(
+  schema: JsonSchema,
+  columnDefinitions: readonly TableColumnDefinition[],
+): readonly EditableTableColumn[] {
+  return requireTableColumns(schema, columnDefinitions, ControlSelector).map((column) =>
+    toColumn(column.propertyId, column.schema, column.label),
   );
 }
 
@@ -25,11 +25,15 @@ export function createEmptyRow(columns: readonly EditableTableColumn[]): Record<
   return Object.fromEntries(columns.map((column) => [column.propertyId, column.emptyValue]));
 }
 
-function toColumn(propertyId: string, schema: JsonSchema): EditableTableColumn {
+function toColumn(
+  propertyId: string,
+  schema: JsonSchema,
+  label: Translatable,
+): EditableTableColumn {
   const inputType = resolveInputType(schema);
   return {
     propertyId,
-    label: typeof schema.title === 'string' && schema.title.length > 0 ? schema.title : propertyId,
+    label,
     inputType,
     emptyValue: resolveEmptyValue(schema, inputType),
   };

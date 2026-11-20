@@ -11,6 +11,7 @@ const TypeProperty = 'type';
 const TranslationProperty = 'translation';
 const ValueProperty = 'value';
 const LabelProperty = 'label';
+const PropertyIdProperty = 'propertyId';
 
 export function readString(options: ElementOptions, key: string, fallback: string): string {
   const value = options?.[key];
@@ -138,6 +139,11 @@ export type KitChoice = {
   label: Translatable;
 };
 
+export type TableColumnOption = {
+  propertyId: string;
+  label: Translatable;
+};
+
 export function readChoiceArray(
   options: ElementOptions,
   key: string,
@@ -165,6 +171,28 @@ export function readChoiceArray(
   return choices;
 }
 
+export function readTableColumnOptions(
+  options: ElementOptions,
+  key: string,
+): readonly TableColumnOption[] {
+  const value = options?.[key];
+  if (!Array.isArray(value) || value.length === 0) {
+    return [];
+  }
+
+  const columns: TableColumnOption[] = [];
+  for (const entry of value) {
+    const column = readTableColumnOption(entry);
+    if (column === undefined) {
+      return [];
+    }
+
+    columns.push(column);
+  }
+
+  return columns;
+}
+
 function readChoice(value: unknown): KitChoice | undefined {
   if (typeof value !== 'object' || value === null) {
     return undefined;
@@ -178,4 +206,19 @@ function readChoice(value: unknown): KitChoice | undefined {
   }
 
   return { value: choiceValue, label };
+}
+
+function readTableColumnOption(value: unknown): TableColumnOption | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
+
+  const record = value as Record<string, unknown>;
+  const propertyId = record[PropertyIdProperty];
+  const label = record[LabelProperty];
+  if (typeof propertyId !== 'string' || propertyId.length === 0 || !isTranslatable(label)) {
+    return undefined;
+  }
+
+  return { propertyId, label };
 }

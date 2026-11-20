@@ -17,6 +17,11 @@ const choice = (value: string) => ({
   label: translationKey(value),
 });
 
+const tableColumn = (propertyId: string, label: string) => ({
+  propertyId,
+  label: translationKey(label),
+});
+
 const PreferenceChoice = {
   Email: 'Email',
   Sms: 'SMS',
@@ -27,6 +32,7 @@ export interface ToggleSectionFixture {
   readonly id: (typeof ToggleSectionId)[keyof typeof ToggleSectionId];
   readonly title: string;
   readonly viewDefinition: ViewDefinition;
+  readonly viewData?: Record<string, unknown>;
   readonly formDefinition: FormDefinition;
   readonly formData: Record<string, unknown>;
 }
@@ -198,7 +204,16 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
       jsonSchema: {
         type: JsonSchemaType.Object,
         properties: {
-          summary: { type: JsonSchemaType.Array, items: { type: JsonSchemaType.Object } },
+          summary: {
+            type: JsonSchemaType.Array,
+            items: {
+              type: JsonSchemaType.Object,
+              properties: {
+                item: { type: JsonSchemaType.String },
+                quantity: { type: JsonSchemaType.Integer },
+              },
+            },
+          },
         },
       },
       uiSchema: {
@@ -214,10 +229,19 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
             elementType: ElementType.Control,
             controlId: 'summary',
             controlSelector: 'read-only-table',
-            options: { caption: 'Current line items' },
+            options: {
+              caption: translationKey('Current line items'),
+              columns: [tableColumn('item', 'Item'), tableColumn('quantity', 'Qty')],
+            },
           },
         ],
       },
+    },
+    viewData: {
+      summary: [
+        { item: 'Starter kit', quantity: 2 },
+        { item: 'Support hours', quantity: 5 },
+      ],
     },
     formDefinition: {
       jsonSchema: {
@@ -229,8 +253,8 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
             items: {
               type: JsonSchemaType.Object,
               properties: {
-                item: { type: JsonSchemaType.String, title: 'Item' },
-                quantity: { type: JsonSchemaType.Integer, title: 'Qty', default: 1 },
+                item: { type: JsonSchemaType.String },
+                quantity: { type: JsonSchemaType.Integer, default: 1 },
               },
             },
           },
@@ -253,7 +277,10 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
             elementType: ElementType.Control,
             controlId: 'items',
             controlSelector: 'editable-table',
-            options: { caption: translationKey('Editable line items for this order.') },
+            options: {
+              caption: translationKey('Editable line items for this order.'),
+              columns: [tableColumn('item', 'Item'), tableColumn('quantity', 'Qty')],
+            },
           },
         ],
       },

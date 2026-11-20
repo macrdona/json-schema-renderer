@@ -168,6 +168,12 @@ describe('BannerTests', () => {
     expect(query('.alert-body p')?.textContent?.trim()).toBe('Only message');
   });
 
+  it('should require title and message in the options schema', () => {
+    render({ title: translationKey('Careful'), message: translationKey('Details') });
+
+    expect(fixture.componentInstance.optionsSchema.required).toEqual(['title', 'message']);
+  });
+
   it('should render the status glyph as a decorative icon', () => {
     render({ variant: BannerVariant.Warning });
 

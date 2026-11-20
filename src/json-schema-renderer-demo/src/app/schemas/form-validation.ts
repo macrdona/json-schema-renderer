@@ -16,6 +16,11 @@ const choice = (value: string) => ({
   label: translationKey(value),
 });
 
+const tableColumn = (propertyId: string, label: string) => ({
+  propertyId,
+  label: translationKey(label),
+});
+
 export const ValidationPlan = {
   Starter: 'starter',
   Growth: 'growth',
@@ -280,7 +285,10 @@ export const formValidationDefinition: FormDefinition = {
         elementType: ElementType.Control,
         controlId: 'items',
         controlSelector: 'editable-table',
-        options: { caption: translationKey('Add at least one line item.') },
+        options: {
+          caption: translationKey('Add at least one line item.'),
+          columns: [tableColumn('item', 'Item'), tableColumn('quantity', 'Qty')],
+        },
       },
     ],
   },

@@ -5,14 +5,13 @@ import {
   JsonSchemaType,
   TranslatePipe,
 } from '@macrdona/json-schema-renderer-core';
-import { readInteger, readTranslatable, TranslatableOptionSchema } from '../../shared';
+import { readInteger, readOptionalTranslatable, TranslatableOptionSchema } from '../../shared';
 
 const DEFAULT_LEVEL = 2;
 const MIN_LEVEL = 1;
 const MAX_LEVEL = 6;
 const LevelOption = 'level';
 const TextOption = 'text';
-const DefaultHeading = 'Heading';
 
 @Component({
   selector: 'jsr-headings',
@@ -26,6 +25,7 @@ export class Headings extends AbstractCustomContent {
 
   readonly optionsSchema: JsonSchema = {
     type: JsonSchemaType.Object,
+    required: [TextOption],
     properties: {
       level: { type: JsonSchemaType.Integer, minimum: MIN_LEVEL, maximum: MAX_LEVEL },
     },
@@ -43,6 +43,6 @@ export class Headings extends AbstractCustomContent {
     return Math.min(Math.max(level, MIN_LEVEL), MAX_LEVEL);
   });
   protected readonly text = computed(() =>
-    readTranslatable(this.uiElement().options, TextOption, DefaultHeading),
+    readOptionalTranslatable(this.uiElement().options, TextOption),
   );
 }

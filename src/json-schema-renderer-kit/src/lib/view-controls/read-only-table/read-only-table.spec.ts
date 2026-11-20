@@ -4,12 +4,27 @@ import {
   ControlElement,
   ControlReadyApi,
   ElementType,
+  JsonSchemaRendererError,
+  JsonSchemaType,
   SchemaApi,
   SystemConfigurationApi,
+  TranslatableType,
   ViewDataApi,
 } from '@macrdona/json-schema-renderer-core';
 import { type Mocked, vi } from 'vitest';
 import { ReadOnlyTable } from './read-only-table';
+
+const itemsPropertySchema = {
+  type: JsonSchemaType.Array,
+  items: {
+    type: JsonSchemaType.Object,
+    properties: {
+      item: { type: JsonSchemaType.String },
+      description: { type: JsonSchemaType.String },
+      quantity: { type: JsonSchemaType.Integer },
+    },
+  },
+};
 
 describe('ReadOnlyTableTests', () => {
   let fixture: ComponentFixture<ReadOnlyTable>;
@@ -20,12 +35,42 @@ describe('ReadOnlyTableTests', () => {
 
   const controlId = 'table';
 
-  const render = (options?: Record<string, unknown>): void => {
+  const translationKey = (translation: string) => ({
+    type: TranslatableType.TranslationKey,
+    translation,
+  });
+
+  const tableColumn = (propertyId: string, label: string) => ({
+    propertyId,
+    label: translationKey(label),
+  });
+
+  const defaultColumns = [
+    tableColumn('item', 'Item'),
+    tableColumn('description', 'Description'),
+    tableColumn('quantity', 'Qty'),
+  ];
+
+  const render = (
+    config: {
+      options?: Record<string, unknown>;
+      rows?: Record<string, unknown>[];
+      schema?: Record<string, unknown>;
+    } = {},
+  ): void => {
+    schemaApi.getPropertySchema.mockReturnValue(config.schema ?? itemsPropertySchema);
+    const rows = config.rows ?? [
+      { item: 'Option 1', description: 'Sample value', quantity: 2 },
+      { item: 'Option 2', description: 'Sample value', quantity: 1 },
+    ];
+    viewDataApi.hasProperty.mockReturnValue(true);
+    viewDataApi.getValue.mockReturnValue(rows);
+
     const element: ControlElement = {
       elementType: ElementType.Control,
       controlId,
       controlSelector: ReadOnlyTable.controlSelector,
-      options,
+      options: { columns: defaultColumns, ...config.options },
     };
     fixture = TestBed.createComponent(ReadOnlyTable);
     fixture.componentRef.setInput('uiElement', element);
@@ -44,11 +89,15 @@ describe('ReadOnlyTableTests', () => {
   beforeEach(async () => {
     schemaApi = {
       validateElementOptions: vi.fn(),
+      getPropertySchema: vi.fn().mockReturnValue(itemsPropertySchema),
     } as unknown as Mocked<SchemaApi>;
     controlReadyApi = {
       markReady: vi.fn(),
     } as unknown as Mocked<ControlReadyApi>;
-    viewDataApi = {} as unknown as Mocked<ViewDataApi>;
+    viewDataApi = {
+      hasProperty: vi.fn().mockReturnValue(false),
+      getValue: vi.fn(),
+    } as unknown as Mocked<ViewDataApi>;
     systemConfigurationApi = {
       getLanguageCode: vi.fn().mockReturnValue('en'),
     } as unknown as Mocked<SystemConfigurationApi>;
@@ -73,34 +122,25 @@ describe('ReadOnlyTableTests', () => {
       expect(controlReadyApi.markReady).toHaveBeenCalledWith(controlId);
     });
 
-    it('should render the default caption when no options are provided', () => {
+    it('should omit the caption when no options are provided', () => {
       render();
 
-      expect(query('caption')?.textContent?.trim()).toBe('Sample rows.');
+      expect(query('caption')).toBeNull();
     });
 
     it('should render the custom caption', () => {
-      render({ caption: 'Order items' });
+      render({ options: { caption: translationKey('Order items') } });
 
       expect(query('caption')?.textContent?.trim()).toBe('Order items');
     });
 
-    it('should render an empty caption when the caption is an empty string', () => {
-      render({ caption: '' });
+    it('should omit the caption when the caption is invalid', () => {
+      render({ options: { caption: 5 } });
 
-      expect(query('caption')?.textContent?.trim()).toBe('');
+      expect(query('caption')).toBeNull();
     });
 
-    test.each([{ caption: 5 }, { caption: null }, { caption: ['a'] }])(
-      'should fall back to the default caption for $caption',
-      ({ caption }) => {
-        render({ caption });
-
-        expect(query('caption')?.textContent?.trim()).toBe('Sample rows.');
-      },
-    );
-
-    it('should render the column headers', () => {
+    it('should render column headers from the UI schema column labels', () => {
       render();
 
       const headers = queryAll('thead th');
@@ -112,7 +152,32 @@ describe('ReadOnlyTableTests', () => {
       expect(headers.every((header) => header.getAttribute('scope') === 'col')).toBe(true);
     });
 
-    it('should render a row for every sample entry', () => {
+    it('should adapt columns to the UI schema definitions', () => {
+      render({
+        schema: {
+          type: JsonSchemaType.Array,
+          items: {
+            type: JsonSchemaType.Object,
+            properties: {
+              name: { type: JsonSchemaType.String },
+              price: { type: JsonSchemaType.Number },
+            },
+          },
+        },
+        options: {
+          columns: [tableColumn('name', 'Name'), tableColumn('price', 'Price')],
+        },
+        rows: [{ name: 'Widget', price: 9.5 }],
+      });
+
+      expect(queryAll('thead th').map((header) => header.textContent?.trim())).toEqual([
+        'Name',
+        'Price',
+      ]);
+      expect(cellTexts(queryAll('tbody tr')[0])).toEqual(['Widget', '9.5']);
+    });
+
+    it('should render a row for every view data entry', () => {
       render();
 
       const rows = queryAll('tbody tr');
@@ -122,11 +187,42 @@ describe('ReadOnlyTableTests', () => {
       ]);
     });
 
-    it('should mark the row names as row headers and right align the quantity', () => {
+    it('should render no rows when view data is missing', () => {
+      viewDataApi.hasProperty.mockReturnValue(false);
+      const element: ControlElement = {
+        elementType: ElementType.Control,
+        controlId,
+        controlSelector: ReadOnlyTable.controlSelector,
+        options: { columns: defaultColumns },
+      };
+      fixture = TestBed.createComponent(ReadOnlyTable);
+      fixture.componentRef.setInput('uiElement', element);
+      fixture.detectChanges();
+
+      expect(queryAll('tbody tr')).toEqual([]);
+    });
+
+    it('should mark the first cell as a row header and right align numeric columns', () => {
       render();
 
       expect(query('tbody tr th')?.getAttribute('scope')).toBe('row');
+      expect(queryAll('thead th')[2].classList.contains('text-end')).toBe(true);
       expect(query('tbody tr td:last-child')?.classList.contains('text-end')).toBe(true);
+    });
+
+    it('should throw when the schema defines no columns', () => {
+      expect(() =>
+        render({
+          schema: {
+            type: JsonSchemaType.Array,
+            items: { type: JsonSchemaType.Object },
+          },
+        }),
+      ).toThrow(JsonSchemaRendererError);
+    });
+
+    it('should throw when UI options define no columns', () => {
+      expect(() => render({ options: { columns: [] } })).toThrow(JsonSchemaRendererError);
     });
   });
 });

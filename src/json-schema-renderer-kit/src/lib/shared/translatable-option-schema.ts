@@ -1,5 +1,7 @@
 import { type JsonSchema } from '@macrdona/json-schema-renderer-core';
 
+const MIN_TRANSLATION_LENGTH = 1;
+
 export const TranslatableOptionSchema: JsonSchema = {
   oneOf: [
     {
@@ -12,6 +14,7 @@ export const TranslatableOptionSchema: JsonSchema = {
         },
         translation: {
           type: 'string',
+          minLength: MIN_TRANSLATION_LENGTH,
         },
       },
     },
@@ -25,8 +28,10 @@ export const TranslatableOptionSchema: JsonSchema = {
         },
         translation: {
           type: 'object',
+          minProperties: MIN_TRANSLATION_LENGTH,
           additionalProperties: {
             type: 'string',
+            minLength: MIN_TRANSLATION_LENGTH,
           },
         },
       },
@@ -40,6 +45,24 @@ export const ChoiceOptionSchema: JsonSchema = {
   properties: {
     value: {
       type: 'string',
+    },
+  },
+  allOf: [
+    {
+      properties: {
+        label: TranslatableOptionSchema,
+      },
+    },
+  ],
+};
+
+export const TableColumnOptionSchema: JsonSchema = {
+  type: 'object',
+  required: ['propertyId', 'label'],
+  properties: {
+    propertyId: {
+      type: 'string',
+      minLength: MIN_TRANSLATION_LENGTH,
     },
   },
   allOf: [

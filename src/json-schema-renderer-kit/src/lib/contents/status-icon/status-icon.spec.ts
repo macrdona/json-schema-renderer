@@ -60,11 +60,11 @@ describe('StatusIconTests', () => {
     }).compileComponents();
   });
 
-  it('should default to the info kind with an empty message when no options are provided', () => {
+  it('should default to the info kind without a message when no options are provided', () => {
     render();
 
     expect(appliedTextClasses()).toEqual(['text-info']);
-    expect(query('.status-msg span')?.textContent).toBe('');
+    expect(query('.status-msg span')).toBeNull();
   });
 
   test.each([
@@ -111,11 +111,11 @@ describe('StatusIconTests', () => {
   });
 
   test.each([{ message: 5 }, { message: null }, { message: ['a'] }])(
-    'should render an empty message for $message',
+    'should omit the message for $message',
     ({ message }) => {
       render({ message });
 
-      expect(query('.status-msg span')?.textContent).toBe('');
+      expect(query('.status-msg span')).toBeNull();
     },
   );
 

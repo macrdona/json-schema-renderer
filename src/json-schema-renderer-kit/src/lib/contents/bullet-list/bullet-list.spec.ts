@@ -54,16 +54,16 @@ describe('BulletListTests', () => {
     }).compileComponents();
   });
 
-  it('should render the default items when no options are provided', () => {
+  it('should render an empty list when no options are provided', () => {
     render();
 
-    expect(itemTexts()).toEqual(['Option 1', 'Option 2']);
+    expect(itemTexts()).toEqual([]);
   });
 
-  it('should render the default items when the options are empty', () => {
+  it('should render an empty list when the options are empty', () => {
     render({});
 
-    expect(itemTexts()).toEqual(['Option 1', 'Option 2']);
+    expect(itemTexts()).toEqual([]);
   });
 
   it('should render the custom items in order', () => {
@@ -110,9 +110,15 @@ describe('BulletListTests', () => {
     { name: 'an array containing a number', items: [translationKey('Alpha'), 1] },
     { name: 'an array containing null', items: [translationKey('Alpha'), null] },
     { name: 'an array containing a string', items: ['Alpha'] },
-  ])('should fall back to the default items for $name', ({ items }) => {
+  ])('should render an empty list for $name', ({ items }) => {
     render({ items });
 
-    expect(itemTexts()).toEqual(['Option 1', 'Option 2']);
+    expect(itemTexts()).toEqual([]);
+  });
+
+  it('should require items in the options schema', () => {
+    render({ items: [translationKey('Alpha')] });
+
+    expect(fixture.componentInstance.optionsSchema.required).toEqual(['items']);
   });
 });

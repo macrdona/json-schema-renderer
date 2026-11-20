@@ -25,6 +25,11 @@ const localizedChoice = (value: string, spanish: string) => ({
   label: localized(value, spanish),
 });
 
+const localizedTableColumn = (propertyId: string, english: string, spanish: string) => ({
+  propertyId,
+  label: localized(english, spanish),
+});
+
 const PlanChoice = {
   Starter: 'Starter',
   Growth: 'Growth',
@@ -227,6 +232,10 @@ export const translationsFormDefinition: FormDefinition = {
             'Agregue productos o servicios para esta cuenta.',
           ),
           addRowLabel: localized('Add row', 'Agregar fila'),
+          columns: [
+            localizedTableColumn('item', 'Item', 'Artículo'),
+            localizedTableColumn('quantity', 'Qty', 'Cant.'),
+          ],
         },
       },
       {

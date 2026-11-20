@@ -5,6 +5,7 @@ export const KitFormControlOption = {
   Choices: 'choices',
   Caption: 'caption',
   AddRowLabel: 'addRowLabel',
+  Columns: 'columns',
 } as const;
 
 export type KitFormControlOption = (typeof KitFormControlOption)[keyof typeof KitFormControlOption];

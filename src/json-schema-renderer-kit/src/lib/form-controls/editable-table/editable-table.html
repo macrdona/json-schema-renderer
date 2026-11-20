@@ -1,11 +1,13 @@
 <div class="table-card mb-3">
   <div class="table-responsive">
     <table class="table table-edit">
-      <caption>
-        {{
-          caption() | translate: languageCode()
-        }}
-      </caption>
+      @if (caption()) {
+        <caption>
+          {{
+            caption() | translate: languageCode()
+          }}
+        </caption>
+      }
       <thead>
         <tr>
           @for (column of columns(); track column.propertyId) {
@@ -14,7 +16,7 @@
               [class.text-end]="column.inputType === TextInputType.Number"
               [style.width]="column.inputType === TextInputType.Number ? '9.5rem' : null"
             >
-              {{ column.label }}
+              {{ column.label | translate: languageCode() }}
             </th>
           }
           <th scope="col" style="width: 4rem">
@@ -27,7 +29,9 @@
           <tr>
             @for (cell of row.cells; track cell.propertyId) {
               <td>
-                <label class="visually-hidden" [attr.for]="cell.inputId">{{ cell.label }}</label>
+                <label class="visually-hidden" [attr.for]="cell.inputId">{{
+                  cell.label | translate: languageCode()
+                }}</label>
                 <input
                   [id]="cell.inputId"
                   class="form-control"

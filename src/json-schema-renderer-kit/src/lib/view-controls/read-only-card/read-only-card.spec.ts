@@ -73,10 +73,10 @@ describe('ReadOnlyCardTests', () => {
       expect(controlReadyApi.markReady).toHaveBeenCalledWith(controlId);
     });
 
-    it('should render the default title when no options are provided', () => {
+    it('should omit the title when no options are provided', () => {
       render();
 
-      expect(query('.card-header h2')?.textContent).toBe('Account details');
+      expect(query('.card-header h2')).toBeNull();
     });
 
     it('should render the custom title', () => {
@@ -86,11 +86,11 @@ describe('ReadOnlyCardTests', () => {
     });
 
     test.each([{ title: '' }, { title: 5 }, { title: null }])(
-      'should fall back to the default title for $title',
+      'should omit the title for $title',
       ({ title }) => {
         render({ title });
 
-        expect(query('.card-header h2')?.textContent).toBe('Account details');
+        expect(query('.card-header h2')).toBeNull();
       },
     );
 

@@ -5,10 +5,9 @@ import {
   JsonSchemaType,
   TranslatePipe,
 } from '@macrdona/json-schema-renderer-core';
-import { readTranslatable, TranslatableOptionSchema } from '../../shared';
+import { readOptionalTranslatable, TranslatableOptionSchema } from '../../shared';
 
 const TextOption = 'text';
-const DefaultParagraph = 'Paragraph text.';
 
 @Component({
   selector: 'jsr-paragraph',
@@ -22,6 +21,7 @@ export class Paragraph extends AbstractCustomContent {
 
   readonly optionsSchema: JsonSchema = {
     type: JsonSchemaType.Object,
+    required: [TextOption],
     allOf: [
       {
         properties: {
@@ -32,6 +32,6 @@ export class Paragraph extends AbstractCustomContent {
   };
 
   protected readonly text = computed(() =>
-    readTranslatable(this.uiElement().options, TextOption, DefaultParagraph),
+    readOptionalTranslatable(this.uiElement().options, TextOption),
   );
 }

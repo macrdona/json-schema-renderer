@@ -129,12 +129,10 @@ describe('RadioGroupTests', () => {
     expect(query('legend')?.textContent?.trim()).toBe('Plan');
   });
 
-  it('should render the default choices when no choices option is provided', () => {
+  it('should render no choices when no choices option is provided', () => {
     render();
 
-    const labels = queryAll('label').map((label) => label.textContent?.trim());
-
-    expect(labels).toEqual(['Option 1', 'Option 2']);
+    expect(queryAll('input[type="radio"]').length).toBe(0);
   });
 
   it('should render the custom choices when provided', () => {
@@ -146,10 +144,10 @@ describe('RadioGroupTests', () => {
     expect(labels).toEqual(['Free', 'Pro', 'Team']);
   });
 
-  it('should fall back to the default choices when choices are invalid', () => {
+  it('should render no choices when choices are invalid', () => {
     render({ options: { choices: [1, 2] } });
 
-    expect(queryAll('input[type="radio"]').length).toBe(2);
+    expect(queryAll('input[type="radio"]').length).toBe(0);
   });
 
   it('should give each radio an indexed id linked to its label', () => {
@@ -243,7 +241,10 @@ describe('RadioGroupTests', () => {
   });
 
   it('should flag every radio as invalid when the control is invalid', () => {
-    render({ errors: [buildError('required', 'Choose a plan.')] });
+    render({
+      options: { choices: [choice('Free'), choice('Pro')] },
+      errors: [buildError('required', 'Choose a plan.')],
+    });
 
     const radios = queryAll<HTMLInputElement>('input[type="radio"]');
 
@@ -252,7 +253,10 @@ describe('RadioGroupTests', () => {
   });
 
   it('should render a single error container after the last choice', () => {
-    render({ errors: [buildError('required', 'Choose a plan.')] });
+    render({
+      options: { choices: [choice('Free'), choice('Pro')] },
+      errors: [buildError('required', 'Choose a plan.')],
+    });
 
     const errors = queryAll(`#${controlId}-error`);
     const lastChoice = queryAll('.form-check').at(-1);
@@ -264,6 +268,7 @@ describe('RadioGroupTests', () => {
 
   it('should render every error message', () => {
     render({
+      options: { choices: [choice('Free'), choice('Pro')] },
       errors: [buildError('required', 'Choose a plan.'), buildError('enum', 'Not allowed.')],
     });
 
@@ -282,7 +287,10 @@ describe('RadioGroupTests', () => {
   });
 
   it('should remove the errors when the control becomes valid', () => {
-    render({ errors: [buildError('required', 'Choose a plan.')] });
+    render({
+      options: { choices: [choice('Free'), choice('Pro')] },
+      errors: [buildError('required', 'Choose a plan.')],
+    });
 
     formDataApi.isInvalid.mockReturnValue(false);
     formDataApi.getErrors.mockReturnValue([]);
@@ -306,7 +314,10 @@ describe('RadioGroupTests', () => {
     'should set aria-describedby on the fieldset to $expected when helpText is $helpText and invalid is $invalid',
     ({ helpText, invalid, expected }) => {
       render({
-        options: helpText ? { helpText } : undefined,
+        options: {
+          choices: [choice('Free'), choice('Pro')],
+          ...(helpText ? { helpText } : {}),
+        },
         errors: invalid ? [buildError('required', 'Choose a plan.')] : undefined,
       });
 

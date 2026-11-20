@@ -45,6 +45,7 @@
         } @else {
           <json-schema-view
             [viewDefinition]="section.viewDefinition"
+            [viewData]="section.viewData ?? null"
             [systemConfiguration]="systemConfiguration"
             (viewReady)="onViewReady(section)"
           />

@@ -49,6 +49,7 @@ export class Banner extends AbstractCustomContent {
 
   readonly optionsSchema: JsonSchema = {
     type: JsonSchemaType.Object,
+    required: [TitleOption, MessageOption],
     properties: {
       variant: { type: JsonSchemaType.String, enum: [...VARIANTS] },
     },

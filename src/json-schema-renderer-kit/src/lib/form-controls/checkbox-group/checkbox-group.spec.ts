@@ -165,12 +165,10 @@ describe('CheckboxGroupTests', () => {
     expect(query('legend')?.textContent?.trim()).toBe('Topics');
   });
 
-  it('should render the default choices when no choices option is provided', () => {
+  it('should render no choices when no choices option is provided', () => {
     render();
 
-    const labels = queryAll('label').map((label) => label.textContent?.trim());
-
-    expect(labels).toEqual(['Option 1', 'Option 2']);
+    expect(checkboxes().length).toBe(0);
   });
 
   it('should render the custom choices when provided', () => {
@@ -179,10 +177,10 @@ describe('CheckboxGroupTests', () => {
     expect(checkboxes().map((checkbox) => checkbox.value)).toEqual(['News', 'Sports', 'Music']);
   });
 
-  it('should fall back to the default choices when choices are invalid', () => {
+  it('should render no choices when choices are invalid', () => {
     render({ options: { choices: [1, 2] } });
 
-    expect(checkboxes().length).toBe(2);
+    expect(checkboxes().length).toBe(0);
   });
 
   it('should give each checkbox an indexed id, the group name and a linked label', () => {
@@ -222,7 +220,10 @@ describe('CheckboxGroupTests', () => {
   });
 
   it('should flag every checkbox as invalid when the control is invalid', () => {
-    render({ errors: [buildError('minItems', 'Select at least one.')] });
+    render({
+      options: { choices: [choice('News'), choice('Sports')] },
+      errors: [buildError('minItems', 'Select at least one.')],
+    });
 
     expect(checkboxes().every((checkbox) => checkbox.classList.contains('is-invalid'))).toBe(true);
     expect(checkboxes().every((checkbox) => checkbox.getAttribute('aria-invalid') === 'true')).toBe(
@@ -231,7 +232,10 @@ describe('CheckboxGroupTests', () => {
   });
 
   it('should render a single error container after the last choice', () => {
-    render({ errors: [buildError('minItems', 'Select at least one.')] });
+    render({
+      options: { choices: [choice('News'), choice('Sports')] },
+      errors: [buildError('minItems', 'Select at least one.')],
+    });
 
     const errors = queryAll(`#${controlId}-error`);
     const lastChoice = queryAll('.form-check').at(-1);
@@ -243,6 +247,7 @@ describe('CheckboxGroupTests', () => {
 
   it('should render every error message', () => {
     render({
+      options: { choices: [choice('News'), choice('Sports')] },
       errors: [
         buildError('minItems', 'Select at least one.'),
         buildError('uniqueItems', 'Items must be unique.'),
@@ -255,7 +260,10 @@ describe('CheckboxGroupTests', () => {
   });
 
   it('should remove the errors when the control becomes valid', () => {
-    render({ errors: [buildError('minItems', 'Select at least one.')] });
+    render({
+      options: { choices: [choice('News'), choice('Sports')] },
+      errors: [buildError('minItems', 'Select at least one.')],
+    });
 
     formDataApi.isInvalid.mockReturnValue(false);
     formDataApi.getErrors.mockReturnValue([]);
@@ -279,7 +287,10 @@ describe('CheckboxGroupTests', () => {
     'should set aria-describedby on the fieldset to $expected when helpText is $helpText and invalid is $invalid',
     ({ helpText, invalid, expected }) => {
       render({
-        options: helpText ? { helpText } : undefined,
+        options: {
+          choices: [choice('News'), choice('Sports')],
+          ...(helpText ? { helpText } : {}),
+        },
         errors: invalid ? [buildError('minItems', 'Select at least one.')] : undefined,
       });
 

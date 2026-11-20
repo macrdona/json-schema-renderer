@@ -4,8 +4,15 @@ import {
   JsonSchema,
   JsonSchemaType,
   TranslatePipe,
+  type Translatable,
 } from '@macrdona/json-schema-renderer-core';
-import { readTranslatable, TranslatableOptionSchema } from '../../shared';
+import {
+  readOptionalTranslatable,
+  readTableColumnOptions,
+  readTranslatable,
+  TableColumnOptionSchema,
+  TranslatableOptionSchema,
+} from '../../shared';
 import { AbstractKitFormControl, KitFormControlOption } from '../abstract';
 import { TextInputType } from '../text-input/text-input-type';
 import { createEmptyRow, resolveEditableTableColumns } from './editable-table-column';
@@ -15,7 +22,7 @@ const EmptyString = '';
 const ActionsLabel = 'Actions';
 const RemoveRowLabel = 'Remove row';
 const DefaultAddRowLabel = 'Add row';
-const DefaultCaption = 'Sample rows. Edit any cell.';
+const MIN_COLUMNS = 1;
 
 type ActiveCell = { rowIndex: number; propertyId: string; edited: boolean };
 
@@ -31,7 +38,7 @@ const EmptyCellView: CellView = {
 
 type ColumnCellView = {
   propertyId: string;
-  label: string;
+  label: Translatable;
   inputType: TextInputType;
   inputId: string;
   value: string;
@@ -56,6 +63,14 @@ export class EditableTable extends AbstractKitFormControl {
 
   readonly optionsSchema: JsonSchema = {
     type: JsonSchemaType.Object,
+    required: [KitFormControlOption.Columns],
+    properties: {
+      columns: {
+        type: JsonSchemaType.Array,
+        minItems: MIN_COLUMNS,
+        items: TableColumnOptionSchema,
+      },
+    },
     allOf: [
       {
         properties: {
@@ -71,7 +86,7 @@ export class EditableTable extends AbstractKitFormControl {
   protected readonly TextInputType = TextInputType;
 
   protected readonly caption = computed(() =>
-    readTranslatable(this.uiElement().options, KitFormControlOption.Caption, DefaultCaption),
+    readOptionalTranslatable(this.uiElement().options, KitFormControlOption.Caption),
   );
   protected readonly addRowLabel = computed(() =>
     readTranslatable(
@@ -81,7 +96,10 @@ export class EditableTable extends AbstractKitFormControl {
     ),
   );
   protected readonly columns = computed(() =>
-    resolveEditableTableColumns(this.schemaApi.getPropertySchema(this.controlId())),
+    resolveEditableTableColumns(
+      this.schemaApi.getPropertySchema(this.controlId()),
+      readTableColumnOptions(this.uiElement().options, KitFormControlOption.Columns),
+    ),
   );
   protected readonly columnCount = computed(() => this.columns().length + 1);
   protected readonly rows = computed(() => {

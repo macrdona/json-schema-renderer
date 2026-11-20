@@ -8,6 +8,7 @@ import {
   ElementType,
   FormControlEventType,
   FormDataApi,
+  JsonSchemaType,
   SchemaApi,
   SystemConfigurationApi,
   TranslatableType,
@@ -39,13 +40,32 @@ describe('DropdownTests', () => {
     label: translationKey(value),
   });
 
+  const optionalDataSchema = {
+    type: JsonSchemaType.Object,
+    properties: {
+      country: { type: JsonSchemaType.String },
+    },
+  };
+
+  const requiredDataSchema = {
+    type: JsonSchemaType.Object,
+    properties: {
+      country: { type: JsonSchemaType.String },
+    },
+    required: ['country'],
+  };
+
   const render = (
     config: {
       options?: Record<string, unknown>;
       value?: string | null;
       errors?: CustomValidationError[];
+      required?: boolean;
     } = {},
   ): void => {
+    schemaApi.getDataSchema.mockReturnValue(
+      config.required === true ? requiredDataSchema : optionalDataSchema,
+    );
     formDataApi.getValue.mockReturnValue(config.value ?? null);
     const element: ControlElement = {
       elementType: ElementType.Control,
@@ -92,6 +112,7 @@ describe('DropdownTests', () => {
     } as unknown as Mocked<FormDataApi>;
     schemaApi = {
       validateElementOptions: vi.fn(),
+      getDataSchema: vi.fn().mockReturnValue(optionalDataSchema),
     } as unknown as Mocked<SchemaApi>;
     systemConfigurationApi = {
       getLanguageCode: vi.fn().mockReturnValue('en'),
@@ -139,10 +160,16 @@ describe('DropdownTests', () => {
     expect(query('label')?.textContent?.trim()).toBe('Country');
   });
 
-  it('should render the default placeholder and choices when no options are provided', () => {
+  it('should render No Selection when the property is optional and no choices are provided', () => {
     render();
 
-    expect(optionTexts()).toEqual(['Choose an option', 'Option 1', 'Option 2']);
+    expect(optionTexts()).toEqual(['No Selection']);
+  });
+
+  it('should render Choose an option when the property is required and no choices are provided', () => {
+    render({ required: true });
+
+    expect(optionTexts()).toEqual(['Choose an option']);
   });
 
   it('should render the custom placeholder and choices when provided', () => {
@@ -172,23 +199,29 @@ describe('DropdownTests', () => {
       },
     });
 
-    expect(optionTexts()).toEqual(['Choose an option', 'Estados Unidos']);
+    expect(optionTexts()).toEqual(['No Selection', 'Estados Unidos']);
   });
 
-  it('should render only the placeholder when choices is empty', () => {
+  it('should render only No Selection when choices is empty for an optional property', () => {
     render({ options: { choices: [] } });
 
-    expect(optionTexts()).toEqual(['Choose an option']);
+    expect(optionTexts()).toEqual(['No Selection']);
   });
 
-  it('should fall back to the default choices when choices are invalid', () => {
+  it('should render only No Selection when choices are invalid for an optional property', () => {
     render({ options: { choices: [1, 2] } });
 
-    expect(optionTexts()).toEqual(['Choose an option', 'Option 1', 'Option 2']);
+    expect(optionTexts()).toEqual(['No Selection']);
   });
 
-  it('should render the placeholder option as disabled', () => {
+  it('should keep the empty option enabled for optional properties', () => {
     render();
+
+    expect(query<HTMLOptionElement>('option')?.disabled).toBe(false);
+  });
+
+  it('should disable the empty option for required properties', () => {
+    render({ required: true });
 
     expect(query<HTMLOptionElement>('option')?.disabled).toBe(true);
   });
@@ -212,7 +245,7 @@ describe('DropdownTests', () => {
     expect(formDataApi.updateValue).toHaveBeenCalledWith(controlId, 'Peru');
   });
 
-  it('should clear the value when the placeholder is selected', () => {
+  it('should clear the value when No Selection is selected for an optional property', () => {
     render({ options: { choices: [choice('Peru'), choice('Chile')] }, value: 'Peru' });
     const select = query<HTMLSelectElement>('select') as HTMLSelectElement;
 
