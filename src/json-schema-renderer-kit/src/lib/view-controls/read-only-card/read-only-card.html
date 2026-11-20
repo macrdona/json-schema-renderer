@@ -1,6 +1,8 @@
 <div class="card field-card mb-3">
   <div class="card-header">
-    <h2 class="h5 mb-0">{{ title() }}</h2>
+    @if (title()) {
+      <h2 class="h5 mb-0">{{ title() }}</h2>
+    }
     @if (actionLabel()) {
       <a class="btn btn-outline-secondary btn-sm" [attr.href]="actionHref()">{{ actionLabel() }}</a>
     }

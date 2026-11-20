@@ -72,16 +72,24 @@ describe('AbstractCustomContentTests', () => {
     { label: 'undefined', options: undefined },
     { label: 'null', options: null },
     { label: 'empty', options: {} },
-  ])('should skip options validation when options are $label', ({ options }) => {
-    fixture.componentRef.setInput(
-      'uiElement',
-      buildElement({ options: options as Record<string, unknown> | undefined }),
-    );
+  ])(
+    'should validate element options as an empty object when options are $label',
+    ({ options }) => {
+      fixture.componentRef.setInput(
+        'uiElement',
+        buildElement({ options: options as Record<string, unknown> | undefined }),
+      );
 
-    fixture.detectChanges();
+      fixture.detectChanges();
 
-    expect(schemaApi.validateElementOptions).not.toHaveBeenCalled();
-  });
+      expect(schemaApi.validateElementOptions).toHaveBeenCalledWith(
+        ElementRegistryKind.Content,
+        'rich-text',
+        fixture.componentInstance.optionsSchema,
+        {},
+      );
+    },
+  );
 
   it('should revalidate when the element changes', () => {
     fixture.componentRef.setInput('uiElement', buildElement({ options: { text: 'One' } }));

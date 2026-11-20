@@ -1,5 +1,25 @@
-import { ElementType, FormDefinition, JsonSchemaType } from '@macrdona/json-schema-renderer-core';
+import {
+  ElementType,
+  FormDefinition,
+  JsonSchemaType,
+  TranslatableType,
+} from '@macrdona/json-schema-renderer-core';
 import { TextInputType, ValidationFormat } from '@macrdona/json-schema-renderer-kit';
+
+const translationKey = (translation: string) => ({
+  type: TranslatableType.TranslationKey,
+  translation,
+});
+
+const choice = (value: string) => ({
+  value,
+  label: translationKey(value),
+});
+
+const tableColumn = (propertyId: string, label: string) => ({
+  propertyId,
+  label: translationKey(label),
+});
 
 export const ValidationPlan = {
   Starter: 'starter',
@@ -20,6 +40,14 @@ export type ValidationTopic = (typeof ValidationTopic)[keyof typeof ValidationTo
 export const ValidationConstCode = {
   Confirm: 'CONFIRM',
 } as const;
+
+export const ValidationSupplier = {
+  Acme: 'acme',
+  Globex: 'globex',
+  Initech: 'initech',
+} as const;
+
+export type ValidationSupplier = (typeof ValidationSupplier)[keyof typeof ValidationSupplier];
 
 export const formValidationDefinition: FormDefinition = {
   jsonSchema: {
@@ -98,10 +126,35 @@ export const formValidationDefinition: FormDefinition = {
         items: {
           type: JsonSchemaType.Object,
           properties: {
-            item: { type: JsonSchemaType.String, minLength: 1 },
-            quantity: { type: JsonSchemaType.Integer, minimum: 1 },
+            item: { type: JsonSchemaType.String, title: 'Item', minLength: 1 },
+            quantity: {
+              type: JsonSchemaType.Integer,
+              title: 'Qty',
+              minimum: 1,
+              default: 1,
+            },
+            price: {
+              type: JsonSchemaType.Number,
+              title: 'Price',
+              exclusiveMinimum: 0,
+              multipleOf: 0.5,
+            },
+            supplier: {
+              type: JsonSchemaType.String,
+              title: 'Supplier',
+              enum: [
+                ValidationSupplier.Acme,
+                ValidationSupplier.Globex,
+                ValidationSupplier.Initech,
+              ],
+            },
+            taxable: {
+              type: JsonSchemaType.Boolean,
+              title: 'Taxable',
+              default: false,
+            },
           },
-          required: ['item', 'quantity'],
+          required: ['item', 'quantity', 'price', 'supplier', 'taxable'],
         },
         minItems: 1,
       },
@@ -128,13 +181,15 @@ export const formValidationDefinition: FormDefinition = {
       {
         elementType: ElementType.Content,
         contentSelector: 'headings',
-        options: { level: 2, text: 'Kit validators' },
+        options: { level: 2, text: translationKey('Kit validators') },
       },
       {
         elementType: ElementType.Content,
         contentSelector: 'paragraph',
         options: {
-          text: 'Exercises required, type, string, number, format, enum, const, array, and editable table validators.',
+          text: translationKey(
+            'Exercises required, type, string, number, format, enum, const, array, and editable table columns (string, integer, number, select, boolean).',
+          ),
         },
       },
       {
@@ -142,9 +197,9 @@ export const formValidationDefinition: FormDefinition = {
         controlId: 'username',
         controlSelector: 'text-input',
         options: {
-          label: 'Username',
-          helpText: 'Required. 3-12 lowercase letters, numbers, or underscores.',
-          placeholder: 'ada_lovelace',
+          label: translationKey('Username'),
+          helpText: translationKey('Required. 3-12 lowercase letters, numbers, or underscores.'),
+          placeholder: translationKey('ada_lovelace'),
         },
       },
       {
@@ -156,8 +211,8 @@ export const formValidationDefinition: FormDefinition = {
             controlId: 'age',
             controlSelector: 'text-input',
             options: {
-              label: 'Age',
-              helpText: 'Integer from 18 to 65.',
+              label: translationKey('Age'),
+              helpText: translationKey('Integer from 18 to 65.'),
               type: TextInputType.Number,
             },
           },
@@ -166,8 +221,8 @@ export const formValidationDefinition: FormDefinition = {
             controlId: 'score',
             controlSelector: 'text-input',
             options: {
-              label: 'Score',
-              helpText: 'Multiple of 5 between 0 and 100 (exclusive).',
+              label: translationKey('Score'),
+              helpText: translationKey('Multiple of 5 between 0 and 100 (exclusive).'),
               type: TextInputType.Number,
             },
           },
@@ -178,9 +233,9 @@ export const formValidationDefinition: FormDefinition = {
         controlId: 'email',
         controlSelector: 'text-input',
         options: {
-          label: 'Email',
+          label: translationKey('Email'),
           type: TextInputType.Email,
-          placeholder: 'ada@example.com',
+          placeholder: translationKey('ada@example.com'),
         },
       },
       {
@@ -188,9 +243,9 @@ export const formValidationDefinition: FormDefinition = {
         controlId: 'website',
         controlSelector: 'text-input',
         options: {
-          label: 'Website',
+          label: translationKey('Website'),
           type: TextInputType.Url,
-          placeholder: 'https://example.com',
+          placeholder: translationKey('https://example.com'),
         },
       },
       {
@@ -202,9 +257,9 @@ export const formValidationDefinition: FormDefinition = {
             controlId: 'phone',
             controlSelector: 'text-input',
             options: {
-              label: 'International phone',
+              label: translationKey('International phone'),
               type: TextInputType.Tel,
-              placeholder: '+14155552671',
+              placeholder: translationKey('+14155552671'),
             },
           },
           {
@@ -212,9 +267,9 @@ export const formValidationDefinition: FormDefinition = {
             controlId: 'usPhone',
             controlSelector: 'text-input',
             options: {
-              label: 'US phone',
+              label: translationKey('US phone'),
               type: TextInputType.Tel,
-              placeholder: '415-555-2671',
+              placeholder: translationKey('415-555-2671'),
             },
           },
         ],
@@ -224,8 +279,8 @@ export const formValidationDefinition: FormDefinition = {
         controlId: 'plan',
         controlSelector: 'dropdown',
         options: {
-          label: 'Plan',
-          choices: Object.values(ValidationPlan),
+          label: translationKey('Plan'),
+          choices: Object.values(ValidationPlan).map(choice),
         },
       },
       {
@@ -233,32 +288,51 @@ export const formValidationDefinition: FormDefinition = {
         controlId: 'confirmationCode',
         controlSelector: 'text-input',
         options: {
-          label: 'Confirmation code',
-          helpText: 'Must equal CONFIRM.',
-          placeholder: 'CONFIRM',
+          label: translationKey('Confirmation code'),
+          helpText: translationKey('Must equal CONFIRM.'),
+          placeholder: translationKey('CONFIRM'),
         },
       },
       {
         elementType: ElementType.Control,
         controlId: 'acceptTerms',
         controlSelector: 'checkbox',
-        options: { label: 'I accept the terms' },
+        options: { label: translationKey('I accept the terms') },
       },
       {
         elementType: ElementType.Control,
         controlId: 'topics',
         controlSelector: 'checkbox-group',
         options: {
-          label: 'Topics',
-          helpText: 'Select exactly two unique topics.',
-          choices: Object.values(ValidationTopic),
+          label: translationKey('Topics'),
+          helpText: translationKey('Select exactly two unique topics.'),
+          choices: Object.values(ValidationTopic).map(choice),
         },
       },
       {
         elementType: ElementType.Control,
         controlId: 'items',
         controlSelector: 'editable-table',
-        options: { caption: 'Add at least one line item.' },
+        options: {
+          caption: translationKey(
+            'Editable table columns: string, integer, decimal number, select, and boolean.',
+          ),
+          columns: [
+            tableColumn('item', 'Item'),
+            tableColumn('quantity', 'Qty'),
+            tableColumn('price', 'Price'),
+            {
+              propertyId: 'supplier',
+              label: translationKey('Supplier'),
+              choices: [
+                { value: ValidationSupplier.Acme, label: translationKey('Acme') },
+                { value: ValidationSupplier.Globex, label: translationKey('Globex') },
+                { value: ValidationSupplier.Initech, label: translationKey('Initech') },
+              ],
+            },
+            tableColumn('taxable', 'Taxable'),
+          ],
+        },
       },
     ],
   },
@@ -283,7 +357,19 @@ export const validValidationFormData: Record<string, unknown> = {
   acceptTerms: true,
   topics: [ValidationTopic.Product, ValidationTopic.Security],
   items: [
-    { item: 'Notebook', quantity: 2 },
-    { item: 'Pencil', quantity: 5 },
+    {
+      item: 'Notebook',
+      quantity: 2,
+      price: 12.5,
+      supplier: ValidationSupplier.Acme,
+      taxable: true,
+    },
+    {
+      item: 'Pencil',
+      quantity: 5,
+      price: 1.5,
+      supplier: ValidationSupplier.Globex,
+      taxable: false,
+    },
   ],
 };

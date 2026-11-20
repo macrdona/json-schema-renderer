@@ -1,3 +1,8 @@
+export {
+  AbstractKitSimpleFormControl,
+  AbstractKitFormControl,
+  KitFormControlOption,
+} from './abstract';
 export { Checkbox } from './checkbox/checkbox';
 export { CheckboxGroup } from './checkbox-group/checkbox-group';
 export { Dropdown } from './dropdown/dropdown';

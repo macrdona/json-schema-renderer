@@ -6,10 +6,10 @@
   <jsr-status-glyph class="alert-icon" [kind]="glyph()" />
   <div class="alert-body">
     @if (title()) {
-      <div class="alert-heading">{{ title() }}</div>
+      <div class="alert-heading">{{ title() | translate: languageCode() }}</div>
     }
     @if (message()) {
-      <p class="mb-0">{{ message() }}</p>
+      <p class="mb-0">{{ message() | translate: languageCode() }}</p>
     }
   </div>
 </div>

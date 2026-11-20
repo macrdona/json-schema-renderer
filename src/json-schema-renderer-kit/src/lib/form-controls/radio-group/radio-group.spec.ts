@@ -29,6 +29,16 @@ describe('RadioGroupTests', () => {
   const buildError = (type: string, translation: string): CustomValidationError =>
     new CustomValidationError(type, { type: TranslatableType.TranslationKey, translation });
 
+  const translationKey = (translation: string) => ({
+    type: TranslatableType.TranslationKey,
+    translation,
+  });
+
+  const choice = (value: string) => ({
+    value,
+    label: translationKey(value),
+  });
+
   const render = (
     config: {
       options?: Record<string, unknown>;
@@ -114,21 +124,19 @@ describe('RadioGroupTests', () => {
   });
 
   it('should render the label option as the legend when provided', () => {
-    render({ options: { label: 'Plan' } });
+    render({ options: { label: translationKey('Plan') } });
 
     expect(query('legend')?.textContent?.trim()).toBe('Plan');
   });
 
-  it('should render the default choices when no choices option is provided', () => {
+  it('should render no choices when no choices option is provided', () => {
     render();
 
-    const labels = queryAll('label').map((label) => label.textContent?.trim());
-
-    expect(labels).toEqual(['Option 1', 'Option 2']);
+    expect(queryAll('input[type="radio"]').length).toBe(0);
   });
 
   it('should render the custom choices when provided', () => {
-    render({ options: { choices: ['Free', 'Pro', 'Team'] } });
+    render({ options: { choices: [choice('Free'), choice('Pro'), choice('Team')] } });
 
     const labels = queryAll('label').map((label) => label.textContent?.trim());
 
@@ -136,14 +144,14 @@ describe('RadioGroupTests', () => {
     expect(labels).toEqual(['Free', 'Pro', 'Team']);
   });
 
-  it('should fall back to the default choices when choices are not strings', () => {
+  it('should render no choices when choices are invalid', () => {
     render({ options: { choices: [1, 2] } });
 
-    expect(queryAll('input[type="radio"]').length).toBe(2);
+    expect(queryAll('input[type="radio"]').length).toBe(0);
   });
 
   it('should give each radio an indexed id linked to its label', () => {
-    render({ options: { choices: ['Free', 'Pro'] } });
+    render({ options: { choices: [choice('Free'), choice('Pro')] } });
 
     const radios = queryAll<HTMLInputElement>('input[type="radio"]');
     const labels = queryAll<HTMLLabelElement>('label');
@@ -156,7 +164,7 @@ describe('RadioGroupTests', () => {
   });
 
   it('should give radios in the same group a unique shared native name', () => {
-    render({ options: { choices: ['Free', 'Pro'] } });
+    render({ options: { choices: [choice('Free'), choice('Pro')] } });
 
     const names = queryAll<HTMLInputElement>('input[type="radio"]').map((radio) => radio.name);
 
@@ -166,17 +174,17 @@ describe('RadioGroupTests', () => {
   });
 
   it('should isolate native radio names across component instances', () => {
-    render({ options: { choices: ['Free', 'Pro'] } });
+    render({ options: { choices: [choice('Free'), choice('Pro')] } });
     const firstName = queryAll<HTMLInputElement>('input[type="radio"]')[0].name;
 
-    render({ options: { choices: ['Free', 'Pro'] } });
+    render({ options: { choices: [choice('Free'), choice('Pro')] } });
     const secondName = queryAll<HTMLInputElement>('input[type="radio"]')[0].name;
 
     expect(firstName).not.toBe(secondName);
   });
 
   it('should reflect the form control value in the checked radio', () => {
-    render({ options: { choices: ['Free', 'Pro'] }, value: 'Pro' });
+    render({ options: { choices: [choice('Free'), choice('Pro')] }, value: 'Pro' });
 
     const checked = queryAll<HTMLInputElement>('input[type="radio"]').map((radio) => radio.checked);
 
@@ -184,7 +192,7 @@ describe('RadioGroupTests', () => {
   });
 
   it('should write radio selection through the form data api', () => {
-    render({ options: { choices: ['Free', 'Pro'] } });
+    render({ options: { choices: [choice('Free'), choice('Pro')] } });
     const radio = queryAll<HTMLInputElement>('input[type="radio"]')[1];
 
     radio.checked = true;
@@ -194,18 +202,26 @@ describe('RadioGroupTests', () => {
     expect(formDataApi.updateValue).toHaveBeenCalledWith(controlId, 'Pro');
   });
 
+  it('should mark the control as untouched on focus', () => {
+    render({ options: { choices: [choice('Free'), choice('Pro')] } });
+    const radio = queryAll<HTMLInputElement>('input[type="radio"]')[0];
+
+    radio.dispatchEvent(new Event('focus'));
+
+    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(controlId);
+  });
+
   it('should mark the control as touched on blur', () => {
-    render({ options: { choices: ['Free', 'Pro'] } });
+    render({ options: { choices: [choice('Free'), choice('Pro')] } });
     const radio = queryAll<HTMLInputElement>('input[type="radio"]')[0];
 
     radio.dispatchEvent(new Event('blur'));
 
-    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(controlId);
     expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
   });
 
   it('should render the help text when provided', () => {
-    render({ options: { helpText: 'Pick a plan' } });
+    render({ options: { helpText: translationKey('Pick a plan') } });
 
     expect(query(`#${controlId}-help`)?.textContent?.trim()).toBe('Pick a plan');
   });
@@ -225,7 +241,10 @@ describe('RadioGroupTests', () => {
   });
 
   it('should flag every radio as invalid when the control is invalid', () => {
-    render({ errors: [buildError('required', 'Choose a plan.')] });
+    render({
+      options: { choices: [choice('Free'), choice('Pro')] },
+      errors: [buildError('required', 'Choose a plan.')],
+    });
 
     const radios = queryAll<HTMLInputElement>('input[type="radio"]');
 
@@ -234,7 +253,10 @@ describe('RadioGroupTests', () => {
   });
 
   it('should render a single error container after the last choice', () => {
-    render({ errors: [buildError('required', 'Choose a plan.')] });
+    render({
+      options: { choices: [choice('Free'), choice('Pro')] },
+      errors: [buildError('required', 'Choose a plan.')],
+    });
 
     const errors = queryAll(`#${controlId}-error`);
     const lastChoice = queryAll('.form-check').at(-1);
@@ -246,6 +268,7 @@ describe('RadioGroupTests', () => {
 
   it('should render every error message', () => {
     render({
+      options: { choices: [choice('Free'), choice('Pro')] },
       errors: [buildError('required', 'Choose a plan.'), buildError('enum', 'Not allowed.')],
     });
 
@@ -260,12 +283,14 @@ describe('RadioGroupTests', () => {
     events$.next({ type: FormControlEventType.FormSubmit });
     fixture.detectChanges();
 
-    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(controlId);
     expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
   });
 
   it('should remove the errors when the control becomes valid', () => {
-    render({ errors: [buildError('required', 'Choose a plan.')] });
+    render({
+      options: { choices: [choice('Free'), choice('Pro')] },
+      errors: [buildError('required', 'Choose a plan.')],
+    });
 
     formDataApi.isInvalid.mockReturnValue(false);
     formDataApi.getErrors.mockReturnValue([]);
@@ -278,14 +303,21 @@ describe('RadioGroupTests', () => {
 
   test.each([
     { helpText: undefined, invalid: false, expected: null },
-    { helpText: 'Help', invalid: false, expected: `${controlId}-help` },
+    { helpText: translationKey('Help'), invalid: false, expected: `${controlId}-help` },
     { helpText: undefined, invalid: true, expected: `${controlId}-error` },
-    { helpText: 'Help', invalid: true, expected: `${controlId}-help ${controlId}-error` },
+    {
+      helpText: translationKey('Help'),
+      invalid: true,
+      expected: `${controlId}-help ${controlId}-error`,
+    },
   ])(
     'should set aria-describedby on the fieldset to $expected when helpText is $helpText and invalid is $invalid',
     ({ helpText, invalid, expected }) => {
       render({
-        options: helpText ? { helpText } : undefined,
+        options: {
+          choices: [choice('Free'), choice('Pro')],
+          ...(helpText ? { helpText } : {}),
+        },
         errors: invalid ? [buildError('required', 'Choose a plan.')] : undefined,
       });
 
@@ -294,7 +326,7 @@ describe('RadioGroupTests', () => {
   );
 
   it('should validate the element options against the options schema', () => {
-    const options = { label: 'Plan' };
+    const options = { label: translationKey('Plan') };
 
     render({ options });
 

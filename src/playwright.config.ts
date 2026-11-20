@@ -12,10 +12,12 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   webServer: {
-    command: 'npm run start -- --host 127.0.0.1 --port 4200',
+    command: process.env['CI']
+      ? 'npm run start:prod'
+      : 'npm run start -- --host 127.0.0.1 --port 4200',
     url: 'http://127.0.0.1:4200',
     reuseExistingServer: !process.env['CI'],
-    timeout: 120_000,
+    timeout: 180_000,
   },
   projects: [
     {

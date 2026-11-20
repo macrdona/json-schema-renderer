@@ -50,9 +50,9 @@ jobs:
         working-directory: src
         run: npm ci
 
-      - name: Build libraries and application
+      - name: Build libraries and application (production)
         working-directory: src
-        run: npm run build
+        run: npm run build:prod
 
   unit-tests:
     name: Unit Tests

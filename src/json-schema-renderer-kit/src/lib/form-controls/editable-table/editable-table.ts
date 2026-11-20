@@ -1,38 +1,39 @@
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  signal,
-  untracked,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  AbstractCustomFormControl,
   CustomValidationError,
-  FormControlEventType,
   JsonSchema,
   JsonSchemaType,
   TranslatePipe,
+  type Translatable,
 } from '@macrdona/json-schema-renderer-core';
-import { readString } from '../../shared';
-
-const ItemProperty = {
-  Item: 'item',
-  Quantity: 'quantity',
-} as const;
-
-type ItemProperty = (typeof ItemProperty)[keyof typeof ItemProperty];
-
-const EmptyRow = {
-  [ItemProperty.Item]: '',
-  [ItemProperty.Quantity]: 1,
-} as const;
+import {
+  readOptionalTranslatable,
+  readTableColumnOptions,
+  readTranslatable,
+  TableColumnOptionSchema,
+  TranslatableOptionSchema,
+  type KitChoice,
+} from '../../shared';
+import { AbstractKitFormControl, KitFormControlOption } from '../abstract';
+import { TextInputType } from '../text-input/text-input-type';
+import {
+  createEmptyRow,
+  EditableTableColumnKind,
+  resolveEditableTableColumns,
+  type EditableTableColumn,
+} from './editable-table-column';
 
 const PropertyPathSeparator = '.';
 const EmptyString = '';
-const CellBlurred = true;
-const CellFocused = false;
+const ActionsLabel = 'Actions';
+const RemoveRowLabel = 'Remove row';
+const DefaultAddRowLabel = 'Add row';
+const EmptyOptionLabel = 'No Selection';
+const NumberColumnWidth = '9.5rem';
+const CheckboxColumnWidth = '4rem';
+const MIN_COLUMNS = 1;
+
+type ActiveCell = { rowIndex: number; propertyId: string; edited: boolean };
 
 type CellView = {
   invalid: boolean;
@@ -44,18 +45,23 @@ const EmptyCellView: CellView = {
   errors: [],
 };
 
-type CellStates = Readonly<Record<ItemProperty, CellView>>;
-
-const EmptyCellStates: CellStates = {
-  [ItemProperty.Item]: EmptyCellView,
-  [ItemProperty.Quantity]: EmptyCellView,
+type ColumnCellView = {
+  propertyId: string;
+  label: Translatable;
+  kind: EditableTableColumn['kind'];
+  inputType: TextInputType;
+  step: string | null;
+  choices: readonly KitChoice[];
+  required: boolean;
+  inputId: string;
+  value: string;
+  checked: boolean;
+  invalid: boolean;
+  errors: CustomValidationError[];
 };
 
-type CellBlurredStates = Readonly<Record<ItemProperty, boolean>>;
-
-const EmptyCellBlurredStates: CellBlurredStates = {
-  [ItemProperty.Item]: CellBlurred,
-  [ItemProperty.Quantity]: CellBlurred,
+type RowView = {
+  cells: readonly ColumnCellView[];
 };
 
 @Component({
@@ -65,335 +71,245 @@ const EmptyCellBlurredStates: CellBlurredStates = {
   styleUrl: './editable-table.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class EditableTable extends AbstractCustomFormControl {
+export class EditableTable extends AbstractKitFormControl {
   static readonly controlSelector = 'editable-table';
 
   readonly optionsSchema: JsonSchema = {
     type: JsonSchemaType.Object,
+    required: [KitFormControlOption.Columns],
     properties: {
-      caption: { type: JsonSchemaType.String },
+      columns: {
+        type: JsonSchemaType.Array,
+        minItems: MIN_COLUMNS,
+        items: TableColumnOptionSchema,
+      },
     },
+    allOf: [
+      {
+        properties: {
+          caption: TranslatableOptionSchema,
+          addRowLabel: TranslatableOptionSchema,
+        },
+      },
+    ],
   };
 
-  protected readonly ItemProperty = ItemProperty;
+  protected readonly ActionsLabel = ActionsLabel;
+  protected readonly RemoveRowLabel = RemoveRowLabel;
+  protected readonly EmptyOptionLabel = EmptyOptionLabel;
+  protected readonly EditableTableColumnKind = EditableTableColumnKind;
 
-  protected readonly tableId = computed(() => this.uiElement().controlId);
-  protected readonly errorId = computed(() => `${this.tableId()}-error`);
   protected readonly caption = computed(() =>
-    readString(this.uiElement().options, 'caption', 'Sample rows. Edit any cell.'),
+    readOptionalTranslatable(this.uiElement().options, KitFormControlOption.Caption),
   );
-  protected readonly isControlDisabled = computed(() => {
-    this.controlSynced();
-    return this.formDataApi.isDisabled(this.uiElement().controlId);
-  });
+  protected readonly addRowLabel = computed(() =>
+    readTranslatable(
+      this.uiElement().options,
+      KitFormControlOption.AddRowLabel,
+      DefaultAddRowLabel,
+    ),
+  );
+  protected readonly columns = computed(() =>
+    resolveEditableTableColumns(
+      this.schemaApi.getPropertySchema(this.controlId()),
+      this.schemaApi.getDataSchema(),
+      readTableColumnOptions(this.uiElement().options, KitFormControlOption.Columns),
+    ),
+  );
+  protected readonly columnCount = computed(() => this.columns().length + 1);
   protected readonly rows = computed(() => {
     const value = this.controlValue();
     return Array.isArray(value) ? value : [];
   });
-  private readonly cellViews = signal<readonly CellStates[]>([]);
-  private readonly cellBlurred = signal<readonly CellBlurredStates[]>([]);
-  private rowSnapshot: unknown[] = [];
-  protected readonly rowViews = computed(() => {
+  private readonly activeCell = signal<ActiveCell | null>(null);
+  protected readonly rowViews = computed((): readonly RowView[] => {
     this.controlSynced();
-    const views = this.cellViews();
-    const showTouchedCells =
-      this.formDataApi.isTouched(this.uiElement().controlId) && this.areAllCellsTouched();
-    return this.rows().map((row, index) => {
+    const active = this.activeCell();
+    const columns = this.columns();
+    return this.rows().map((row, rowIndex) => {
       const record = this.isPlainObject(row) ? row : {};
-      const cellState = views[index] ?? EmptyCellStates;
       return {
-        itemValue: this.displayValue(record[ItemProperty.Item]),
-        quantityValue: this.displayValue(record[ItemProperty.Quantity]),
-        item: this.resolveCellView(
-          index,
-          ItemProperty.Item,
-          cellState[ItemProperty.Item],
-          showTouchedCells,
-        ),
-        quantity: this.resolveCellView(
-          index,
-          ItemProperty.Quantity,
-          cellState[ItemProperty.Quantity],
-          showTouchedCells,
-        ),
+        cells: columns.map((column) => {
+          const value = record[column.propertyId];
+          return {
+            propertyId: column.propertyId,
+            label: column.label,
+            kind: column.kind,
+            inputType: column.inputType,
+            step: column.step,
+            choices: column.choices,
+            required: column.required,
+            inputId: this.cellInputId(rowIndex, column.propertyId),
+            value: this.displayValue(value),
+            checked: value === true,
+            ...this.cellView(rowIndex, column.propertyId, active),
+          };
+        }),
       };
     });
   });
-  private readonly areAllCellsBlurred = computed(() =>
-    this.cellBlurredStates().every(
-      (row) => row[ItemProperty.Item] === CellBlurred && row[ItemProperty.Quantity] === CellBlurred,
-    ),
-  );
   protected readonly tableErrors = computed(() => {
     this.controlSynced();
-    return this.resolveTableErrors();
+    const show = this.activeCell() === null && this.formDataApi.isTouched(this.controlId());
+    return show ? this.controlErrors() : [];
   });
   protected readonly isTableInvalid = computed(() => this.tableErrors().length > 0);
 
-  constructor() {
-    super();
-    this.controlEvents$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
-      if (event.type === FormControlEventType.ValueChange) {
-        this.reconcileCellState(this.rows());
-      }
-
-      if (event.type !== FormControlEventType.FormSubmit) {
-        return;
-      }
-
-      this.markControlsTouchedOnSubmit();
-    });
-
-    effect(() => {
-      const currentRows = this.rows();
-      untracked(() => this.reconcileCellState(currentRows));
-    });
+  protected override onFormSubmit(): void {
+    this.touchAll();
   }
 
   protected addRow(): void {
-    const controlId = this.uiElement().controlId;
+    const controlId = this.controlId();
     this.formDataApi.markAsDirty(controlId);
-    this.formDataApi.addArrayValue(controlId, { ...EmptyRow });
+    this.formDataApi.addArrayValue(controlId, createEmptyRow(this.columns()));
     this.syncTableTouched();
   }
 
   protected removeRow(index: number): void {
-    const controlId = this.uiElement().controlId;
+    const controlId = this.controlId();
     this.formDataApi.markAsDirty(controlId);
     this.formDataApi.removeArrayValue(controlId, index);
     this.syncTableTouched();
   }
 
-  protected onCellInput(rowIndex: number, property: ItemProperty, event: Event): void {
+  protected onCellInput(rowIndex: number, propertyId: string, event: Event): void {
     const input = event.target as HTMLInputElement;
-    const controlId = this.cellControlId(rowIndex, property);
-    if (input.value.length === 0) {
-      this.markCellDirty(controlId);
-      this.formDataApi.clearValue(controlId);
-      this.clearCellView(rowIndex, property);
+    const column = this.columns().find((entry) => entry.propertyId === propertyId);
+    if (
+      column === undefined ||
+      column.kind === EditableTableColumnKind.Checkbox ||
+      column.kind === EditableTableColumnKind.Select
+    ) {
       return;
     }
 
-    const value = property === ItemProperty.Quantity ? input.valueAsNumber : input.value;
-    if (property === ItemProperty.Quantity && !Number.isFinite(value)) {
+    const isEmpty = input.value === EmptyString;
+    const isNumber = column.kind === EditableTableColumnKind.Number;
+    if (isNumber && !isEmpty && !Number.isFinite(input.valueAsNumber)) {
       return;
     }
 
-    this.markCellDirty(controlId);
-    this.formDataApi.updateValue(controlId, value);
-    this.clearCellView(rowIndex, property);
-  }
-
-  private markCellDirty(controlId: string): void {
+    const controlId = this.cellControlId(rowIndex, propertyId);
     this.formDataApi.markAsDirty(controlId);
-  }
-
-  private markControlsTouchedOnSubmit(): void {
-    for (let rowIndex = 0; rowIndex < this.rows().length; rowIndex++) {
-      for (const property of [ItemProperty.Item, ItemProperty.Quantity]) {
-        const controlId = this.cellControlId(rowIndex, property);
-        if (!this.formDataApi.hasControl(controlId)) {
-          continue;
-        }
-
-        this.formDataApi.markAsUntouched(controlId, true);
-        this.formDataApi.markAsTouched(controlId, true);
-        this.writeCellView(rowIndex, property);
-      }
+    if (isEmpty) {
+      this.formDataApi.clearValue(controlId);
+    } else {
+      this.formDataApi.updateValue(controlId, isNumber ? input.valueAsNumber : input.value);
     }
 
-    const controlId = this.uiElement().controlId;
-    this.formDataApi.markAsUntouched(controlId, true);
-    this.formDataApi.markAsTouched(controlId, true);
+    this.activeCell.update((cell) => (cell === null ? null : { ...cell, edited: true }));
   }
 
-  protected onCellFocus(rowIndex: number, property: ItemProperty): void {
-    this.setCellBlurred(rowIndex, property, CellFocused);
+  protected onCheckboxChange(rowIndex: number, propertyId: string, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const controlId = this.cellControlId(rowIndex, propertyId);
+    this.formDataApi.markAsDirty(controlId);
+    this.formDataApi.updateValue(controlId, input.checked);
+    this.activeCell.update((cell) => (cell === null ? null : { ...cell, edited: true }));
   }
 
-  protected onCellBlur(rowIndex: number, property: ItemProperty): void {
-    const controlId = this.cellControlId(rowIndex, property);
-    if (this.formDataApi.hasControl(controlId)) {
-      this.formDataApi.markAsUntouched(controlId, true);
-      this.formDataApi.markAsTouched(controlId, true);
-      this.writeCellView(rowIndex, property);
+  protected onSelectChange(rowIndex: number, propertyId: string, event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const controlId = this.cellControlId(rowIndex, propertyId);
+    this.formDataApi.markAsDirty(controlId);
+    if (select.value.length === 0) {
+      this.formDataApi.clearValue(controlId);
+    } else {
+      this.formDataApi.updateValue(controlId, select.value);
     }
 
-    this.setCellBlurred(rowIndex, property, CellBlurred);
+    this.activeCell.update((cell) => (cell === null ? null : { ...cell, edited: true }));
+  }
+
+  protected columnWidth(column: EditableTableColumn): string | null {
+    if (column.kind === EditableTableColumnKind.Number) {
+      return NumberColumnWidth;
+    }
+
+    if (column.kind === EditableTableColumnKind.Checkbox) {
+      return CheckboxColumnWidth;
+    }
+
+    return null;
+  }
+
+  protected onCellFocus(rowIndex: number, propertyId: string): void {
+    this.untouch(this.cellControlId(rowIndex, propertyId));
+    this.activeCell.set({ rowIndex, propertyId, edited: false });
+  }
+
+  protected onCellBlur(rowIndex: number, propertyId: string): void {
+    this.touch(this.cellControlId(rowIndex, propertyId));
+    this.activeCell.set(null);
     this.syncTableTouched();
   }
 
-  private resolveTableErrors(): CustomValidationError[] {
-    if (!this.areAllCellsBlurred()) {
-      return [];
+  private touchAll(): void {
+    const columns = this.columns();
+    for (let rowIndex = 0; rowIndex < this.rows().length; rowIndex++) {
+      for (const column of columns) {
+        this.touch(this.cellControlId(rowIndex, column.propertyId));
+      }
     }
 
-    const controlId = this.uiElement().controlId;
-    if (!this.formDataApi.isTouched(controlId)) {
-      return [];
+    this.touch(this.controlId());
+    this.activeCell.update((cell) => (cell === null ? null : { ...cell, edited: false }));
+  }
+
+  private touch(controlId: string): void {
+    if (!this.formDataApi.hasControl(controlId)) {
+      return;
     }
 
-    return this.controlErrors();
+    this.markControlTouched(controlId, true);
+  }
+
+  private untouch(controlId: string): void {
+    if (!this.formDataApi.hasControl(controlId)) {
+      return;
+    }
+
+    this.markControlUntouched(controlId, true);
   }
 
   private syncTableTouched(): void {
-    if (!this.areAllCellsBlurred()) {
+    if (this.activeCell() !== null) {
       return;
     }
 
-    this.formDataApi.markAsTouched(this.uiElement().controlId, true);
+    this.formDataApi.markAsTouched(this.controlId(), true);
   }
 
-  private reconcileCellState(currentRows: unknown[]): void {
-    const previous = this.rowSnapshot;
-    if (previous.length === currentRows.length) {
-      this.rowSnapshot = currentRows.slice();
-      return;
-    }
-
-    if (currentRows.length === 0) {
-      this.cellViews.set([]);
-      this.cellBlurred.set([]);
-      this.rowSnapshot = [];
-      return;
-    }
-
-    if (currentRows.length > previous.length) {
-      this.rowSnapshot = currentRows.slice();
-      return;
-    }
-
-    const keptIndices = this.matchKeptRowIndices(previous, currentRows);
-    this.cellViews.update((views) => keptIndices.map((index) => views[index] ?? EmptyCellStates));
-    this.cellBlurred.update((states) =>
-      keptIndices.map((index) => states[index] ?? EmptyCellBlurredStates),
-    );
-    this.rowSnapshot = currentRows.slice();
-  }
-
-  private matchKeptRowIndices(previous: unknown[], current: unknown[]): number[] {
-    const kept: number[] = [];
-    let previousIndex = 0;
-    for (const row of current) {
-      while (previousIndex < previous.length && !this.areRowsEqual(previous[previousIndex], row)) {
-        previousIndex += 1;
-      }
-
-      if (previousIndex >= previous.length) {
-        break;
-      }
-
-      kept.push(previousIndex);
-      previousIndex += 1;
-    }
-
-    return kept;
-  }
-
-  private areRowsEqual(left: unknown, right: unknown): boolean {
-    if (left === right) {
-      return true;
-    }
-
-    if (!this.isPlainObject(left) || !this.isPlainObject(right)) {
-      return left === right;
-    }
-
-    return (
-      left[ItemProperty.Item] === right[ItemProperty.Item] &&
-      left[ItemProperty.Quantity] === right[ItemProperty.Quantity]
-    );
-  }
-
-  private cellBlurredStates(): CellBlurredStates[] {
-    const count = this.rows().length;
-    const current = this.cellBlurred();
-    return Array.from(
-      { length: count },
-      (_, index) => current[index] ?? { ...EmptyCellBlurredStates },
-    );
-  }
-
-  private setCellBlurred(rowIndex: number, property: ItemProperty, blurred: boolean): void {
-    this.cellBlurred.set(
-      this.cellBlurredStates().map((row, index) =>
-        index === rowIndex ? { ...row, [property]: blurred } : row,
-      ),
-    );
-  }
-
-  private clearCellView(rowIndex: number, property: ItemProperty): void {
-    this.patchCellView(rowIndex, property, EmptyCellView);
-  }
-
-  private areAllCellsTouched(): boolean {
-    return this.rows().every(
-      (_, rowIndex) =>
-        this.isCellTouched(rowIndex, ItemProperty.Item) &&
-        this.isCellTouched(rowIndex, ItemProperty.Quantity),
-    );
-  }
-
-  private isCellTouched(rowIndex: number, property: ItemProperty): boolean {
-    const controlId = this.cellControlId(rowIndex, property);
-    return this.formDataApi.hasControl(controlId) && this.formDataApi.isTouched(controlId);
-  }
-
-  private isCellBlurred(rowIndex: number, property: ItemProperty): boolean {
-    return this.cellBlurredStates()[rowIndex][property] === CellBlurred;
-  }
-
-  private resolveCellView(
-    rowIndex: number,
-    property: ItemProperty,
-    cached: CellView,
-    showTouchedCells: boolean,
-  ): CellView {
-    if (showTouchedCells && this.isCellBlurred(rowIndex, property)) {
-      return this.readCellView(rowIndex, property);
-    }
-
-    return cached;
-  }
-
-  private writeCellView(rowIndex: number, property: ItemProperty): void {
-    this.patchCellView(rowIndex, property, this.readCellView(rowIndex, property));
-  }
-
-  private patchCellView(rowIndex: number, property: ItemProperty, view: CellView): void {
-    this.cellViews.update((views) => {
-      const next = views.map((row) => ({ ...row }));
-      while (next.length <= rowIndex) {
-        next.push({ ...EmptyCellStates });
-      }
-
-      next[rowIndex] = {
-        ...next[rowIndex],
-        [property]: view,
-      };
-      return next;
-    });
-  }
-
-  private readCellView(rowIndex: number, property: ItemProperty): CellView {
-    const controlId = this.cellControlId(rowIndex, property);
-    if (!this.formDataApi.hasControl(controlId) || !this.formDataApi.isTouched(controlId)) {
+  private cellView(rowIndex: number, propertyId: string, active: ActiveCell | null): CellView {
+    const controlId = this.cellControlId(rowIndex, propertyId);
+    const editing =
+      active !== null &&
+      active.edited &&
+      active.rowIndex === rowIndex &&
+      active.propertyId === propertyId;
+    if (
+      editing ||
+      !this.formDataApi.hasControl(controlId) ||
+      !this.formDataApi.isTouched(controlId)
+    ) {
       return EmptyCellView;
     }
 
     const errors = this.formDataApi.getErrors(controlId);
-    return {
-      invalid: errors.length > 0,
-      errors,
-    };
+    return { invalid: errors.length > 0, errors };
   }
 
   private displayValue(value: unknown): string {
     return value === null || value === undefined ? EmptyString : String(value);
   }
 
-  private cellControlId(rowIndex: number, property: ItemProperty): string {
-    return `${this.uiElement().controlId}${PropertyPathSeparator}${rowIndex}${PropertyPathSeparator}${property}`;
+  private cellInputId(rowIndex: number, propertyId: string): string {
+    return `${this.controlId()}-${propertyId}-${rowIndex}`;
+  }
+
+  private cellControlId(rowIndex: number, propertyId: string): string {
+    return `${this.controlId()}${PropertyPathSeparator}${rowIndex}${PropertyPathSeparator}${propertyId}`;
   }
 
   private isPlainObject(value: unknown): value is Record<string, unknown> {

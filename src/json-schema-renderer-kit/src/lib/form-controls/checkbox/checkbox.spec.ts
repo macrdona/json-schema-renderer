@@ -29,6 +29,11 @@ describe('CheckboxTests', () => {
   const buildError = (type: string, translation: string): CustomValidationError =>
     new CustomValidationError(type, { type: TranslatableType.TranslationKey, translation });
 
+  const translationKey = (translation: string) => ({
+    type: TranslatableType.TranslationKey,
+    translation,
+  });
+
   const render = (
     config: {
       options?: Record<string, unknown>;
@@ -121,7 +126,7 @@ describe('CheckboxTests', () => {
   });
 
   it('should render the label option when provided', () => {
-    render({ options: { label: 'I agree' } });
+    render({ options: { label: translationKey('I agree') } });
 
     expect(query('label')?.textContent?.trim()).toBe('I agree');
   });
@@ -146,18 +151,26 @@ describe('CheckboxTests', () => {
     expect(formDataApi.updateValue).toHaveBeenCalledWith(controlId, true);
   });
 
+  it('should mark the control as untouched on focus', () => {
+    render();
+    const input = query<HTMLInputElement>('input') as HTMLInputElement;
+
+    input.dispatchEvent(new Event('focus'));
+
+    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(controlId);
+  });
+
   it('should mark the control as touched on blur', () => {
     render();
     const input = query<HTMLInputElement>('input') as HTMLInputElement;
 
     input.dispatchEvent(new Event('blur'));
 
-    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(controlId);
     expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
   });
 
   it('should render the help text when provided', () => {
-    render({ options: { helpText: 'Required to continue' } });
+    render({ options: { helpText: translationKey('Required to continue') } });
 
     expect(query(`#${controlId}-help`)?.textContent?.trim()).toBe('Required to continue');
   });
@@ -214,7 +227,6 @@ describe('CheckboxTests', () => {
     events$.next({ type: FormControlEventType.FormSubmit });
     fixture.detectChanges();
 
-    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(controlId);
     expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
   });
 
@@ -256,9 +268,13 @@ describe('CheckboxTests', () => {
 
   test.each([
     { helpText: undefined, invalid: false, expected: null },
-    { helpText: 'Help', invalid: false, expected: `${controlId}-help` },
+    { helpText: translationKey('Help'), invalid: false, expected: `${controlId}-help` },
     { helpText: undefined, invalid: true, expected: `${controlId}-error` },
-    { helpText: 'Help', invalid: true, expected: `${controlId}-help ${controlId}-error` },
+    {
+      helpText: translationKey('Help'),
+      invalid: true,
+      expected: `${controlId}-help ${controlId}-error`,
+    },
   ])(
     'should set aria-describedby to $expected when helpText is $helpText and invalid is $invalid',
     ({ helpText, invalid, expected }) => {
@@ -272,7 +288,7 @@ describe('CheckboxTests', () => {
   );
 
   it('should validate the element options against the options schema', () => {
-    const options = { label: 'I agree' };
+    const options = { label: translationKey('I agree') };
 
     render({ options });
 

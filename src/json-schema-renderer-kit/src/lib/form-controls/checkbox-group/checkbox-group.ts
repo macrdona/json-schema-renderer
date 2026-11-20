@@ -1,18 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import { JsonSchema, JsonSchemaType, TranslatePipe } from '@macrdona/json-schema-renderer-core';
 import {
-  AbstractCustomFormControl,
-  CustomValidationError,
-  FormControlEventType,
-  JsonSchema,
-  JsonSchemaType,
-  TranslatePipe,
-} from '@macrdona/json-schema-renderer-core';
-import { readOptionalString, readString, readStringArray } from '../../shared';
+  ChoiceOptionSchema,
+  readChoiceArray,
+  TranslatableOptionSchema,
+  type KitChoice,
+} from '../../shared';
+import { AbstractKitSimpleFormControl, KitFormControlOption } from '../abstract';
 
-const DEFAULT_CHOICES: readonly string[] = ['Option 1', 'Option 2'];
-const CheckboxBlurred = true;
-const CheckboxFocused = false;
+const EMPTY_CHOICES: readonly KitChoice[] = [];
+const MIN_CHOICES = 1;
 
 @Component({
   selector: 'jsr-checkbox-group',
@@ -21,36 +18,32 @@ const CheckboxFocused = false;
   styleUrl: './checkbox-group.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class CheckboxGroup extends AbstractCustomFormControl {
+export class CheckboxGroup extends AbstractKitSimpleFormControl {
   static readonly controlSelector = 'checkbox-group';
-
-  private readonly checkboxBlurred = signal<boolean[]>([]);
 
   readonly optionsSchema: JsonSchema = {
     type: JsonSchemaType.Object,
+    required: [KitFormControlOption.Choices],
     properties: {
-      label: { type: JsonSchemaType.String },
-      helpText: { type: JsonSchemaType.String },
-      choices: { type: JsonSchemaType.Array, items: { type: JsonSchemaType.String } },
+      choices: {
+        type: JsonSchemaType.Array,
+        minItems: MIN_CHOICES,
+        items: ChoiceOptionSchema,
+      },
     },
+    allOf: [
+      {
+        properties: {
+          label: TranslatableOptionSchema,
+          helpText: TranslatableOptionSchema,
+        },
+      },
+    ],
   };
 
-  protected readonly groupId = computed(() => this.uiElement().controlId);
-  protected readonly helpId = computed(() => `${this.groupId()}-help`);
-  protected readonly errorId = computed(() => `${this.groupId()}-error`);
-  protected readonly label = computed(() =>
-    readString(this.uiElement().options, 'label', this.uiElement().controlId),
-  );
-  protected readonly helpText = computed(() =>
-    readOptionalString(this.uiElement().options, 'helpText'),
-  );
   protected readonly choices = computed(() =>
-    readStringArray(this.uiElement().options, 'choices', DEFAULT_CHOICES),
+    readChoiceArray(this.uiElement().options, KitFormControlOption.Choices, EMPTY_CHOICES),
   );
-  protected readonly isControlDisabled = computed(() => {
-    this.controlSynced();
-    return this.formDataApi.isDisabled(this.uiElement().controlId);
-  });
   protected readonly selected = computed(() => {
     const value = this.controlValue();
     if (!Array.isArray(value)) {
@@ -59,101 +52,31 @@ export class CheckboxGroup extends AbstractCustomFormControl {
 
     return value.filter((entry): entry is string => typeof entry === 'string');
   });
-  private readonly areAllCheckboxesBlurred = computed(() =>
-    this.blurredStates().every((blurred) => blurred),
-  );
-  protected readonly groupErrors = computed(() => {
-    this.controlSynced();
-    return this.resolveGroupErrors();
-  });
-  protected readonly isGroupInvalid = computed(() => this.groupErrors().length > 0);
-  protected readonly describedBy = computed(() => {
-    const ids: string[] = [];
-    if (this.helpText()) {
-      ids.push(this.helpId());
-    }
-    if (this.isGroupInvalid()) {
-      ids.push(this.errorId());
-    }
-    return ids.length > 0 ? ids.join(' ') : null;
-  });
-
-  constructor() {
-    super();
-    this.controlEvents$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
-      if (event.type !== FormControlEventType.FormSubmit) {
-        return;
-      }
-
-      const controlId = this.uiElement().controlId;
-      this.formDataApi.markAsUntouched(controlId);
-      this.formDataApi.markAsTouched(controlId);
-    });
-  }
 
   protected isSelected(choice: string): boolean {
     return this.selected().includes(choice);
   }
 
-  private arrayValues(): unknown[] {
-    const value = this.controlValue();
-    return Array.isArray(value) ? value : [];
-  }
-
   protected onChange(choice: string, event: Event): void {
     const checked = (event.target as HTMLInputElement).checked;
-    const controlId = this.uiElement().controlId;
+    const controlId = this.controlId();
     this.formDataApi.markAsDirty(controlId);
 
     if (checked) {
       if (!this.isSelected(choice)) {
         this.formDataApi.addArrayValue(controlId, choice);
       }
-    } else {
-      const index = this.arrayValues().indexOf(choice);
-      if (index >= 0) {
-        this.formDataApi.removeArrayValue(controlId, index);
-      }
-    }
-  }
-
-  protected onFocus(index: number): void {
-    this.setCheckboxBlurred(index, CheckboxFocused);
-  }
-
-  protected onBlur(index: number): void {
-    this.setCheckboxBlurred(index, CheckboxBlurred);
-    if (!this.areAllCheckboxesBlurred()) {
       return;
     }
 
-    const controlId = this.uiElement().controlId;
-    this.formDataApi.markAsUntouched(controlId);
-    this.formDataApi.markAsTouched(controlId);
-  }
-
-  private resolveGroupErrors(): CustomValidationError[] {
-    if (!this.areAllCheckboxesBlurred()) {
-      return [];
+    const index = this.arrayValues().indexOf(choice);
+    if (index >= 0) {
+      this.formDataApi.removeArrayValue(controlId, index);
     }
-
-    const controlId = this.uiElement().controlId;
-    if (!this.formDataApi.isTouched(controlId)) {
-      return [];
-    }
-
-    return this.controlErrors();
   }
 
-  private blurredStates(): boolean[] {
-    const count = this.choices().length;
-    const current = this.checkboxBlurred();
-    return Array.from({ length: count }, (_, index) => current[index] ?? CheckboxBlurred);
-  }
-
-  private setCheckboxBlurred(index: number, blurred: boolean): void {
-    this.checkboxBlurred.set(
-      this.blurredStates().map((entry, entryIndex) => (entryIndex === index ? blurred : entry)),
-    );
+  private arrayValues(): unknown[] {
+    const value = this.controlValue();
+    return Array.isArray(value) ? value : [];
   }
 }

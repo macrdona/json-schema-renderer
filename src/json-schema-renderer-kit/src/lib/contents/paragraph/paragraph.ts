@@ -3,11 +3,15 @@ import {
   AbstractCustomContent,
   JsonSchema,
   JsonSchemaType,
+  TranslatePipe,
 } from '@macrdona/json-schema-renderer-core';
-import { readString } from '../../shared';
+import { readOptionalTranslatable, TranslatableOptionSchema } from '../../shared';
+
+const TextOption = 'text';
 
 @Component({
   selector: 'jsr-paragraph',
+  imports: [TranslatePipe],
   templateUrl: './paragraph.html',
   styleUrl: './paragraph.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -17,12 +21,17 @@ export class Paragraph extends AbstractCustomContent {
 
   readonly optionsSchema: JsonSchema = {
     type: JsonSchemaType.Object,
-    properties: {
-      text: { type: JsonSchemaType.String },
-    },
+    required: [TextOption],
+    allOf: [
+      {
+        properties: {
+          text: TranslatableOptionSchema,
+        },
+      },
+    ],
   };
 
   protected readonly text = computed(() =>
-    readString(this.uiElement().options, 'text', 'Paragraph text.'),
+    readOptionalTranslatable(this.uiElement().options, TextOption),
   );
 }

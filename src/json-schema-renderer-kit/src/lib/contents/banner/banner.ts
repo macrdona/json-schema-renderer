@@ -3,8 +3,15 @@ import {
   AbstractCustomContent,
   JsonSchema,
   JsonSchemaType,
+  TranslatePipe,
 } from '@macrdona/json-schema-renderer-core';
-import { readEnum, readOptionalString, readString, StatusGlyph, StatusKind } from '../../shared';
+import {
+  readEnum,
+  readOptionalTranslatable,
+  StatusGlyph,
+  StatusKind,
+  TranslatableOptionSchema,
+} from '../../shared';
 
 export const BannerVariant = {
   Info: 'info',
@@ -24,6 +31,9 @@ const GLYPH_BY_VARIANT: Record<BannerVariant, StatusKind> = {
   [BannerVariant.Danger]: StatusKind.Error,
 };
 
+const VariantOption = 'variant';
+const TitleOption = 'title';
+const MessageOption = 'message';
 const ALERT_ROLE = 'alert';
 const STATUS_ROLE = 'status';
 
@@ -32,22 +42,29 @@ const STATUS_ROLE = 'status';
   templateUrl: './banner.html',
   styleUrl: './banner.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [StatusGlyph],
+  imports: [StatusGlyph, TranslatePipe],
 })
 export class Banner extends AbstractCustomContent {
   static readonly contentSelector = 'banner';
 
   readonly optionsSchema: JsonSchema = {
     type: JsonSchemaType.Object,
+    required: [TitleOption, MessageOption],
     properties: {
       variant: { type: JsonSchemaType.String, enum: [...VARIANTS] },
-      title: { type: JsonSchemaType.String },
-      message: { type: JsonSchemaType.String },
     },
+    allOf: [
+      {
+        properties: {
+          title: TranslatableOptionSchema,
+          message: TranslatableOptionSchema,
+        },
+      },
+    ],
   };
 
   protected readonly variant = computed(() =>
-    readEnum(this.uiElement().options, 'variant', VARIANTS, BannerVariant.Info),
+    readEnum(this.uiElement().options, VariantOption, VARIANTS, BannerVariant.Info),
   );
   protected readonly glyph = computed(() => GLYPH_BY_VARIANT[this.variant()]);
   protected readonly role = computed(() =>
@@ -55,6 +72,10 @@ export class Banner extends AbstractCustomContent {
       ? ALERT_ROLE
       : STATUS_ROLE,
   );
-  protected readonly title = computed(() => readOptionalString(this.uiElement().options, 'title'));
-  protected readonly message = computed(() => readString(this.uiElement().options, 'message', ''));
+  protected readonly title = computed(() =>
+    readOptionalTranslatable(this.uiElement().options, TitleOption),
+  );
+  protected readonly message = computed(() =>
+    readOptionalTranslatable(this.uiElement().options, MessageOption),
+  );
 }

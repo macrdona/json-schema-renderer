@@ -9,6 +9,7 @@ import {
   LogLevel,
   SchemaValidationError,
   SystemConfiguration,
+  TranslatableType,
   UiSchema,
   ViewDefinition,
 } from '@macrdona/json-schema-renderer-core';
@@ -34,7 +35,7 @@ const jsonSchema = {
         type: JsonSchemaType.Object,
         properties: {
           item: { type: JsonSchemaType.String },
-          quantity: { type: JsonSchemaType.Integer },
+          quantity: { type: JsonSchemaType.Integer, default: 1 },
         },
       },
     },
@@ -73,6 +74,27 @@ function control(
   return { elementType: ElementType.Control, controlId, controlSelector, options };
 }
 
+const translationKey = (translation: string) => ({
+  type: TranslatableType.TranslationKey,
+  translation,
+});
+
+const choice = (value: string) => ({
+  value,
+  label: translationKey(value),
+});
+
+const sampleChoices = [choice('Option 1'), choice('Option 2')];
+
+const tableColumn = (propertyId: string, label: string) => ({
+  propertyId,
+  label: translationKey(label),
+});
+
+const sampleTableColumns = [tableColumn('item', 'Item'), tableColumn('quantity', 'Qty')];
+
+const editableTableOptions = { columns: sampleTableColumns };
+
 @Component({
   selector: 'jsr-form-host',
   imports: [JsonSchemaForm],
@@ -94,6 +116,7 @@ class FormHost {
 })
 class ViewHost {
   definition!: ViewDefinition;
+  viewData: Record<string, unknown> | null = null;
   readonly configuration = systemConfiguration;
   readyCount = 0;
 }
@@ -117,9 +140,13 @@ describe('KitRenderingTests', () => {
     return fixture;
   }
 
-  function renderView(uiSchema: UiSchema): ComponentFixture<ViewHost> {
+  function renderView(
+    uiSchema: UiSchema,
+    viewData: Record<string, unknown> | null = null,
+  ): ComponentFixture<ViewHost> {
     const fixture = TestBed.createComponent(ViewHost);
     fixture.componentInstance.definition = { jsonSchema, uiSchema };
+    fixture.componentInstance.viewData = viewData;
     fixture.detectChanges();
     return fixture;
   }
@@ -131,15 +158,24 @@ describe('KitRenderingTests', () => {
   it('should render layouts and contents with their options', () => {
     const fixture = renderForm(
       column([
-        content('headings', { level: 3, text: 'Title' }),
-        content('paragraph', { text: 'Body' }),
-        content('bullet-list'),
-        content('banner', { variant: 'warning', title: 'Careful', message: 'Details' }),
-        content('status-icon', { kind: 'success', message: 'Saved' }),
+        content('headings', { level: 3, text: translationKey('Title') }),
+        content('paragraph', { text: translationKey('Body') }),
+        content('bullet-list', {
+          items: [translationKey('Option 1'), translationKey('Option 2')],
+        }),
+        content('banner', {
+          variant: 'warning',
+          title: translationKey('Careful'),
+          message: translationKey('Details'),
+        }),
+        content('status-icon', { kind: 'success', message: translationKey('Saved') }),
         {
           elementType: ElementType.Layout,
           layoutSelector: 'row-layout',
-          elements: [content('paragraph'), content('paragraph')],
+          elements: [
+            content('paragraph', { text: translationKey('Left') }),
+            content('paragraph', { text: translationKey('Right') }),
+          ],
         },
       ]),
     );
@@ -154,7 +190,7 @@ describe('KitRenderingTests', () => {
   });
 
   it('should default the heading level to 2', () => {
-    const fixture = renderForm(column([content('headings', { text: 'Default' })]));
+    const fixture = renderForm(column([content('headings', { text: translationKey('Default') })]));
 
     expect(element(fixture).querySelector('h2')?.textContent).toBe('Default');
   });
@@ -162,12 +198,15 @@ describe('KitRenderingTests', () => {
   it('should render every form control and signal ready', () => {
     const fixture = renderForm(
       column([
-        control('text-input', 'name', { label: 'Name', helpText: 'Help' }),
-        control('checkbox', 'agree', { label: 'Agree' }),
-        control('radio-group', 'plan'),
-        control('checkbox-group', 'topics'),
-        control('dropdown', 'country'),
-        control('editable-table', 'items'),
+        control('text-input', 'name', {
+          label: translationKey('Name'),
+          helpText: translationKey('Help'),
+        }),
+        control('checkbox', 'agree', { label: translationKey('Agree') }),
+        control('radio-group', 'plan', { choices: sampleChoices }),
+        control('checkbox-group', 'topics', { choices: sampleChoices }),
+        control('dropdown', 'country', { choices: sampleChoices }),
+        control('editable-table', 'items', editableTableOptions),
       ]),
       sampleTableData,
     );
@@ -185,9 +224,9 @@ describe('KitRenderingTests', () => {
   it('should render empty form controls when form data is absent', () => {
     const fixture = renderForm(
       column([
-        control('text-input', 'name', { label: 'Name' }),
-        control('checkbox', 'agree', { label: 'Agree' }),
-        control('editable-table', 'items'),
+        control('text-input', 'name', { label: translationKey('Name') }),
+        control('checkbox', 'agree', { label: translationKey('Agree') }),
+        control('editable-table', 'items', editableTableOptions),
       ]),
     );
 
@@ -216,12 +255,12 @@ describe('KitRenderingTests', () => {
   it('should bind partial form data into form controls', () => {
     const fixture = renderForm(
       column([
-        control('text-input', 'name', { label: 'Name' }),
-        control('checkbox', 'agree', { label: 'Agree' }),
-        control('radio-group', 'plan'),
-        control('checkbox-group', 'topics'),
-        control('dropdown', 'country'),
-        control('editable-table', 'items'),
+        control('text-input', 'name', { label: translationKey('Name') }),
+        control('checkbox', 'agree', { label: translationKey('Agree') }),
+        control('radio-group', 'plan', { choices: sampleChoices }),
+        control('checkbox-group', 'topics', { choices: sampleChoices }),
+        control('dropdown', 'country', { choices: sampleChoices }),
+        control('editable-table', 'items', editableTableOptions),
       ]),
       partialFormData,
     );
@@ -238,7 +277,10 @@ describe('KitRenderingTests', () => {
   });
 
   it('should add and remove editable table rows', () => {
-    const fixture = renderForm(column([control('editable-table', 'items')]), sampleTableData);
+    const fixture = renderForm(
+      column([control('editable-table', 'items', editableTableOptions)]),
+      sampleTableData,
+    );
     const root = element(fixture);
 
     root.querySelector<HTMLButtonElement>('.btn-add-row')?.click();
@@ -253,9 +295,15 @@ describe('KitRenderingTests', () => {
   it('should render view controls and signal ready', () => {
     const fixture = renderView(
       column([
-        control('read-only-table', 'table'),
-        control('read-only-card', 'card', { layout: 'columns', columns: 3, actionLabel: 'Edit' }),
+        control('read-only-table', 'items', editableTableOptions),
+        control('read-only-card', 'card', {
+          title: 'Account details',
+          layout: 'columns',
+          columns: 3,
+          actionLabel: 'Edit',
+        }),
       ]),
+      sampleTableData,
     );
 
     const root = element(fixture);

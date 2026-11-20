@@ -9,6 +9,8 @@ import {
   FormControlEventType,
   FormControlStatuses,
   FormDataApi,
+  JsonSchemaRendererError,
+  JsonSchemaType,
   SchemaApi,
   SystemConfigurationApi,
   TranslatableType,
@@ -16,6 +18,17 @@ import {
 import { Subject } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
 import { EditableTable } from './editable-table';
+
+const itemsPropertySchema = {
+  type: JsonSchemaType.Array,
+  items: {
+    type: JsonSchemaType.Object,
+    properties: {
+      item: { type: JsonSchemaType.String },
+      quantity: { type: JsonSchemaType.Integer, default: 1 },
+    },
+  },
+};
 
 interface RowConfig {
   item?: string;
@@ -42,6 +55,18 @@ describe('EditableTableTests', () => {
 
   const buildError = (type: string, translation: string): CustomValidationError =>
     new CustomValidationError(type, { type: TranslatableType.TranslationKey, translation });
+
+  const translationKey = (translation: string) => ({
+    type: TranslatableType.TranslationKey,
+    translation,
+  });
+
+  const tableColumn = (propertyId: string, label: string) => ({
+    propertyId,
+    label: translationKey(label),
+  });
+
+  const defaultColumns = [tableColumn('item', 'Item'), tableColumn('quantity', 'Qty')];
 
   const cellId = (rowIndex: number, property: string): string =>
     `${controlId}.${rowIndex}.${property}`;
@@ -90,7 +115,7 @@ describe('EditableTableTests', () => {
       elementType: ElementType.Control,
       controlId,
       controlSelector: EditableTable.controlSelector,
-      options: config.options,
+      options: { columns: defaultColumns, ...config.options },
     };
     fixture = TestBed.createComponent(EditableTable);
     fixture.componentRef.setInput('uiElement', element);
@@ -138,6 +163,7 @@ describe('EditableTableTests', () => {
   };
 
   const blur = (inputId: string): void => {
+    focus(inputId);
     query<HTMLInputElement>(`#${inputId}`)?.dispatchEvent(
       new FocusEvent('blur', { bubbles: true }),
     );
@@ -145,6 +171,7 @@ describe('EditableTableTests', () => {
   };
 
   const typeInto = (inputId: string, value: string): void => {
+    focus(inputId);
     const input = query<HTMLInputElement>(`#${inputId}`) as HTMLInputElement;
     input.value = value;
     input.dispatchEvent(new Event('input'));
@@ -191,6 +218,8 @@ describe('EditableTableTests', () => {
     } as unknown as Mocked<FormDataApi>;
     schemaApi = {
       validateElementOptions: vi.fn(),
+      getPropertySchema: vi.fn().mockReturnValue(itemsPropertySchema),
+      getDataSchema: vi.fn().mockReturnValue(itemsPropertySchema),
     } as unknown as Mocked<SchemaApi>;
     systemConfigurationApi = {
       getLanguageCode: vi.fn().mockReturnValue('en'),
@@ -219,16 +248,165 @@ describe('EditableTableTests', () => {
     });
   });
 
-  it('should render the default caption when no caption option is provided', () => {
+  it('should omit the caption when no caption option is provided', () => {
     render();
 
-    expect(query('caption')?.textContent?.trim()).toBe('Sample rows. Edit any cell.');
+    expect(query('caption')).toBeNull();
+  });
+
+  it('should render column headers from the UI schema column labels', () => {
+    render();
+
+    const headers = queryAll<HTMLTableCellElement>('thead th').map((header) =>
+      header.textContent?.trim(),
+    );
+
+    expect(headers).toEqual(['Item', 'Qty', 'Actions']);
+  });
+
+  it('should throw when the schema defines no columns', () => {
+    const emptyColumnsSchema = {
+      type: JsonSchemaType.Array,
+      items: { type: JsonSchemaType.Object },
+    };
+    schemaApi.getPropertySchema.mockReturnValue(emptyColumnsSchema);
+    schemaApi.getDataSchema.mockReturnValue(emptyColumnsSchema);
+
+    expect(() => render()).toThrow(JsonSchemaRendererError);
+  });
+
+  it('should throw when UI options define no columns', () => {
+    expect(() => render({ options: { columns: [] } })).toThrow(JsonSchemaRendererError);
+  });
+
+  it('should adapt columns to the UI schema definitions and property schema types', () => {
+    const adaptedSchema = {
+      type: JsonSchemaType.Array,
+      items: {
+        type: JsonSchemaType.Object,
+        properties: {
+          name: { type: JsonSchemaType.String },
+          price: { type: JsonSchemaType.Number },
+          notes: { type: JsonSchemaType.String },
+        },
+      },
+    };
+    schemaApi.getPropertySchema.mockReturnValue(adaptedSchema);
+    schemaApi.getDataSchema.mockReturnValue(adaptedSchema);
+    rows = [{ name: 'Widget', price: 9.5, notes: 'Blue' }];
+    formDataApi.getValue.mockImplementation(() => rows);
+    formDataApi.hasControl.mockImplementation((id: string) => {
+      if (id === controlId) {
+        return true;
+      }
+
+      return /^items\.\d+\.(name|price|notes)$/.test(id);
+    });
+    const element: ControlElement = {
+      elementType: ElementType.Control,
+      controlId,
+      controlSelector: EditableTable.controlSelector,
+      options: {
+        columns: [
+          tableColumn('name', 'Name'),
+          tableColumn('price', 'Price'),
+          tableColumn('notes', 'Notes'),
+        ],
+      },
+    };
+    fixture = TestBed.createComponent(EditableTable);
+    fixture.componentRef.setInput('uiElement', element);
+    fixture.detectChanges();
+
+    const headers = queryAll<HTMLTableCellElement>('thead th').map((header) =>
+      header.textContent?.trim(),
+    );
+
+    expect(headers).toEqual(['Name', 'Price', 'Notes', 'Actions']);
+    expect(query<HTMLInputElement>(`#${controlId}-name-0`)?.value).toBe('Widget');
+    expect(query<HTMLInputElement>(`#${controlId}-price-0`)?.value).toBe('9.5');
+    expect(query<HTMLInputElement>(`#${controlId}-price-0`)?.step).toBe('any');
+    expect(query<HTMLInputElement>(`#${controlId}-notes-0`)?.value).toBe('Blue');
+    expect(query(`#${controlId}-item-0`)).toBeNull();
+  });
+
+  it('should render decimal step, select, and boolean columns', () => {
+    const mixedColumnsSchema = {
+      type: JsonSchemaType.Array,
+      items: {
+        type: JsonSchemaType.Object,
+        properties: {
+          price: { type: JsonSchemaType.Number, multipleOf: 0.5 },
+          supplier: { type: JsonSchemaType.String, enum: ['acme', 'globex'] },
+          taxable: { type: JsonSchemaType.Boolean, default: false },
+        },
+        required: ['supplier'],
+      },
+    };
+    schemaApi.getPropertySchema.mockReturnValue(mixedColumnsSchema);
+    schemaApi.getDataSchema.mockReturnValue(mixedColumnsSchema);
+    rows = [{ price: 12.5, supplier: 'acme', taxable: true }];
+    formDataApi.getValue.mockImplementation(() => rows);
+    formDataApi.hasControl.mockImplementation((id: string) => {
+      if (id === controlId) {
+        return true;
+      }
+
+      return /^items\.\d+\.(price|supplier|taxable)$/.test(id);
+    });
+    const element: ControlElement = {
+      elementType: ElementType.Control,
+      controlId,
+      controlSelector: EditableTable.controlSelector,
+      options: {
+        columns: [
+          tableColumn('price', 'Price'),
+          tableColumn('supplier', 'Supplier'),
+          tableColumn('taxable', 'Taxable'),
+        ],
+      },
+    };
+    fixture = TestBed.createComponent(EditableTable);
+    fixture.componentRef.setInput('uiElement', element);
+    fixture.detectChanges();
+
+    const supplier = query<HTMLSelectElement>(`#${controlId}-supplier-0`);
+    expect(query<HTMLInputElement>(`#${controlId}-price-0`)?.step).toBe('0.5');
+    expect(query<HTMLInputElement>(`#${controlId}-price-0`)?.type).toBe('number');
+    expect(supplier?.tagName).toBe('SELECT');
+    expect(supplier?.value).toBe('acme');
+    expect(Array.from(supplier?.options ?? []).map((option) => option.textContent?.trim())).toEqual(
+      ['acme', 'globex'],
+    );
+    expect(query<HTMLInputElement>(`#${controlId}-taxable-0`)?.type).toBe('checkbox');
+    expect(query<HTMLInputElement>(`#${controlId}-taxable-0`)?.checked).toBe(true);
   });
 
   it('should render the caption option when provided', () => {
-    render({ options: { caption: 'Order lines' } });
+    render({ options: { columns: defaultColumns, caption: translationKey('Order lines') } });
 
     expect(query('caption')?.textContent?.trim()).toBe('Order lines');
+  });
+
+  it('should render the default add row label when no addRowLabel option is provided', () => {
+    render();
+
+    expect(query('.btn-add-row')?.textContent?.trim()).toBe('Add row');
+  });
+
+  it('should translate the add row label using the current language', () => {
+    systemConfigurationApi.getLanguageCode.mockReturnValue('es');
+    render({
+      options: {
+        columns: defaultColumns,
+        addRowLabel: {
+          type: TranslatableType.TranslationObject,
+          translation: { en: 'Add row', es: 'Agregar fila' },
+        },
+      },
+    });
+
+    expect(query('.btn-add-row')?.textContent?.trim()).toBe('Agregar fila');
   });
 
   it('should render one row per form array entry', () => {
@@ -241,7 +419,7 @@ describe('EditableTableTests', () => {
     render({ rows: [{ item: 'Notebook', quantity: 3 }] });
 
     expect(query<HTMLInputElement>(`#${controlId}-item-0`)?.value).toBe('Notebook');
-    expect(query<HTMLInputElement>(`#${controlId}-qty-0`)?.value).toBe('3');
+    expect(query<HTMLInputElement>(`#${controlId}-quantity-0`)?.value).toBe('3');
   });
 
   it('should link each cell input to a hidden label', () => {
@@ -249,7 +427,7 @@ describe('EditableTableTests', () => {
 
     const labels = queryAll<HTMLLabelElement>('label').map((label) => label.getAttribute('for'));
 
-    expect(labels).toEqual([`${controlId}-item-0`, `${controlId}-qty-0`]);
+    expect(labels).toEqual([`${controlId}-item-0`, `${controlId}-quantity-0`]);
   });
 
   it('should write cell edits through the form data api', () => {
@@ -263,13 +441,21 @@ describe('EditableTableTests', () => {
     expect(formDataApi.updateValue).toHaveBeenCalledWith(`${controlId}.0.item`, 'Pen');
   });
 
+  it('should mark a cell as untouched on focus', () => {
+    render({ rows: [{ item: 'Notebook', quantity: 3 }] });
+    const input = query<HTMLInputElement>(`#${controlId}-item-0`) as HTMLInputElement;
+
+    input.dispatchEvent(new Event('focus'));
+
+    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(`${controlId}.0.item`, true);
+  });
+
   it('should mark a cell as touched on blur', () => {
     render({ rows: [{ item: 'Notebook', quantity: 3 }] });
     const input = query<HTMLInputElement>(`#${controlId}-item-0`) as HTMLInputElement;
 
     input.dispatchEvent(new Event('blur'));
 
-    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(`${controlId}.0.item`, true);
     expect(formDataApi.markAsTouched).toHaveBeenCalledWith(`${controlId}.0.item`, true);
   });
 
@@ -321,12 +507,11 @@ describe('EditableTableTests', () => {
     expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId, true);
   });
 
-  it('should not mark the form array as touched when another cell is still focused', () => {
+  it('should not mark the form array as touched while a cell is focused', () => {
     render({ rows: [{ item: 'Notebook', quantity: 3 }] });
 
     focus(`${controlId}-item-0`);
-    focus(`${controlId}-qty-0`);
-    blur(`${controlId}-item-0`);
+    focus(`${controlId}-quantity-0`);
 
     expect(formDataApi.markAsTouched).not.toHaveBeenCalledWith(controlId, true);
   });
@@ -344,16 +529,12 @@ describe('EditableTableTests', () => {
     events$.next({ type: FormControlEventType.FormSubmit });
     fixture.detectChanges();
 
-    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(`${controlId}.0.item`, true);
     expect(formDataApi.markAsTouched).toHaveBeenCalledWith(`${controlId}.0.item`, true);
-    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(`${controlId}.0.quantity`, true);
     expect(formDataApi.markAsTouched).toHaveBeenCalledWith(`${controlId}.0.quantity`, true);
-    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(`${controlId}.1.item`, true);
     expect(formDataApi.markAsTouched).toHaveBeenCalledWith(`${controlId}.1.item`, true);
-    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(`${controlId}.1.quantity`, true);
     expect(formDataApi.markAsTouched).toHaveBeenCalledWith(`${controlId}.1.quantity`, true);
-    expect(formDataApi.markAsUntouched).toHaveBeenCalledWith(controlId, true);
     expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId, true);
+    expect(formDataApi.markAsUntouched).not.toHaveBeenCalled();
   });
 
   it('should hide table errors while a cell is focused', () => {
@@ -466,14 +647,14 @@ describe('EditableTableTests', () => {
       errors: [buildError('minItems', 'Add at least two rows.')],
     });
     blur(`${controlId}-item-0`);
-    focus(`${controlId}-qty-0`);
+    focus(`${controlId}-quantity-0`);
 
     expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(true);
     expect(query(`#${controlId}-error`)).toBeNull();
   });
 
   it('should validate the element options against the options schema', () => {
-    const options = { caption: 'Order lines' };
+    const options = { columns: defaultColumns, caption: translationKey('Order lines') };
 
     render({ options });
 
@@ -500,7 +681,7 @@ describe('EditableTableTests', () => {
 
     expect(bodyRows().length).toBe(2);
     expect(query<HTMLInputElement>(`#${controlId}-item-1`)?.value).toBe('');
-    expect(query<HTMLInputElement>(`#${controlId}-qty-1`)?.value).toBe('1');
+    expect(query<HTMLInputElement>(`#${controlId}-quantity-1`)?.value).toBe('1');
   });
 
   it('should add a new row on every add button click', () => {
@@ -567,7 +748,7 @@ describe('EditableTableTests', () => {
 
     blur(`${controlId}-item-0`);
     const item = query(`#${controlId}-item-0`);
-    const quantity = query(`#${controlId}-qty-0`);
+    const quantity = query(`#${controlId}-quantity-0`);
 
     expect(item?.classList.contains('is-invalid')).toBe(true);
     expect(item?.getAttribute('aria-invalid')).toBe('true');
@@ -585,9 +766,9 @@ describe('EditableTableTests', () => {
       ],
     });
 
-    blur(`${controlId}-qty-0`);
+    blur(`${controlId}-quantity-0`);
     const item = query(`#${controlId}-item-0`);
-    const quantity = query(`#${controlId}-qty-0`);
+    const quantity = query(`#${controlId}-quantity-0`);
 
     expect(quantity?.classList.contains('is-invalid')).toBe(true);
     expect(quantity?.getAttribute('aria-invalid')).toBe('true');
@@ -606,7 +787,7 @@ describe('EditableTableTests', () => {
 
     expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(true);
     expect(query(`#${controlId}-item-1`)?.classList.contains('is-invalid')).toBe(false);
-    expect(query(`#${controlId}-qty-0`)?.classList.contains('is-invalid')).toBe(false);
+    expect(query(`#${controlId}-quantity-0`)?.classList.contains('is-invalid')).toBe(false);
   });
 
   it('should flag only the row that has errors after it is blurred', () => {
@@ -657,9 +838,9 @@ describe('EditableTableTests', () => {
       ],
     });
 
-    blur(`${controlId}-qty-0`);
+    blur(`${controlId}-quantity-0`);
 
-    expect(cellMessages(`${controlId}-qty-0`)).toEqual(['Minimum is 1.']);
+    expect(cellMessages(`${controlId}-quantity-0`)).toEqual(['Minimum is 1.']);
     expect(cellMessages(`${controlId}-item-0`)).toEqual([]);
   });
 
@@ -735,6 +916,19 @@ describe('EditableTableTests', () => {
 
     expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(true);
     expect(cellMessages(`${controlId}-item-0`)).toEqual(['Item is required.']);
+  });
+
+  it('should keep error state independent for duplicate row values', () => {
+    const required = buildError('required', 'Item is required.');
+    render({
+      rows: [{ item: 'Notebook' }, { item: 'Notebook', itemErrors: [required] }],
+    });
+
+    blur(`${controlId}-item-1`);
+
+    expect(query(`#${controlId}-item-0`)?.classList.contains('is-invalid')).toBe(false);
+    expect(query(`#${controlId}-item-1`)?.classList.contains('is-invalid')).toBe(true);
+    expect(cellMessages(`${controlId}-item-1`)).toEqual(['Item is required.']);
   });
 
   it('should keep cell validation state aligned after an external row removal', () => {

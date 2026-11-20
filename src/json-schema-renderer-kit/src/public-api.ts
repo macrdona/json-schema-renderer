@@ -1,4 +1,6 @@
 export {
+  AbstractKitSimpleFormControl,
+  AbstractKitFormControl,
   Banner,
   BannerVariant,
   BulletList,
@@ -10,6 +12,7 @@ export {
   FieldCardLayout,
   Headings,
   KIT_VALIDATORS,
+  KitFormControlOption,
   LanguageCode,
   Paragraph,
   RadioGroup,

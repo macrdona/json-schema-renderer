@@ -1,8 +1,10 @@
 <div class="mb-3">
-  <label [attr.for]="inputId()" class="form-label">{{ label() }}</label>
+  <label [attr.for]="controlId()" class="form-label">{{
+    label() | translate: languageCode()
+  }}</label>
   @if (isNumberInput()) {
     <input
-      [id]="inputId()"
+      [id]="controlId()"
       type="number"
       class="form-control"
       [class.is-invalid]="isInvalid()"
@@ -11,13 +13,13 @@
       (focus)="onFocus()"
       (input)="onInput($event)"
       (blur)="onBlur()"
-      [attr.placeholder]="placeholder() || null"
+      [attr.placeholder]="(placeholder() | translate: languageCode()) || null"
       [attr.aria-describedby]="describedBy()"
       [attr.aria-invalid]="isInvalid() ? true : null"
     />
   } @else {
     <input
-      [id]="inputId()"
+      [id]="controlId()"
       [type]="inputType()"
       class="form-control"
       [class.is-invalid]="isInvalid()"
@@ -26,13 +28,13 @@
       (focus)="onFocus()"
       (input)="onInput($event)"
       (blur)="onBlur()"
-      [attr.placeholder]="placeholder() || null"
+      [attr.placeholder]="(placeholder() | translate: languageCode()) || null"
       [attr.aria-describedby]="describedBy()"
       [attr.aria-invalid]="isInvalid() ? true : null"
     />
   }
   @if (helpText()) {
-    <div [id]="helpId()" class="form-text">{{ helpText() }}</div>
+    <div [id]="helpId()" class="form-text">{{ helpText() | translate: languageCode() }}</div>
   }
   @if (isInvalid()) {
     <div [id]="errorId()" class="invalid-feedback">

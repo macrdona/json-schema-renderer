@@ -1,17 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import { JsonSchema, JsonSchemaType, TranslatePipe } from '@macrdona/json-schema-renderer-core';
 import {
-  AbstractCustomFormControl,
-  FormControlEventType,
-  JsonSchema,
-  JsonSchemaType,
-  TranslatePipe,
-} from '@macrdona/json-schema-renderer-core';
-import { readOptionalString, readString, readStringArray } from '../../shared';
+  ChoiceOptionSchema,
+  readChoiceArray,
+  TranslatableOptionSchema,
+  type KitChoice,
+} from '../../shared';
+import { AbstractKitSimpleFormControl, KitFormControlOption } from '../abstract';
 
-const DEFAULT_CHOICES: readonly string[] = ['Option 1', 'Option 2'];
-const ControlBlurred = true;
-const ControlFocused = false;
+const EMPTY_CHOICES: readonly KitChoice[] = [];
+const MIN_CHOICES = 1;
 
 @Component({
   selector: 'jsr-radio-group',
@@ -20,86 +18,41 @@ const ControlFocused = false;
   styleUrl: './radio-group.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class RadioGroup extends AbstractCustomFormControl {
+export class RadioGroup extends AbstractKitSimpleFormControl {
   static readonly controlSelector = 'radio-group';
 
   readonly optionsSchema: JsonSchema = {
     type: JsonSchemaType.Object,
+    required: [KitFormControlOption.Choices],
     properties: {
-      label: { type: JsonSchemaType.String },
-      helpText: { type: JsonSchemaType.String },
-      choices: { type: JsonSchemaType.Array, items: { type: JsonSchemaType.String } },
+      choices: {
+        type: JsonSchemaType.Array,
+        minItems: MIN_CHOICES,
+        items: ChoiceOptionSchema,
+      },
     },
+    allOf: [
+      {
+        properties: {
+          label: TranslatableOptionSchema,
+          helpText: TranslatableOptionSchema,
+        },
+      },
+    ],
   };
 
-  protected readonly groupId = computed(() => this.uiElement().controlId);
   protected readonly radioName = crypto.randomUUID();
-  protected readonly helpId = computed(() => `${this.groupId()}-help`);
-  protected readonly errorId = computed(() => `${this.groupId()}-error`);
-  protected readonly label = computed(() =>
-    readString(this.uiElement().options, 'label', this.uiElement().controlId),
-  );
-  protected readonly helpText = computed(() =>
-    readOptionalString(this.uiElement().options, 'helpText'),
-  );
   protected readonly choices = computed(() =>
-    readStringArray(this.uiElement().options, 'choices', DEFAULT_CHOICES),
+    readChoiceArray(this.uiElement().options, KitFormControlOption.Choices, EMPTY_CHOICES),
   );
-  private readonly isBlurred = signal(ControlBlurred);
-  protected readonly isInvalid = computed(() => {
-    this.controlSynced();
-    return (
-      this.isBlurred() &&
-      this.formDataApi.isTouched(this.uiElement().controlId) &&
-      this.controlErrors().length > 0
-    );
-  });
-  protected readonly isControlDisabled = computed(() => {
-    this.controlSynced();
-    return this.formDataApi.isDisabled(this.uiElement().controlId);
-  });
-  protected readonly describedBy = computed(() => {
-    const ids: string[] = [];
-    if (this.helpText()) {
-      ids.push(this.helpId());
-    }
-    if (this.isInvalid()) {
-      ids.push(this.errorId());
-    }
-    return ids.length > 0 ? ids.join(' ') : null;
-  });
-
-  constructor() {
-    super();
-    this.controlEvents$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
-      if (event.type !== FormControlEventType.FormSubmit) {
-        return;
-      }
-
-      const controlId = this.uiElement().controlId;
-      this.formDataApi.markAsUntouched(controlId);
-      this.formDataApi.markAsTouched(controlId);
-    });
-  }
 
   protected isSelected(choice: string): boolean {
     return this.controlValue() === choice;
   }
 
-  protected onFocus(): void {
-    this.isBlurred.set(ControlFocused);
-  }
-
   protected onChange(choice: string): void {
-    const controlId = this.uiElement().controlId;
+    const controlId = this.controlId();
     this.formDataApi.markAsDirty(controlId);
     this.formDataApi.updateValue(controlId, choice);
-  }
-
-  protected onBlur(): void {
-    this.isBlurred.set(ControlBlurred);
-    const controlId = this.uiElement().controlId;
-    this.formDataApi.markAsUntouched(controlId);
-    this.formDataApi.markAsTouched(controlId);
   }
 }

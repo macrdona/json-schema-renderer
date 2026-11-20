@@ -108,6 +108,14 @@ export function isPrimitiveArraySchema(schema: JsonSchema, rootSchema: JsonSchem
   }
 }
 
+export function resolveSchema(schema: JsonSchema, rootSchema: JsonSchema): JsonSchema | null {
+  try {
+    return schemaUtils.resolveSchema(rootSchema, schema);
+  } catch {
+    return null;
+  }
+}
+
 export function resolveItemsSchema(schema: JsonSchema, rootSchema: JsonSchema): JsonSchema | null {
   try {
     return schemaUtils.resolveItemsSchema(rootSchema, schema);

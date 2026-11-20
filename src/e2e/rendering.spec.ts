@@ -26,6 +26,10 @@ test.describe('Demo landing', () => {
     await page.getByRole('link', { name: 'Form validation' }).first().click();
     await expect(page).toHaveURL(/\/form-validation$/);
     await expect(page.getByRole('heading', { name: 'Form validation', level: 1 })).toBeVisible();
+
+    await page.getByRole('link', { name: 'Translations' }).first().click();
+    await expect(page).toHaveURL(/\/translations$/);
+    await expect(page.getByRole('heading', { name: 'Translations', level: 1 })).toBeVisible();
   });
 });
 
@@ -134,7 +138,7 @@ test.describe('Partial form', () => {
     await expect(page.getByLabel('Country')).toContainText('United Kingdom');
     await expect(page.locator('table.table-edit tbody:not(.table-add) tr')).toHaveCount(2);
     await expect(page.locator('#items-item-0')).toHaveValue('Difference engine');
-    await expect(page.locator('#items-qty-0')).toHaveValue('1');
+    await expect(page.locator('#items-quantity-0')).toHaveValue('1');
   });
 
   test('should accept input in rendered text controls', async ({ page }) => {

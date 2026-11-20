@@ -5,6 +5,7 @@ import {
   ElementType,
   SchemaApi,
   SystemConfigurationApi,
+  TranslatableType,
 } from '@macrdona/json-schema-renderer-core';
 import { type Mocked, vi } from 'vitest';
 import { BulletList } from './bullet-list';
@@ -13,6 +14,11 @@ describe('BulletListTests', () => {
   let fixture: ComponentFixture<BulletList>;
   let schemaApi: Mocked<SchemaApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
+
+  const translationKey = (translation: string) => ({
+    type: TranslatableType.TranslationKey,
+    translation,
+  });
 
   const render = (options?: Record<string, unknown>): void => {
     const element: ContentElement = {
@@ -48,26 +54,42 @@ describe('BulletListTests', () => {
     }).compileComponents();
   });
 
-  it('should render the default items when no options are provided', () => {
+  it('should render an empty list when no options are provided', () => {
     render();
 
-    expect(itemTexts()).toEqual(['Option 1', 'Option 2']);
+    expect(itemTexts()).toEqual([]);
   });
 
-  it('should render the default items when the options are empty', () => {
+  it('should render an empty list when the options are empty', () => {
     render({});
 
-    expect(itemTexts()).toEqual(['Option 1', 'Option 2']);
+    expect(itemTexts()).toEqual([]);
   });
 
   it('should render the custom items in order', () => {
-    render({ items: ['Alpha', 'Beta', 'Gamma'] });
+    render({
+      items: [translationKey('Alpha'), translationKey('Beta'), translationKey('Gamma')],
+    });
 
     expect(itemTexts()).toEqual(['Alpha', 'Beta', 'Gamma']);
   });
 
+  it('should translate items using the current language', () => {
+    systemConfigurationApi.getLanguageCode.mockReturnValue('es');
+    render({
+      items: [
+        {
+          type: TranslatableType.TranslationObject,
+          translation: { en: 'Review your details', es: 'Revise sus datos' },
+        },
+      ],
+    });
+
+    expect(itemTexts()).toEqual(['Revise sus datos']);
+  });
+
   it('should render duplicate items', () => {
-    render({ items: ['Same', 'Same'] });
+    render({ items: [translationKey('Same'), translationKey('Same')] });
 
     expect(itemTexts()).toEqual(['Same', 'Same']);
   });
@@ -85,11 +107,18 @@ describe('BulletListTests', () => {
     { name: 'a number', items: 5 },
     { name: 'null', items: null },
     { name: 'an object', items: { 0: 'Alpha' } },
-    { name: 'an array containing a number', items: ['Alpha', 1] },
-    { name: 'an array containing null', items: ['Alpha', null] },
-  ])('should fall back to the default items for $name', ({ items }) => {
+    { name: 'an array containing a number', items: [translationKey('Alpha'), 1] },
+    { name: 'an array containing null', items: [translationKey('Alpha'), null] },
+    { name: 'an array containing a string', items: ['Alpha'] },
+  ])('should render an empty list for $name', ({ items }) => {
     render({ items });
 
-    expect(itemTexts()).toEqual(['Option 1', 'Option 2']);
+    expect(itemTexts()).toEqual([]);
+  });
+
+  it('should require items in the options schema', () => {
+    render({ items: [translationKey('Alpha')] });
+
+    expect(fixture.componentInstance.optionsSchema.required).toEqual(['items']);
   });
 });

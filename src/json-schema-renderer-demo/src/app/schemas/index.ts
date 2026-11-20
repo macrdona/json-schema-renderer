@@ -25,3 +25,4 @@ export type {
 } from './form-validation';
 export { toggleSections } from './toggle-sections';
 export type { ToggleSectionFixture } from './toggle-sections';
+export { emptyTranslationsFormData, translationsFormDefinition } from './translations';

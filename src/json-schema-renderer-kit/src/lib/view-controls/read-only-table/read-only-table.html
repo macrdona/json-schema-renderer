@@ -1,24 +1,36 @@
 <div class="table-card mb-3">
   <div class="table-responsive">
     <table class="table table-hover align-middle">
-      <caption>
-        {{
-          caption()
-        }}
-      </caption>
+      @if (caption()) {
+        <caption>
+          {{
+            caption() | translate: languageCode()
+          }}
+        </caption>
+      }
       <thead>
         <tr>
-          <th scope="col">Item</th>
-          <th scope="col">Description</th>
-          <th scope="col" class="text-end">Qty</th>
+          @for (column of columns(); track column.propertyId) {
+            <th scope="col" [class.text-end]="isNumericColumn(column)">
+              {{ column.label | translate: languageCode() }}
+            </th>
+          }
         </tr>
       </thead>
       <tbody>
-        @for (row of rows; track row.name) {
+        @for (row of rows(); track $index) {
           <tr>
-            <th scope="row">{{ row.name }}</th>
-            <td>{{ row.description }}</td>
-            <td class="text-end">{{ row.quantity }}</td>
+            @for (column of columns(); track column.propertyId; let first = $first) {
+              @if (first) {
+                <th scope="row" [class.text-end]="isNumericColumn(column)">
+                  {{ cellValue(row, column.propertyId) }}
+                </th>
+              } @else {
+                <td [class.text-end]="isNumericColumn(column)">
+                  {{ cellValue(row, column.propertyId) }}
+                </td>
+              }
+            }
           </tr>
         }
       </tbody>

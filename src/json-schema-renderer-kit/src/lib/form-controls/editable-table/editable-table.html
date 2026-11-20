@@ -1,76 +1,113 @@
 <div class="table-card mb-3">
   <div class="table-responsive">
     <table class="table table-edit">
-      <caption>
-        {{
-          caption()
-        }}
-      </caption>
+      @if (caption()) {
+        <caption>
+          {{
+            caption() | translate: languageCode()
+          }}
+        </caption>
+      }
       <thead>
         <tr>
-          <th scope="col">Item</th>
-          <th scope="col" class="text-end" style="width: 9.5rem">Qty</th>
-          <th scope="col" style="width: 4rem"><span class="visually-hidden">Actions</span></th>
+          @for (column of columns(); track column.propertyId) {
+            <th
+              scope="col"
+              [class.text-end]="column.kind === EditableTableColumnKind.Number"
+              [class.text-center]="column.kind === EditableTableColumnKind.Checkbox"
+              [style.width]="columnWidth(column)"
+            >
+              {{ column.label | translate: languageCode() }}
+            </th>
+          }
+          <th scope="col" style="width: 4rem">
+            <span class="visually-hidden">{{ ActionsLabel }}</span>
+          </th>
         </tr>
       </thead>
       <tbody>
-        @for (row of rowViews(); track $index) {
+        @for (row of rowViews(); track $index; let rowIndex = $index) {
           <tr>
-            <td>
-              <label class="visually-hidden" [attr.for]="tableId() + '-item-' + $index">Item</label>
-              <input
-                [id]="tableId() + '-item-' + $index"
-                class="form-control"
-                type="text"
-                [class.is-invalid]="row.item.invalid"
-                [value]="row.itemValue"
-                [disabled]="isControlDisabled()"
-                (input)="onCellInput($index, ItemProperty.Item, $event)"
-                (focus)="onCellFocus($index, ItemProperty.Item)"
-                (blur)="onCellBlur($index, ItemProperty.Item)"
-                [attr.aria-invalid]="row.item.invalid ? true : null"
-              />
-              @if (row.item.invalid) {
-                <div class="invalid-feedback text-start">
-                  @for (error of row.item.errors; track error.type) {
-                    <div>{{ error.message | translate: languageCode() }}</div>
-                  }
-                </div>
-              }
-            </td>
-            <td>
-              <label class="visually-hidden" [attr.for]="tableId() + '-qty-' + $index">
-                Quantity
-              </label>
-              <input
-                [id]="tableId() + '-qty-' + $index"
-                class="form-control text-end"
-                type="number"
-                min="1"
-                [class.is-invalid]="row.quantity.invalid"
-                [value]="row.quantityValue"
-                [disabled]="isControlDisabled()"
-                (input)="onCellInput($index, ItemProperty.Quantity, $event)"
-                (focus)="onCellFocus($index, ItemProperty.Quantity)"
-                (blur)="onCellBlur($index, ItemProperty.Quantity)"
-                [attr.aria-invalid]="row.quantity.invalid ? true : null"
-              />
-              @if (row.quantity.invalid) {
-                <div class="invalid-feedback text-start">
-                  @for (error of row.quantity.errors; track error.type) {
-                    <div>{{ error.message | translate: languageCode() }}</div>
-                  }
-                </div>
-              }
-            </td>
+            @for (cell of row.cells; track cell.propertyId) {
+              <td [class.text-center]="cell.kind === EditableTableColumnKind.Checkbox">
+                <label class="visually-hidden" [attr.for]="cell.inputId">{{
+                  cell.label | translate: languageCode()
+                }}</label>
+                @if (cell.kind === EditableTableColumnKind.Checkbox) {
+                  <input
+                    [id]="cell.inputId"
+                    class="form-check-input"
+                    type="checkbox"
+                    [class.is-invalid]="cell.invalid"
+                    [checked]="cell.checked"
+                    [disabled]="isControlDisabled()"
+                    (change)="onCheckboxChange(rowIndex, cell.propertyId, $event)"
+                    (focus)="onCellFocus(rowIndex, cell.propertyId)"
+                    (blur)="onCellBlur(rowIndex, cell.propertyId)"
+                    [attr.aria-invalid]="cell.invalid ? true : null"
+                  />
+                } @else if (cell.kind === EditableTableColumnKind.Select) {
+                  <select
+                    [id]="cell.inputId"
+                    class="form-select"
+                    [class.is-invalid]="cell.invalid"
+                    [value]="cell.value"
+                    [disabled]="isControlDisabled()"
+                    (change)="onSelectChange(rowIndex, cell.propertyId, $event)"
+                    (focus)="onCellFocus(rowIndex, cell.propertyId)"
+                    (blur)="onCellBlur(rowIndex, cell.propertyId)"
+                    [attr.aria-invalid]="cell.invalid ? true : null"
+                  >
+                    @if (!cell.required) {
+                      <option
+                        value=""
+                        [selected]="cell.value.length === 0"
+                        [textContent]="EmptyOptionLabel"
+                      ></option>
+                    } @else if (cell.value.length === 0) {
+                      <option value="" selected hidden></option>
+                    }
+                    @for (choice of cell.choices; track choice.value) {
+                      <option
+                        [value]="choice.value"
+                        [selected]="cell.value === choice.value"
+                        [textContent]="choice.label | translate: languageCode()"
+                      ></option>
+                    }
+                  </select>
+                } @else {
+                  <input
+                    [id]="cell.inputId"
+                    class="form-control"
+                    [class.text-end]="cell.kind === EditableTableColumnKind.Number"
+                    [type]="cell.inputType"
+                    [attr.step]="cell.step"
+                    [class.is-invalid]="cell.invalid"
+                    [value]="cell.value"
+                    [disabled]="isControlDisabled()"
+                    (input)="onCellInput(rowIndex, cell.propertyId, $event)"
+                    (focus)="onCellFocus(rowIndex, cell.propertyId)"
+                    (blur)="onCellBlur(rowIndex, cell.propertyId)"
+                    [attr.aria-invalid]="cell.invalid ? true : null"
+                  />
+                }
+                @if (cell.invalid) {
+                  <div class="invalid-feedback text-start">
+                    @for (error of cell.errors; track error.type) {
+                      <div>{{ error.message | translate: languageCode() }}</div>
+                    }
+                  </div>
+                }
+              </td>
+            }
             <td class="text-end">
               <button
                 type="button"
                 class="btn btn-outline-danger btn-sm btn-icon"
-                aria-label="Remove row"
-                title="Remove row"
+                [attr.aria-label]="RemoveRowLabel"
+                [attr.title]="RemoveRowLabel"
                 [disabled]="isControlDisabled()"
-                (click)="removeRow($index)"
+                (click)="removeRow(rowIndex)"
               >
                 <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
                   <path d="M4 6h12M8 6V4h4v2m-6 0 .6 10h6.8L14 6M8.5 9v4m3-4v4" />
@@ -82,7 +119,7 @@
       </tbody>
       <tbody class="table-add">
         <tr>
-          <td colspan="3">
+          <td [attr.colspan]="columnCount()">
             <button
               type="button"
               class="btn btn-add-row"
@@ -92,7 +129,7 @@
               <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
                 <path d="M10 4.5v11M4.5 10h11" />
               </svg>
-              Add row
+              {{ addRowLabel() | translate: languageCode() }}
             </button>
           </td>
         </tr>

@@ -1,9 +1,12 @@
 import { JsonPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
 import {
+  CustomValidationError,
+  ExternalValidationErrors,
   FormSubmitResult,
   FormSubmitStatus,
   JsonSchemaForm,
+  TranslatableType,
 } from '@macrdona/json-schema-renderer-core';
 import { DemoPageTitle, ReadyStateLabel } from '../../constants';
 import {
@@ -17,12 +20,42 @@ const SubmitActionLabel = {
   Submit: 'Submit form',
   LoadValid: 'Load valid values',
   LoadEmpty: 'Load empty values',
+  ApplyExternalErrors: 'Apply external errors',
+  ClearExternalErrors: 'Clear external errors',
 } as const;
 
 const SubmitResultLabel = {
   None: 'No submission yet.',
   Status: 'Status',
 } as const;
+
+const ExternalErrorType = {
+  Server: 'server',
+} as const;
+
+const ExternalErrorMessage = {
+  Username: 'Username is already taken.',
+  Email: 'Email domain is not accepted.',
+} as const;
+
+const externalValidationErrors: ExternalValidationErrors = {
+  errors: [
+    {
+      controlId: 'username',
+      error: new CustomValidationError(ExternalErrorType.Server, {
+        type: TranslatableType.TranslationKey,
+        translation: ExternalErrorMessage.Username,
+      }),
+    },
+    {
+      controlId: 'email',
+      error: new CustomValidationError(ExternalErrorType.Server, {
+        type: TranslatableType.TranslationKey,
+        translation: ExternalErrorMessage.Email,
+      }),
+    },
+  ],
+};
 
 @Component({
   selector: 'app-form-validation',
@@ -40,6 +73,7 @@ export class FormValidationPage {
   protected readonly formDefinition = formValidationDefinition;
   protected readonly systemConfiguration = demoValidationSystemConfiguration;
   protected readonly formData = signal<Record<string, unknown>>(emptyValidationFormData);
+  protected readonly externalErrors = signal<ExternalValidationErrors | null>(null);
   protected readonly showForm = signal(true);
   protected readonly isReady = signal(false);
   protected readonly submitResult = signal<FormSubmitResult | null>(null);
@@ -67,9 +101,26 @@ export class FormValidationPage {
     this.reloadForm(emptyValidationFormData);
   }
 
+  protected applyExternalErrors(): void {
+    this.externalErrors.set(externalValidationErrors);
+    setTimeout(() => {
+      const form = this.form();
+      if (form === undefined) {
+        return;
+      }
+
+      this.submitResult.set(form.submit());
+    });
+  }
+
+  protected clearExternalErrors(): void {
+    this.reloadForm(this.formData());
+  }
+
   private reloadForm(data: Record<string, unknown>): void {
     this.isReady.set(false);
     this.submitResult.set(null);
+    this.externalErrors.set(null);
     this.formData.set(data);
     this.showForm.set(false);
     setTimeout(() => this.showForm.set(true));

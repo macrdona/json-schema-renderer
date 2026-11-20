@@ -32,11 +32,13 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
-      - name: Build libraries
-        run: npm run build:core && npm run build:kit
+      - name: Build libraries and application (production)
+        run: npm run build:prod
 
       - name: Run Playwright tests
         run: npm run test:e2e
+        env:
+          CI: true
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}

@@ -5,6 +5,7 @@ import {
   ElementType,
   SchemaApi,
   SystemConfigurationApi,
+  TranslatableType,
 } from '@macrdona/json-schema-renderer-core';
 import { type Mocked, vi } from 'vitest';
 import { Paragraph } from './paragraph';
@@ -13,6 +14,11 @@ describe('ParagraphTests', () => {
   let fixture: ComponentFixture<Paragraph>;
   let schemaApi: Mocked<SchemaApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
+
+  const translationKey = (translation: string) => ({
+    type: TranslatableType.TranslationKey,
+    translation,
+  });
 
   const render = (options?: Record<string, unknown>): void => {
     const element: ContentElement = {
@@ -46,37 +52,55 @@ describe('ParagraphTests', () => {
     }).compileComponents();
   });
 
-  it('should render the default text when no options are provided', () => {
+  it('should render an empty paragraph when no options are provided', () => {
     render();
 
     expect(paragraphs().length).toBe(1);
-    expect(paragraphs()[0].textContent).toBe('Paragraph text.');
+    expect(paragraphs()[0].textContent).toBe('');
   });
 
-  it('should render the default text when the options are empty', () => {
+  it('should render an empty paragraph when the options are empty', () => {
     render({});
 
-    expect(paragraphs()[0].textContent).toBe('Paragraph text.');
+    expect(paragraphs()[0].textContent).toBe('');
   });
 
   it('should render the custom text', () => {
-    render({ text: 'Hello world' });
+    render({ text: translationKey('Hello world') });
 
     expect(paragraphs()[0].textContent).toBe('Hello world');
   });
 
-  it('should render an empty paragraph when the text is an empty string', () => {
-    render({ text: '' });
+  it('should translate a TranslationObject using the current language', () => {
+    systemConfigurationApi.getLanguageCode.mockReturnValue('es');
+    render({
+      text: {
+        type: TranslatableType.TranslationObject,
+        translation: { en: 'Help text', es: 'Texto de ayuda' },
+      },
+    });
+
+    expect(paragraphs()[0].textContent).toBe('Texto de ayuda');
+  });
+
+  it('should render an empty paragraph when the translation is an empty string', () => {
+    render({ text: translationKey('') });
 
     expect(paragraphs()[0].textContent).toBe('');
   });
 
   test.each([{ text: 5 }, { text: true }, { text: null }, { text: ['a'] }, { text: {} }])(
-    'should fall back to the default text for $text',
+    'should render an empty paragraph for $text',
     ({ text }) => {
       render({ text });
 
-      expect(paragraphs()[0].textContent).toBe('Paragraph text.');
+      expect(paragraphs()[0].textContent).toBe('');
     },
   );
+
+  it('should require text in the options schema', () => {
+    render({ text: translationKey('Hello') });
+
+    expect(fixture.componentInstance.optionsSchema.required).toEqual(['text']);
+  });
 });
