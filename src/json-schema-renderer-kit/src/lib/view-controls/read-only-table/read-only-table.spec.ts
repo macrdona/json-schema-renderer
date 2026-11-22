@@ -244,10 +244,23 @@ describe('ReadOnlyTableTests', () => {
           },
         }),
       ).toThrow(JsonSchemaRendererKitError);
+      expect(() =>
+        render({
+          schema: {
+            type: JsonSchemaType.Array,
+            items: { type: JsonSchemaType.Object },
+          },
+        }),
+      ).toThrow(
+        '[json-schema-renderer-kit] read-only-table requires at least one column defined on the array item properties in the schema.',
+      );
     });
 
     it('should throw when UI options define no columns', () => {
       expect(() => render({ options: { columns: [] } })).toThrow(JsonSchemaRendererKitError);
+      expect(() => render({ options: { columns: [] } })).toThrow(
+        '[json-schema-renderer-kit] read-only-table requires at least one column defined in the UI schema options.',
+      );
     });
 
     it('should throw when a column label is not translatable', () => {
@@ -257,8 +270,15 @@ describe('ReadOnlyTableTests', () => {
             columns: [tableColumn('item', 'Item'), { propertyId: 'qty', label: 'Qty' }],
           },
         }),
+      ).toThrow(JsonSchemaRendererKitError);
+      expect(() =>
+        render({
+          options: {
+            columns: [tableColumn('item', 'Item'), { propertyId: 'qty', label: 'Qty' }],
+          },
+        }),
       ).toThrow(
-        '[json-schema-renderer] Invalid table column definition for "qty": label must be a Translatable.',
+        '[json-schema-renderer-kit] Invalid table column definition for "qty": label must be a Translatable.',
       );
     });
   });

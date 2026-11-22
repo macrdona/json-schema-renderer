@@ -273,10 +273,16 @@ describe('EditableTableTests', () => {
     schemaApi.getDataSchema.mockReturnValue(emptyColumnsSchema);
 
     expect(() => render()).toThrow(JsonSchemaRendererKitError);
+    expect(() => render()).toThrow(
+      '[json-schema-renderer-kit] editable-table requires at least one column defined on the array item properties in the schema.',
+    );
   });
 
   it('should throw when UI options define no columns', () => {
     expect(() => render({ options: { columns: [] } })).toThrow(JsonSchemaRendererKitError);
+    expect(() => render({ options: { columns: [] } })).toThrow(
+      '[json-schema-renderer-kit] editable-table requires at least one column defined in the UI schema options.',
+    );
   });
 
   it('should adapt columns to the UI schema definitions and property schema types', () => {

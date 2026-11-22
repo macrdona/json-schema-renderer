@@ -1,4 +1,4 @@
-const LIBRARY_LOG_PREFIX = '[json-schema-renderer]';
+const LIBRARY_LOG_PREFIX = '[json-schema-renderer-kit]';
 
 export class JsonSchemaRendererKitError extends Error {
   constructor(message: string) {

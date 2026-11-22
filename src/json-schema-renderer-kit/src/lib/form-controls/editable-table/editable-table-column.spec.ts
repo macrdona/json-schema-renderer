@@ -265,8 +265,13 @@ describe('EditableTableColumnTests', () => {
         resolveEditableTableColumns(schema, schema, [
           { propertyId, label: translationKey(propertyId) },
         ]),
+      ).toThrow(JsonSchemaRendererKitError);
+      expect(() =>
+        resolveEditableTableColumns(schema, schema, [
+          { propertyId, label: translationKey(propertyId) },
+        ]),
       ).toThrow(
-        `[json-schema-renderer] editable-table column "${propertyId}" has unsupported type "${type}". Only string, number, integer, and boolean columns are supported.`,
+        `[json-schema-renderer-kit] editable-table column "${propertyId}" has unsupported type "${type}". Only string, number, integer, and boolean columns are supported.`,
       );
     });
   });
@@ -337,6 +342,13 @@ describe('EditableTableColumnTests', () => {
           { propertyId: 'tags', label: translationKey('Tags') },
         ]),
       ).toThrow(JsonSchemaRendererKitError);
+      expect(() =>
+        resolveEditableTableColumns(unsupportedSchema, unsupportedSchema, [
+          { propertyId: 'tags', label: translationKey('Tags') },
+        ]),
+      ).toThrow(
+        '[json-schema-renderer-kit] editable-table column "tags" has unsupported type "array". Only string, number, integer, and boolean columns are supported.',
+      );
     });
   });
 });

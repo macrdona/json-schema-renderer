@@ -12,10 +12,27 @@ import {
   ControlElement,
   CustomValidationError,
   ElementType,
-  JsonSchema,
   FormControlEvent,
+  InvalidPropertyIdError,
+  JsonSchema,
   JsonSchemaType,
 } from '../../../domain/models';
+
+function expectThrownError<T extends Error>(
+  act: () => unknown,
+  errorType: abstract new (...args: never[]) => T,
+  expected: Partial<T>,
+): void {
+  let thrown: unknown;
+  try {
+    act();
+  } catch (error) {
+    thrown = error;
+  }
+
+  expect(thrown).toBeInstanceOf(errorType);
+  expect(thrown).toMatchObject(expected);
+}
 import {
   ControlReadyApi,
   FormDataApi,
@@ -201,9 +218,11 @@ describe('AbstractCustomFormControlTests', () => {
       formDataApi.hasControl.mockReturnValue(false);
       fixture.componentRef.setInput('uiElement', buildElement({ controlId: 'profile' }));
 
-      expect(() => fixture.detectChanges()).toThrow(
-        '[json-schema-renderer] Control id "profile" was not found as a form control or form array.',
-      );
+      expectThrownError(() => fixture.detectChanges(), InvalidPropertyIdError, {
+        propertyId: 'profile',
+        message:
+          '[json-schema-renderer] Control id "profile" was not found as a form control or form array.',
+      });
     });
 
     it('should sync control errors from getErrors on initial sync', () => {
@@ -418,9 +437,11 @@ describe('AbstractCustomFormControlTests', () => {
       fixture.componentInstance.enableOverrideStateManagement();
       fixture.componentRef.setInput('uiElement', buildElement({ controlId: 'profile' }));
 
-      expect(() => fixture.detectChanges()).toThrow(
-        '[json-schema-renderer] Control id "profile" was not found as a form control or form array.',
-      );
+      expectThrownError(() => fixture.detectChanges(), InvalidPropertyIdError, {
+        propertyId: 'profile',
+        message:
+          '[json-schema-renderer] Control id "profile" was not found as a form control or form array.',
+      });
     });
 
     it('should revalidate options when the element options change', () => {

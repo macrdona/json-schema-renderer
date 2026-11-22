@@ -1,6 +1,27 @@
 import { Injectable, NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { JsonSchema, JsonSchemaType } from '../../models';
+import {
+  InvalidPropertyIdError,
+  JsonSchema,
+  JsonSchemaParserError,
+  JsonSchemaType,
+} from '../../models';
+
+function expectThrownError<T extends Error>(
+  act: () => unknown,
+  errorType: abstract new (...args: never[]) => T,
+  expected: Partial<T>,
+): void {
+  let thrown: unknown;
+  try {
+    act();
+  } catch (error) {
+    thrown = error;
+  }
+
+  expect(thrown).toBeInstanceOf(errorType);
+  expect(thrown).toMatchObject(expected);
+}
 import { ReadonlyDataProcessingService } from './readonly-data-processing-service';
 
 interface ParseFailure {
@@ -97,9 +118,10 @@ describe('ReadonlyDataProcessingServiceTests', () => {
     test.each([{ propertyId: '' }, { propertyId: 'tags.0' }, { propertyId: 'a..b' }])(
       'should throw when the property id is "$propertyId"',
       ({ propertyId }) => {
-        expect(() => service.getValue(propertyId)).toThrow(
-          `[json-schema-renderer] Property id "${propertyId}" is invalid.`,
-        );
+        expectThrownError(() => service.getValue(propertyId), InvalidPropertyIdError, {
+          propertyId,
+          message: `[json-schema-renderer] Property id "${propertyId}" is invalid.`,
+        });
       },
     );
   });
@@ -130,16 +152,23 @@ describe('ReadonlyDataProcessingServiceTests', () => {
     });
 
     it('should throw when the property id is invalid', () => {
-      expect(() => service.hasProperty('1name')).toThrow(
-        '[json-schema-renderer] Property id "1name" is invalid.',
-      );
+      expectThrownError(() => service.hasProperty('1name'), InvalidPropertyIdError, {
+        propertyId: '1name',
+        message: '[json-schema-renderer] Property id "1name" is invalid.',
+      });
     });
   });
 
   describe('parseData', () => {
     it('should throw when the root schema is not an object', () => {
-      expect(() => service.load({ type: JsonSchemaType.Array }, {})).toThrow(
-        '[json-schema-renderer] Unable to parse value as object.',
+      expectThrownError(
+        () => service.load({ type: JsonSchemaType.Array }, {}),
+        JsonSchemaParserError,
+        {
+          propertyId: '',
+          type: JsonSchemaType.Object,
+          message: '[json-schema-renderer] Unable to parse value as object.',
+        },
       );
     });
 

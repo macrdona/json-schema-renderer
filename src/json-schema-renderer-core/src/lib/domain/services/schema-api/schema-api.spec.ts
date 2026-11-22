@@ -66,6 +66,9 @@ describe('SchemaApiTests', () => {
       });
 
       expect(() => service.getDataSchema()).toThrow(JsonSchemaRendererCoreError);
+      expect(() => service.getDataSchema()).toThrow(
+        '[json-schema-renderer] Schemas have not been initialized.',
+      );
     });
   });
 
@@ -96,6 +99,9 @@ describe('SchemaApiTests', () => {
       });
 
       expect(() => service.getPropertySchema('bad id')).toThrow(JsonSchemaRendererCoreError);
+      expect(() => service.getPropertySchema('bad id')).toThrow(
+        '[json-schema-renderer] Property id "bad id" is invalid.',
+      );
     });
   });
 
@@ -139,6 +145,14 @@ describe('SchemaApiTests', () => {
           { label: 1 },
         ),
       ).toThrow(JsonSchemaRendererCoreError);
+      expect(() =>
+        service.validateElementOptions(
+          ElementRegistryKind.FormControl,
+          'text-input',
+          optionsSchema,
+          { label: 1 },
+        ),
+      ).toThrow('[json-schema-renderer] options(text-input) /label must be string');
     });
   });
 });

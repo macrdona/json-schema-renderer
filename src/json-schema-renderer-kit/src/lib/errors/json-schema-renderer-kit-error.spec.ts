@@ -3,9 +3,9 @@ import { JsonSchemaRendererKitError } from './json-schema-renderer-kit-error';
 describe('JsonSchemaRendererKitErrorTests', () => {
   describe('constructor', () => {
     test.each([
-      { message: 'boom', expected: '[json-schema-renderer] boom' },
-      { message: '', expected: '[json-schema-renderer] ' },
-      { message: 'multi\nline', expected: '[json-schema-renderer] multi\nline' },
+      { message: 'boom', expected: '[json-schema-renderer-kit] boom' },
+      { message: '', expected: '[json-schema-renderer-kit] ' },
+      { message: 'multi\nline', expected: '[json-schema-renderer-kit] multi\nline' },
     ])(
       'should prefix the message with the library signature for "$message"',
       ({ message, expected }) => {
@@ -33,7 +33,8 @@ describe('JsonSchemaRendererKitErrorTests', () => {
         throw new JsonSchemaRendererKitError('boom');
       };
 
-      expect(act).toThrow('[json-schema-renderer] boom');
+      expect(act).toThrow(JsonSchemaRendererKitError);
+      expect(act).toThrow('[json-schema-renderer-kit] boom');
     });
   });
 });

@@ -176,11 +176,11 @@ export class SchemaUtils {
     const parentPropertyId = segments.slice(0, -1).join(PropertyPathSeparator);
     const parent =
       parentPropertyId.length === 0
-        ? this.resolveSchema(rootSchema, rootSchema, propertyId)
+        ? this.resolveSchema(rootSchema, rootSchema, parentPropertyId)
         : this.resolvePropertySchema(rootSchema, parentPropertyId);
 
-    if (this.getPropertyType(parent, propertyId) === JsonSchemaType.Array) {
-      return this.resolveItemsSchema(rootSchema, parent, propertyId);
+    if (this.getPropertyType(parent, parentPropertyId) === JsonSchemaType.Array) {
+      return this.resolveItemsSchema(rootSchema, parent, parentPropertyId);
     }
 
     return parent;
@@ -338,8 +338,13 @@ export class SchemaUtils {
       throw new JsonSchemaParserError(PrimitiveArrayItemsMessage, propertyId, itemType);
     }
 
-    return value.map((entry) =>
-      this.parseResolvedValue(rootSchema, resolvedItems, entry, propertyId),
+    return value.map((entry, index) =>
+      this.parseResolvedValue(
+        rootSchema,
+        resolvedItems,
+        entry,
+        this.joinPropertyId(propertyId, String(index)),
+      ),
     );
   }
 
@@ -358,13 +363,11 @@ export class SchemaUtils {
 
     for (const [key, propertySchema] of Object.entries(properties)) {
       if (Object.prototype.hasOwnProperty.call(value, key)) {
-        const childPropertyId =
-          propertyId.length === 0 ? key : `${propertyId}${PropertyPathSeparator}${key}`;
         result[key] = this.parseResolvedValue(
           rootSchema,
           propertySchema,
           value[key],
-          childPropertyId,
+          this.joinPropertyId(propertyId, key),
         );
       }
     }
@@ -378,6 +381,10 @@ export class SchemaUtils {
     }
 
     return value;
+  }
+
+  private joinPropertyId(prefix: string, segment: string): string {
+    return prefix.length === 0 ? segment : `${prefix}${PropertyPathSeparator}${segment}`;
   }
 
   private isPlainObject(value: unknown): value is Record<string, unknown> {
