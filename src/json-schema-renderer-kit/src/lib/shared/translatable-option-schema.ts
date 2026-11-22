@@ -78,3 +78,31 @@ export const TableColumnOptionSchema: JsonSchema = {
     },
   ],
 };
+
+export const CardFieldOptionSchema: JsonSchema = {
+  type: 'object',
+  required: ['propertyId', 'label'],
+  properties: {
+    propertyId: {
+      type: 'string',
+      minLength: MIN_TRANSLATION_LENGTH,
+    },
+    monospace: {
+      type: 'boolean',
+    },
+    multiline: {
+      type: 'boolean',
+    },
+    span: {
+      type: 'string',
+      enum: ['2', 'all'],
+    },
+  },
+  allOf: [
+    {
+      properties: {
+        label: TranslatableOptionSchema,
+      },
+    },
+  ],
+};

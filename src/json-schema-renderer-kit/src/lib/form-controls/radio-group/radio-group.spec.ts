@@ -8,6 +8,8 @@ import {
   ElementType,
   FormControlEventType,
   FormDataApi,
+  JsonSchemaType,
+  LoggerApi,
   SchemaApi,
   SystemConfigurationApi,
   TranslatableType,
@@ -89,6 +91,7 @@ describe('RadioGroupTests', () => {
     } as unknown as Mocked<FormDataApi>;
     schemaApi = {
       validateElementOptions: vi.fn(),
+      getPropertySchema: vi.fn().mockReturnValue({ type: JsonSchemaType.String }),
     } as unknown as Mocked<SchemaApi>;
     systemConfigurationApi = {
       getLanguageCode: vi.fn().mockReturnValue('en'),
@@ -105,6 +108,10 @@ describe('RadioGroupTests', () => {
         { provide: SchemaApi, useValue: schemaApi },
         { provide: ControlReadyApi, useValue: controlReadyApi },
         { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
+        {
+          provide: LoggerApi,
+          useValue: { debug: vi.fn(), error: vi.fn(), warn: vi.fn(), trace: vi.fn() },
+        },
       ],
     }).compileComponents();
   });

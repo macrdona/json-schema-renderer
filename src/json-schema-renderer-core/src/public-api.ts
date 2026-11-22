@@ -63,6 +63,7 @@ export {
   DefaultTranslationService,
   ElementChangeApi,
   FormDataApi,
+  LoggerApi,
   SchemaApi,
   SchemaUtils,
   SystemConfigurationApi,

@@ -21,6 +21,8 @@ const MIN_CHOICES = 1;
 export class RadioGroup extends AbstractKitSimpleFormControl {
   static readonly controlSelector = 'radio-group';
 
+  protected override readonly compatibleSchemaTypes = [JsonSchemaType.String];
+
   readonly optionsSchema: JsonSchema = {
     type: JsonSchemaType.Object,
     required: [KitFormControlOption.Choices],

@@ -7,6 +7,7 @@ export { ElementChangeApi } from './element-change-api/element-change-api';
 export { ElementChangeService } from './element-change-service/element-change-service';
 export { FormDataApi } from './form-data-api/form-data-api';
 export { FormService } from './form-service/form-service';
+export { LoggerApi } from './logger-api/logger-api';
 export { LoggerService } from './logger-service/logger-service';
 export { ReadonlyDataProcessingService } from './readonly-data-processing-service/readonly-data-processing-service';
 export { SchemaApi } from './schema-api/schema-api';

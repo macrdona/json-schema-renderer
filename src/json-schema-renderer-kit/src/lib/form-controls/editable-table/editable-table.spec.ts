@@ -10,6 +10,7 @@ import {
   FormControlStatuses,
   FormDataApi,
   JsonSchemaType,
+  LoggerApi,
   SchemaApi,
   SystemConfigurationApi,
   TranslatableType,
@@ -236,8 +237,55 @@ describe('EditableTableTests', () => {
         { provide: SchemaApi, useValue: schemaApi },
         { provide: ControlReadyApi, useValue: controlReadyApi },
         { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
+        {
+          provide: LoggerApi,
+          useValue: { debug: vi.fn(), error: vi.fn(), warn: vi.fn(), trace: vi.fn() },
+        },
       ],
     }).compileComponents();
+  });
+
+  describe('validateSchemaTypeCompatibility', () => {
+    it('should accept an array of objects with supported property types', () => {
+      expect(() => render()).not.toThrow();
+    });
+
+    it('should throw when array items are not objects', () => {
+      schemaApi.getPropertySchema.mockReturnValue({
+        type: JsonSchemaType.Array,
+        items: { type: JsonSchemaType.String },
+      });
+      schemaApi.getDataSchema.mockReturnValue({
+        type: JsonSchemaType.Array,
+        items: { type: JsonSchemaType.String },
+      });
+
+      expect(() => render()).toThrow(JsonSchemaRendererKitError);
+    });
+
+    it('should throw when array items are missing', () => {
+      schemaApi.getPropertySchema.mockReturnValue({ type: JsonSchemaType.Array });
+      schemaApi.getDataSchema.mockReturnValue({ type: JsonSchemaType.Array });
+
+      expect(() => render()).toThrow(JsonSchemaRendererKitError);
+    });
+
+    it('should throw when an object property has an unsupported type', () => {
+      const unsupportedPropertySchema = {
+        type: JsonSchemaType.Array,
+        items: {
+          type: JsonSchemaType.Object,
+          properties: {
+            item: { type: JsonSchemaType.String },
+            tags: { type: JsonSchemaType.Array },
+          },
+        },
+      };
+      schemaApi.getPropertySchema.mockReturnValue(unsupportedPropertySchema);
+      schemaApi.getDataSchema.mockReturnValue(unsupportedPropertySchema);
+
+      expect(() => render()).toThrow(JsonSchemaRendererKitError);
+    });
   });
 
   describe('ngAfterViewInit', () => {

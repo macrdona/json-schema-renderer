@@ -3,6 +3,7 @@ import { JsonSchemaRendererKitError } from '../../errors';
 import { ValidationFormat } from '../../validators/validation-format';
 import { TextInputType } from '../text-input/text-input-type';
 import {
+  assertEditableTableItemsSchema,
   createEmptyRow,
   EditableTableColumnKind,
   resolveEditableTableColumns,
@@ -347,6 +348,56 @@ describe('EditableTableColumnTests', () => {
           { propertyId: 'tags', label: translationKey('Tags') },
         ]),
       ).toThrow(
+        '[json-schema-renderer-kit] editable-table column "tags" has unsupported type "array". Only string, number, integer, and boolean columns are supported.',
+      );
+    });
+  });
+
+  describe('assertEditableTableItemsSchema', () => {
+    const controlId = 'items';
+
+    it('should accept object item properties with supported types', () => {
+      const schema = {
+        type: JsonSchemaType.Array,
+        items: {
+          type: JsonSchemaType.Object,
+          properties: {
+            item: { type: JsonSchemaType.String },
+            quantity: { type: JsonSchemaType.Integer },
+            active: { type: JsonSchemaType.Boolean },
+          },
+        },
+      };
+
+      expect(() => assertEditableTableItemsSchema(schema, schema, controlId)).not.toThrow();
+    });
+
+    it('should throw when array items are not objects', () => {
+      const schema = {
+        type: JsonSchemaType.Array,
+        items: { type: JsonSchemaType.String },
+      };
+
+      expect(() => assertEditableTableItemsSchema(schema, schema, controlId)).toThrow(
+        JsonSchemaRendererKitError,
+      );
+    });
+
+    it('should throw when an object property has an unsupported type', () => {
+      const schema = {
+        type: JsonSchemaType.Array,
+        items: {
+          type: JsonSchemaType.Object,
+          properties: {
+            tags: { type: JsonSchemaType.Array },
+          },
+        },
+      };
+
+      expect(() => assertEditableTableItemsSchema(schema, schema, controlId)).toThrow(
+        JsonSchemaRendererKitError,
+      );
+      expect(() => assertEditableTableItemsSchema(schema, schema, controlId)).toThrow(
         '[json-schema-renderer-kit] editable-table column "tags" has unsupported type "array". Only string, number, integer, and boolean columns are supported.',
       );
     });

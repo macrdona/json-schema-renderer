@@ -14,6 +14,10 @@ const ValueProperty = 'value';
 const LabelProperty = 'label';
 const PropertyIdProperty = 'propertyId';
 const ChoicesProperty = 'choices';
+const MonospaceProperty = 'monospace';
+const MultilineProperty = 'multiline';
+const SpanProperty = 'span';
+const CardFieldSpans = ['2', 'all'] as const;
 
 export function readString(options: ElementOptions, key: string, fallback: string): string {
   const value = options?.[key];
@@ -147,6 +151,16 @@ export type TableColumnOption = {
   choices?: readonly KitChoice[];
 };
 
+export type CardFieldSpanOption = (typeof CardFieldSpans)[number];
+
+export type CardFieldOption = {
+  propertyId: string;
+  label: Translatable;
+  monospace?: boolean;
+  multiline?: boolean;
+  span?: CardFieldSpanOption;
+};
+
 export function readChoiceArray(
   options: ElementOptions,
   key: string,
@@ -257,4 +271,76 @@ function readTableColumnOption(value: unknown): TableColumnOption | undefined {
   }
 
   return { propertyId, label, choices };
+}
+
+export function readCardFieldOptions(
+  options: ElementOptions,
+  key: string,
+): readonly CardFieldOption[] {
+  const value = options?.[key];
+  if (!Array.isArray(value) || value.length === 0) {
+    return [];
+  }
+
+  const fields: CardFieldOption[] = [];
+  for (const entry of value) {
+    const field = readCardFieldOption(entry);
+    if (field === undefined) {
+      throw new JsonSchemaRendererKitError(invalidCardFieldMessage(entry));
+    }
+
+    fields.push(field);
+  }
+
+  return fields;
+}
+
+function invalidCardFieldMessage(value: unknown): string {
+  if (typeof value !== 'object' || value === null) {
+    return 'Invalid card field definition: expected an object with propertyId and label.';
+  }
+
+  const record = value as Record<string, unknown>;
+  const propertyId = record[PropertyIdProperty];
+  if (typeof propertyId === 'string' && propertyId.length > 0) {
+    return `Invalid card field definition for "${propertyId}": label must be a Translatable.`;
+  }
+
+  return 'Invalid card field definition: propertyId must be a non-empty string and label must be a Translatable.';
+}
+
+function readCardFieldOption(value: unknown): CardFieldOption | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
+
+  const record = value as Record<string, unknown>;
+  const propertyId = record[PropertyIdProperty];
+  const label = record[LabelProperty];
+  if (typeof propertyId !== 'string' || propertyId.length === 0 || !isTranslatable(label)) {
+    return undefined;
+  }
+
+  const monospace = record[MonospaceProperty];
+  if (monospace !== undefined && typeof monospace !== 'boolean') {
+    return undefined;
+  }
+
+  const multiline = record[MultilineProperty];
+  if (multiline !== undefined && typeof multiline !== 'boolean') {
+    return undefined;
+  }
+
+  const span = record[SpanProperty];
+  if (span !== undefined && !CardFieldSpans.some((allowed) => allowed === span)) {
+    return undefined;
+  }
+
+  return {
+    propertyId,
+    label,
+    ...(typeof monospace === 'boolean' ? { monospace } : {}),
+    ...(typeof multiline === 'boolean' ? { multiline } : {}),
+    ...(span !== undefined ? { span: span as CardFieldSpanOption } : {}),
+  };
 }

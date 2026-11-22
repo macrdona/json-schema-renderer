@@ -25,6 +25,8 @@ const MIN_CHOICES = 1;
 export class Dropdown extends AbstractKitSimpleFormControl {
   static readonly controlSelector = 'dropdown';
 
+  protected override readonly compatibleSchemaTypes = [JsonSchemaType.String];
+
   readonly optionsSchema: JsonSchema = {
     type: JsonSchemaType.Object,
     required: [KitFormControlOption.Choices],

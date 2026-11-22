@@ -17,6 +17,7 @@ import {
 import { AbstractKitFormControl, KitFormControlOption } from '../abstract';
 import { TextInputType } from '../text-input/text-input-type';
 import {
+  assertEditableTableItemsSchema,
   createEmptyRow,
   EditableTableColumnKind,
   resolveEditableTableColumns,
@@ -73,6 +74,8 @@ type RowView = {
 })
 export class EditableTable extends AbstractKitFormControl {
   static readonly controlSelector = 'editable-table';
+
+  protected override readonly compatibleSchemaTypes = [JsonSchemaType.Array];
 
   readonly optionsSchema: JsonSchema = {
     type: JsonSchemaType.Object,
@@ -154,6 +157,16 @@ export class EditableTable extends AbstractKitFormControl {
     return show ? this.controlErrors() : [];
   });
   protected readonly isTableInvalid = computed(() => this.tableErrors().length > 0);
+
+  protected override validateSchemaTypeCompatibility(controlId: string): void {
+    super.validateSchemaTypeCompatibility(controlId);
+
+    assertEditableTableItemsSchema(
+      this.schemaApi.getPropertySchema(controlId),
+      this.schemaApi.getDataSchema(),
+      controlId,
+    );
+  }
 
   protected override onFormSubmit(): void {
     this.touchAll();

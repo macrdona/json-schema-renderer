@@ -7,7 +7,12 @@ import {
 import { JsonSchemaRendererKitError } from '../../errors';
 import { requireTableColumns, type KitChoice, type TableColumnOption } from '../../shared';
 import { ValidationFormat } from '../../validators/validation-format';
-import { allowsNull, primaryType, resolveItemsSchema } from '../../validators/validator-utils';
+import {
+  allowsNull,
+  primaryType,
+  resolveItemsSchema,
+  resolveSchema,
+} from '../../validators/validator-utils';
 import { TextInputType } from '../text-input/text-input-type';
 
 export const EditableTableColumnKind = {
@@ -35,18 +40,50 @@ const EmptyString = '';
 const ControlSelector = 'editable-table';
 const IntegerStep = '1';
 const AnyStep = 'any';
+const CompatibleItemSchemaTypes = [JsonSchemaType.Object] as const;
 const SupportedColumnTypes = new Set<JsonSchemaType>([
   JsonSchemaType.String,
   JsonSchemaType.Number,
   JsonSchemaType.Integer,
   JsonSchemaType.Boolean,
 ]);
+const IncompatibleItemsSchemaTypeMessage = (controlId: string, type: string | null): string =>
+  `Control "${controlId}" array items have schema type "${type ?? 'unknown'}" which is incompatible with [${CompatibleItemSchemaTypes.join(', ')}].`;
 const UnsupportedColumnMessage = (propertyId: string, type: string): string =>
   `${ControlSelector} column "${propertyId}" has unsupported type "${type}". Only string, number, integer, and boolean columns are supported.`;
 const SelectRequiresStringMessage = (propertyId: string): string =>
   `${ControlSelector} column "${propertyId}" defines choices but is not a string property.`;
 const SelectRequiresChoicesMessage = (propertyId: string): string =>
   `${ControlSelector} column "${propertyId}" is a select column but has no choices or string enum values.`;
+
+export function assertEditableTableItemsSchema(
+  schema: JsonSchema,
+  rootSchema: JsonSchema,
+  controlId: string,
+): void {
+  const items = resolveItemsSchema(schema, rootSchema);
+  const itemType = items === null ? null : primaryType(items);
+  if (
+    items === null ||
+    itemType === null ||
+    !(CompatibleItemSchemaTypes as readonly JsonSchemaType[]).includes(itemType)
+  ) {
+    throw new JsonSchemaRendererKitError(IncompatibleItemsSchemaTypeMessage(controlId, itemType));
+  }
+
+  for (const [propertyId, propertySchema] of Object.entries(items.properties ?? {})) {
+    const resolved = resolveSchema(propertySchema, rootSchema);
+    const propertyType = resolved === null ? null : primaryType(resolved);
+    if (propertyType === null || !SupportedColumnTypes.has(propertyType)) {
+      throw new JsonSchemaRendererKitError(
+        UnsupportedColumnMessage(
+          propertyId,
+          propertyType === null ? String(propertySchema.type) : propertyType,
+        ),
+      );
+    }
+  }
+}
 
 export function resolveEditableTableColumns(
   schema: JsonSchema,

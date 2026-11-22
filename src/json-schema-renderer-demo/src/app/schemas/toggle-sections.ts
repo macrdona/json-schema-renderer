@@ -22,6 +22,12 @@ const tableColumn = (propertyId: string, label: string) => ({
   label: translationKey(label),
 });
 
+const cardField = (propertyId: string, label: string, extras: Record<string, unknown> = {}) => ({
+  propertyId,
+  label: translationKey(label),
+  ...extras,
+});
+
 const PreferenceChoice = {
   Email: 'Email',
   Sms: 'SMS',
@@ -45,7 +51,15 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
       jsonSchema: {
         type: JsonSchemaType.Object,
         properties: {
-          details: { type: JsonSchemaType.Object },
+          details: {
+            type: JsonSchemaType.Object,
+            properties: {
+              accountId: { type: JsonSchemaType.String },
+              owner: { type: JsonSchemaType.String },
+              phone: { type: [JsonSchemaType.String, JsonSchemaType.Null] },
+              billingAddress: { type: JsonSchemaType.String },
+            },
+          },
         },
       },
       uiSchema: {
@@ -67,9 +81,26 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
               title: ToggleSectionTitle.Profile,
               layout: 'columns',
               columns: 2,
+              fields: [
+                cardField('accountId', 'Account ID', { monospace: true }),
+                cardField('owner', 'Owner'),
+                cardField('phone', 'Phone'),
+                cardField('billingAddress', 'Billing address', {
+                  multiline: true,
+                  span: 'all',
+                }),
+              ],
             },
           },
         ],
+      },
+    },
+    viewData: {
+      details: {
+        accountId: 'ACC-20418',
+        owner: 'Priya Raman',
+        phone: null,
+        billingAddress: 'Harbor Street Cafe\n214 Water Street',
       },
     },
     formDefinition: {
@@ -125,7 +156,14 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
       jsonSchema: {
         type: JsonSchemaType.Object,
         properties: {
-          detailsRows: { type: JsonSchemaType.Object },
+          detailsRows: {
+            type: JsonSchemaType.Object,
+            properties: {
+              channel: { type: JsonSchemaType.String },
+              topics: { type: JsonSchemaType.String },
+              digest: { type: JsonSchemaType.String },
+            },
+          },
         },
       },
       uiSchema: {
@@ -146,9 +184,21 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
             options: {
               title: ToggleSectionTitle.Preferences,
               layout: 'rows',
+              fields: [
+                cardField('channel', 'Preferred channel'),
+                cardField('topics', 'Topics'),
+                cardField('digest', 'Weekly digest'),
+              ],
             },
           },
         ],
+      },
+    },
+    viewData: {
+      detailsRows: {
+        channel: PreferenceChoice.Email,
+        topics: 'Product updates, Security',
+        digest: 'Enabled',
       },
     },
     formDefinition: {

@@ -1,14 +1,25 @@
-import { computed, Directive } from '@angular/core';
+import { computed, Directive, effect } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractCustomFormControl,
   FormControlEventType,
+  JsonSchemaType,
 } from '@macrdona/json-schema-renderer-core';
+import { JsonSchemaRendererKitError } from '../../errors';
 import { readOptionalTranslatable, readTranslatable } from '../../shared';
+import { primaryType } from '../../validators/validator-utils';
 import { KitFormControlOption } from './kit-form-control-options';
+
+const IncompatibleSchemaTypeMessage = (
+  controlId: string,
+  type: string | null,
+  compatibleTypes: readonly JsonSchemaType[],
+): string =>
+  `Control "${controlId}" has schema type "${type ?? 'unknown'}" which is incompatible with [${compatibleTypes.join(', ')}].`;
 
 @Directive()
 export abstract class AbstractKitFormControl extends AbstractCustomFormControl {
+  protected readonly compatibleSchemaTypes: readonly JsonSchemaType[] = [];
   protected readonly controlId = computed(() => this.uiElement().controlId);
   protected readonly helpId = computed(() => `${this.controlId()}-help`);
   protected readonly errorId = computed(() => `${this.controlId()}-error`);
@@ -25,6 +36,11 @@ export abstract class AbstractKitFormControl extends AbstractCustomFormControl {
 
   constructor() {
     super();
+
+    effect(() => {
+      this.validateSchemaTypeCompatibility(this.uiElement().controlId);
+    });
+
     this.controlEvents$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
       if (event.type !== FormControlEventType.FormSubmit) {
         return;
@@ -32,6 +48,21 @@ export abstract class AbstractKitFormControl extends AbstractCustomFormControl {
 
       this.onFormSubmit();
     });
+  }
+
+  protected validateSchemaTypeCompatibility(controlId: string): void {
+    const compatibleTypes = this.compatibleSchemaTypes;
+    if (compatibleTypes.length === 0) {
+      return;
+    }
+
+    const schema = this.schemaApi.getPropertySchema(controlId);
+    const type = primaryType(schema);
+    if (type === null || !compatibleTypes.includes(type)) {
+      throw new JsonSchemaRendererKitError(
+        IncompatibleSchemaTypeMessage(controlId, type, compatibleTypes),
+      );
+    }
   }
 
   protected onFormSubmit(): void {

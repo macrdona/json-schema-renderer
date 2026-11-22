@@ -4,11 +4,14 @@ import {
   ControlElement,
   ControlReadyApi,
   ElementType,
+  JsonSchemaType,
   SchemaApi,
   SystemConfigurationApi,
+  TranslatableType,
   ViewDataApi,
 } from '@macrdona/json-schema-renderer-core';
 import { type Mocked, vi } from 'vitest';
+import { JsonSchemaRendererKitError } from '../../errors';
 import { FieldCardLayout, ReadOnlyCard } from './read-only-card';
 
 describe('ReadOnlyCardTests', () => {
@@ -20,12 +23,65 @@ describe('ReadOnlyCardTests', () => {
 
   const controlId = 'card';
 
-  const render = (options?: Record<string, unknown>): void => {
+  const translationKey = (translation: string) => ({
+    type: TranslatableType.TranslationKey,
+    translation,
+  });
+
+  const cardField = (
+    propertyId: string,
+    label: string,
+    extras: Record<string, unknown> = {},
+  ): Record<string, unknown> => ({
+    propertyId,
+    label: translationKey(label),
+    ...extras,
+  });
+
+  const defaultFields = [
+    cardField('accountId', 'Account ID', { monospace: true }),
+    cardField('owner', 'Owner'),
+    cardField('phone', 'Phone'),
+    cardField('billingAddress', 'Billing address', { multiline: true, span: 'all' }),
+  ];
+
+  const cardSchema = {
+    type: JsonSchemaType.Object,
+    properties: {
+      accountId: { type: JsonSchemaType.String },
+      owner: { type: JsonSchemaType.String },
+      phone: { type: [JsonSchemaType.String, JsonSchemaType.Null] },
+      billingAddress: { type: JsonSchemaType.String },
+    },
+  };
+
+  const defaultViewData: Record<string, unknown> = {
+    accountId: 'ACC-20418',
+    owner: 'Priya Raman',
+    phone: null,
+    billingAddress: 'Harbor Street Cafe\n214 Water Street',
+  };
+
+  const render = (
+    options?: Record<string, unknown>,
+    viewValues: Record<string, unknown> = defaultViewData,
+  ): void => {
+    const nestedValues = new Map<string, unknown>(
+      Object.entries(viewValues).map(([key, value]) => [`${controlId}.${key}`, value]),
+    );
+    viewDataApi.hasProperty.mockImplementation((propertyId: string) =>
+      nestedValues.has(propertyId),
+    );
+    viewDataApi.getValue.mockImplementation((propertyId: string) => nestedValues.get(propertyId));
+
     const element: ControlElement = {
       elementType: ElementType.Control,
       controlId,
       controlSelector: ReadOnlyCard.controlSelector,
-      options,
+      options: {
+        fields: defaultFields,
+        ...options,
+      },
     };
     fixture = TestBed.createComponent(ReadOnlyCard);
     fixture.componentRef.setInput('uiElement', element);
@@ -44,11 +100,16 @@ describe('ReadOnlyCardTests', () => {
   beforeEach(async () => {
     schemaApi = {
       validateElementOptions: vi.fn(),
+      getPropertySchema: vi.fn().mockReturnValue(cardSchema),
+      getDataSchema: vi.fn().mockReturnValue(cardSchema),
     } as unknown as Mocked<SchemaApi>;
     controlReadyApi = {
       markReady: vi.fn(),
     } as unknown as Mocked<ControlReadyApi>;
-    viewDataApi = {} as unknown as Mocked<ViewDataApi>;
+    viewDataApi = {
+      hasProperty: vi.fn().mockReturnValue(false),
+      getValue: vi.fn(),
+    } as unknown as Mocked<ViewDataApi>;
     systemConfigurationApi = {
       getLanguageCode: vi.fn().mockReturnValue('en'),
     } as unknown as Mocked<SystemConfigurationApi>;
@@ -73,7 +134,7 @@ describe('ReadOnlyCardTests', () => {
       expect(controlReadyApi.markReady).toHaveBeenCalledWith(controlId);
     });
 
-    it('should omit the title when no options are provided', () => {
+    it('should omit the title when no title option is provided', () => {
       render();
 
       expect(query('.card-header h2')).toBeNull();
@@ -167,7 +228,7 @@ describe('ReadOnlyCardTests', () => {
       expect(Array.from(query('dl')?.classList ?? [])).toEqual(['field-rows']);
     });
 
-    it('should render the empty, monospace and plain field values', () => {
+    it('should render the empty, monospace and plain field values from view data', () => {
       render();
 
       expect(query('dd .text-body-secondary')?.textContent).toBe('Not provided');
@@ -221,7 +282,7 @@ describe('ReadOnlyCardTests', () => {
     });
 
     test.each([
-      { name: 'no options', options: undefined },
+      { name: 'no action options', options: {} },
       { name: 'an empty label', options: { actionLabel: '' } },
       { name: 'a non-string label', options: { actionLabel: 5 } },
       { name: 'only an href', options: { actionHref: '/accounts/1' } },
@@ -229,6 +290,40 @@ describe('ReadOnlyCardTests', () => {
       render(options);
 
       expect(query('.card-header a')).toBeNull();
+    });
+
+    it('should throw when fields are missing from the options', () => {
+      expect(() =>
+        render({
+          fields: [],
+        }),
+      ).toThrow(JsonSchemaRendererKitError);
+    });
+
+    it('should throw when a field is not defined on the object schema', () => {
+      expect(() =>
+        render({
+          fields: [cardField('missing', 'Missing')],
+        }),
+      ).toThrow(JsonSchemaRendererKitError);
+    });
+
+    it('should read values from the object at the control id when nested paths are absent', () => {
+      viewDataApi.hasProperty.mockImplementation((propertyId: string) => propertyId === controlId);
+      viewDataApi.getValue.mockReturnValue(defaultViewData);
+
+      const element: ControlElement = {
+        elementType: ElementType.Control,
+        controlId,
+        controlSelector: ReadOnlyCard.controlSelector,
+        options: { fields: defaultFields },
+      };
+      fixture = TestBed.createComponent(ReadOnlyCard);
+      fixture.componentRef.setInput('uiElement', element);
+      fixture.detectChanges();
+
+      expect(query('dd .font-monospace')?.textContent).toBe('ACC-20418');
+      expect(queryAll('dd')[1].textContent?.trim()).toBe('Priya Raman');
     });
   });
 });
