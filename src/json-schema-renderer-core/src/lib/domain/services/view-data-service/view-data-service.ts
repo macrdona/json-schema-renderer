@@ -1,11 +1,17 @@
 import { inject, Injectable } from '@angular/core';
-import { JsonSchema, JsonSchemaRendererError } from '../../models';
+import {
+  JsonSchema,
+  JsonSchemaParserError,
+  JsonSchemaRendererCoreError,
+  JsonSchemaType,
+} from '../../models';
 import { ReadonlyDataProcessingService } from '../readonly-data-processing-service/readonly-data-processing-service';
 import { SchemaService } from '../schema-service/schema-service';
 import { SystemConfigurationService } from '../system-configuration-service/system-configuration-service';
 
 const ObjectParseMessage = 'Unable to parse value as object.';
 const AlreadyInitializedMessage = 'View data has already been initialized.';
+const EmptyPropertyId = '';
 
 @Injectable()
 export class ViewDataService extends ReadonlyDataProcessingService {
@@ -15,12 +21,12 @@ export class ViewDataService extends ReadonlyDataProcessingService {
 
   initialize(data: Record<string, unknown> | null | undefined): void {
     if (this.initialized) {
-      throw new JsonSchemaRendererError(AlreadyInitializedMessage);
+      throw new JsonSchemaRendererCoreError(AlreadyInitializedMessage);
     }
 
     const source = data ?? {};
     if (!this.isPlainObject(source)) {
-      throw new JsonSchemaRendererError(ObjectParseMessage);
+      throw new JsonSchemaParserError(ObjectParseMessage, EmptyPropertyId, JsonSchemaType.Object);
     }
 
     this.parseData(this.getRootDataSchema(), source);

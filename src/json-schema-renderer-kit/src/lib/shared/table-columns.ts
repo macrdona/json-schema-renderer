@@ -1,8 +1,5 @@
-import {
-  JsonSchema,
-  JsonSchemaRendererError,
-  type Translatable,
-} from '@macrdona/json-schema-renderer-core';
+import { JsonSchema, type Translatable } from '@macrdona/json-schema-renderer-core';
+import { JsonSchemaRendererKitError } from '../errors';
 import { resolveItemsSchema, resolveSchema } from '../validators/validator-utils';
 import type { TableColumnOption } from './option-readers';
 
@@ -40,24 +37,24 @@ export function requireTableColumns(
 ): readonly TableColumn[] {
   const properties = resolveItemProperties(schema, rootSchema);
   if (properties === undefined || Object.keys(properties).length === 0) {
-    throw new JsonSchemaRendererError(`${controlSelector} ${EmptySchemaColumnsMessage}`);
+    throw new JsonSchemaRendererKitError(`${controlSelector} ${EmptySchemaColumnsMessage}`);
   }
 
   if (columnDefinitions.length === 0) {
-    throw new JsonSchemaRendererError(`${controlSelector} ${EmptyOptionColumnsMessage}`);
+    throw new JsonSchemaRendererKitError(`${controlSelector} ${EmptyOptionColumnsMessage}`);
   }
 
   return columnDefinitions.map((definition) => {
     const propertySchema = properties[definition.propertyId];
     if (propertySchema === undefined) {
-      throw new JsonSchemaRendererError(
+      throw new JsonSchemaRendererKitError(
         UnknownColumnMessage(controlSelector, definition.propertyId),
       );
     }
 
     const resolved = resolveSchema(propertySchema, rootSchema);
     if (resolved === null) {
-      throw new JsonSchemaRendererError(
+      throw new JsonSchemaRendererKitError(
         UnresolvedColumnMessage(controlSelector, definition.propertyId),
       );
     }

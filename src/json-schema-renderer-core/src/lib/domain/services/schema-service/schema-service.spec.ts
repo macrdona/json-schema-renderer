@@ -5,7 +5,6 @@ import {
   ElementType,
   FormDefinition,
   JsonSchema,
-  JsonSchemaRendererError,
   JsonSchemaType,
   SchemaValidationError,
 } from '../../models';
@@ -120,9 +119,7 @@ describe('SchemaServiceTests', () => {
       service.initialize(instanceId, validDefinition);
 
       expect(() => service.initialize(instanceId, validDefinition)).toThrow(
-        new JsonSchemaRendererError(
-          `Schemas for instance "${instanceId}" have already been initialized.`,
-        ),
+        `[json-schema-renderer] Schemas for instance "${instanceId}" have already been initialized.`,
       );
     });
 
@@ -201,7 +198,7 @@ describe('SchemaServiceTests', () => {
           ...validDefinition,
           jsonSchema: { type: JsonSchemaType.String },
         }),
-      ).toThrow(new JsonSchemaRendererError('jsonSchema (root) must have type "object"'));
+      ).toThrow(new SchemaValidationError('jsonSchema (root) must have type "object"'));
     });
 
     it('should reject a supplemental schema whose root type is not object', () => {
@@ -210,9 +207,7 @@ describe('SchemaServiceTests', () => {
           ...validDefinition,
           supplementalDataSchema: { type: JsonSchemaType.String },
         }),
-      ).toThrow(
-        new JsonSchemaRendererError('supplementalDataSchema (root) must have type "object"'),
-      );
+      ).toThrow(new SchemaValidationError('supplementalDataSchema (root) must have type "object"'));
     });
 
     it('should accept schemas that use definitions refs, object schemas, and valid property names', () => {
@@ -614,7 +609,7 @@ describe('SchemaServiceTests', () => {
   describe('getDataSchema', () => {
     it('should throw when schemas are not initialized for the instance id', () => {
       expect(() => service.getDataSchema(instanceId)).toThrow(
-        new JsonSchemaRendererError('Schemas have not been initialized.'),
+        '[json-schema-renderer] Schemas have not been initialized.',
       );
     });
 
@@ -640,7 +635,7 @@ describe('SchemaServiceTests', () => {
       service.clear(instanceId);
 
       expect(() => service.getDataSchema(instanceId)).toThrow(
-        new JsonSchemaRendererError('Schemas have not been initialized.'),
+        '[json-schema-renderer] Schemas have not been initialized.',
       );
     });
 
@@ -652,7 +647,7 @@ describe('SchemaServiceTests', () => {
       service.clear(instanceId);
 
       expect(() => service.getDataSchema(instanceId)).toThrow(
-        new JsonSchemaRendererError('Schemas have not been initialized.'),
+        '[json-schema-renderer] Schemas have not been initialized.',
       );
       expect(service.getDataSchema(otherInstanceId)).toEqual(validDefinition.jsonSchema);
     });
@@ -896,7 +891,7 @@ describe('SchemaServiceTests', () => {
       service.initialize(instanceId, definition);
 
       expect(() => service.getPropertySchema(instanceId, 'orders.0.unit price')).toThrow(
-        new JsonSchemaRendererError('Property id "orders.0.unit price" is invalid.'),
+        '[json-schema-renderer] Property id "orders.0.unit price" is invalid.',
       );
     });
 
@@ -951,16 +946,16 @@ describe('SchemaServiceTests', () => {
       service.initialize(instanceId, definition);
 
       expect(() => service.getPropertySchema(instanceId, 'missing.path')).toThrow(
-        new JsonSchemaRendererError('Unable to find property schema for "missing.path".'),
+        '[json-schema-renderer] Unable to find property schema for "missing.path".',
       );
       expect(() => service.getPropertySchema(instanceId, 'orders.0.missing')).toThrow(
-        new JsonSchemaRendererError('Unable to find property schema for "orders.0.missing".'),
+        '[json-schema-renderer] Unable to find property schema for "orders.0.missing".',
       );
     });
 
     it('should throw when schemas are not initialized for the instance id', () => {
       expect(() => service.getPropertySchema(instanceId, 'personalInfo.firstName')).toThrow(
-        new JsonSchemaRendererError('Schemas have not been initialized.'),
+        '[json-schema-renderer] Schemas have not been initialized.',
       );
     });
 
@@ -969,7 +964,7 @@ describe('SchemaServiceTests', () => {
       service.clear(instanceId);
 
       expect(() => service.getPropertySchema(instanceId, 'personalInfo')).toThrow(
-        new JsonSchemaRendererError('Schemas have not been initialized.'),
+        '[json-schema-renderer] Schemas have not been initialized.',
       );
     });
 
@@ -981,7 +976,7 @@ describe('SchemaServiceTests', () => {
       service.initialize(instanceId, definition);
 
       expect(() => service.getPropertySchema(instanceId, propertyId)).toThrow(
-        new JsonSchemaRendererError(`Unable to find property schema for "${propertyId}".`),
+        `[json-schema-renderer] Unable to find property schema for "${propertyId}".`,
       );
     });
 
@@ -997,7 +992,7 @@ describe('SchemaServiceTests', () => {
       service.initialize(instanceId, definition);
 
       expect(() => service.getPropertySchema(instanceId, propertyId)).toThrow(
-        new JsonSchemaRendererError(`Property id "${propertyId}" is invalid.`),
+        `[json-schema-renderer] Property id "${propertyId}" is invalid.`,
       );
     });
 
@@ -1010,7 +1005,7 @@ describe('SchemaServiceTests', () => {
         type: JsonSchemaType.String,
       });
       expect(() => service.getPropertySchema(otherInstanceId, 'personalInfo')).toThrow(
-        new JsonSchemaRendererError('Unable to find property schema for "personalInfo".'),
+        '[json-schema-renderer] Unable to find property schema for "personalInfo".',
       );
     });
   });

@@ -210,13 +210,13 @@ describe('JsonSchemaViewTests', () => {
       expect(logger.debug).toHaveBeenNthCalledWith(7, 'View initialization completed.');
     });
 
-    it('should log and rethrow when initialization fails', () => {
+    it('should rethrow when initialization fails', () => {
       schemaService.initialize.mockImplementation(() => {
         throw new Error('boom');
       });
 
       expect(() => initialize()).toThrow('boom');
-      expect(logger.error).toHaveBeenCalledWith('View initialization failed.');
+      expect(logger.error).not.toHaveBeenCalled();
     });
 
     it('should start bindings and emit viewReady when all controls are ready', () => {

@@ -1,5 +1,5 @@
 import { inject, Injectable, InjectionToken, Injector } from '@angular/core';
-import { JsonSchemaRendererError } from '../../../domain/models';
+import { JsonSchemaRendererCoreError } from '../../../domain/models';
 import {
   CUSTOM_CONTENTS_TOKENS,
   CUSTOM_FORM_CONTROLS_TOKENS,
@@ -92,7 +92,7 @@ export class ElementRegistryService {
 
     const refreshed = getMap()?.get(selector);
     if (refreshed === undefined) {
-      throw new JsonSchemaRendererError(UnresolvedComponentMessage(kind, selector));
+      throw new JsonSchemaRendererCoreError(UnresolvedComponentMessage(kind, selector));
     }
 
     return refreshed;

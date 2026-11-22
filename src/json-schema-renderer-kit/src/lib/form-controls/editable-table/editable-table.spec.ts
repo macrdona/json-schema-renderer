@@ -9,7 +9,6 @@ import {
   FormControlEventType,
   FormControlStatuses,
   FormDataApi,
-  JsonSchemaRendererError,
   JsonSchemaType,
   SchemaApi,
   SystemConfigurationApi,
@@ -17,6 +16,7 @@ import {
 } from '@macrdona/json-schema-renderer-core';
 import { Subject } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
+import { JsonSchemaRendererKitError } from '../../errors';
 import { EditableTable } from './editable-table';
 
 const itemsPropertySchema = {
@@ -272,11 +272,11 @@ describe('EditableTableTests', () => {
     schemaApi.getPropertySchema.mockReturnValue(emptyColumnsSchema);
     schemaApi.getDataSchema.mockReturnValue(emptyColumnsSchema);
 
-    expect(() => render()).toThrow(JsonSchemaRendererError);
+    expect(() => render()).toThrow(JsonSchemaRendererKitError);
   });
 
   it('should throw when UI options define no columns', () => {
-    expect(() => render({ options: { columns: [] } })).toThrow(JsonSchemaRendererError);
+    expect(() => render({ options: { columns: [] } })).toThrow(JsonSchemaRendererKitError);
   });
 
   it('should adapt columns to the UI schema definitions and property schema types', () => {

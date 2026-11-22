@@ -1,6 +1,6 @@
 import { Injectable, NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { JsonSchema, JsonSchemaRendererError, JsonSchemaType } from '../../models';
+import { JsonSchema, JsonSchemaType } from '../../models';
 import { ReadonlyDataProcessingService } from './readonly-data-processing-service';
 
 interface ParseFailure {
@@ -98,7 +98,7 @@ describe('ReadonlyDataProcessingServiceTests', () => {
       'should throw when the property id is "$propertyId"',
       ({ propertyId }) => {
         expect(() => service.getValue(propertyId)).toThrow(
-          new JsonSchemaRendererError(`Property id "${propertyId}" is invalid.`),
+          `[json-schema-renderer] Property id "${propertyId}" is invalid.`,
         );
       },
     );
@@ -131,7 +131,7 @@ describe('ReadonlyDataProcessingServiceTests', () => {
 
     it('should throw when the property id is invalid', () => {
       expect(() => service.hasProperty('1name')).toThrow(
-        new JsonSchemaRendererError('Property id "1name" is invalid.'),
+        '[json-schema-renderer] Property id "1name" is invalid.',
       );
     });
   });
@@ -139,7 +139,7 @@ describe('ReadonlyDataProcessingServiceTests', () => {
   describe('parseData', () => {
     it('should throw when the root schema is not an object', () => {
       expect(() => service.load({ type: JsonSchemaType.Array }, {})).toThrow(
-        new JsonSchemaRendererError('Unable to parse value as object.'),
+        '[json-schema-renderer] Unable to parse value as object.',
       );
     });
 

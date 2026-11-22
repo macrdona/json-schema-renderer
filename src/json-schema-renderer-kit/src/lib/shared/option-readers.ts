@@ -1,10 +1,10 @@
 import {
-  JsonSchemaRendererError,
   TranslatableType,
   type Translatable,
   type TranslationKey,
   type TranslationObject,
 } from '@macrdona/json-schema-renderer-core';
+import { JsonSchemaRendererKitError } from '../errors';
 
 export type ElementOptions = Record<string, unknown> | undefined;
 
@@ -187,7 +187,7 @@ export function readTableColumnOptions(
   for (const entry of value) {
     const column = readTableColumnOption(entry);
     if (column === undefined) {
-      throw new JsonSchemaRendererError(invalidTableColumnMessage(entry));
+      throw new JsonSchemaRendererKitError(invalidTableColumnMessage(entry));
     }
 
     columns.push(column);

@@ -37,8 +37,6 @@ import {
 } from '../../../domain/services';
 import { UiElementMap } from '../ui-element-map/ui-element-map';
 
-const FormInitializationFailedMessage = 'Form initialization failed.';
-
 @Component({
   selector: 'json-schema-form',
   templateUrl: './json-schema-form.html',
@@ -96,44 +94,39 @@ export class JsonSchemaForm implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    try {
-      this.systemConfigurationService.initialize(this.systemConfiguration(), RenderType.Form);
-      this.logger.debug('Configuration validated.');
+    this.systemConfigurationService.initialize(this.systemConfiguration(), RenderType.Form);
+    this.logger.debug('Configuration validated.');
 
-      this.schemaService.initialize(
-        this.systemConfigurationService.getInstanceId(),
-        this.formDefinition(),
-      );
-      this.logger.debug('Schemas validated.');
+    this.schemaService.initialize(
+      this.systemConfigurationService.getInstanceId(),
+      this.formDefinition(),
+    );
+    this.logger.debug('Schemas validated.');
 
-      this.supplementalDataService.initialize(
-        this.formDefinition().supplementalDataSchema,
-        this.supplementalData(),
-      );
-      this.logger.debug('Supplemental data parsed.');
+    this.supplementalDataService.initialize(
+      this.formDefinition().supplementalDataSchema,
+      this.supplementalData(),
+    );
+    this.logger.debug('Supplemental data parsed.');
 
-      this.formService.initialize(this.formData());
-      this.logger.debug('Form data parsed.');
+    this.formService.initialize(this.formData());
+    this.logger.debug('Form data parsed.');
 
-      this.bindingEvaluationService.register(this.formDefinition().viewModelSchema);
-      this.logger.debug('View model bindings registered.');
+    this.bindingEvaluationService.register(this.formDefinition().viewModelSchema);
+    this.logger.debug('View model bindings registered.');
 
-      this.controlReadyService.initialize(this.formDefinition().uiSchema);
-      this.controlReadyService
-        .whenAllReady()
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe(() => {
-          this.bindingEvaluationService.start();
-          this.logger.debug('View model bindings started.');
-          this.formReady.emit();
-        });
+    this.controlReadyService.initialize(this.formDefinition().uiSchema);
+    this.controlReadyService
+      .whenAllReady()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.bindingEvaluationService.start();
+        this.logger.debug('View model bindings started.');
+        this.formReady.emit();
+      });
 
-      this.isInitialized.set(true);
-      this.logger.debug('Form initialization completed.');
-    } catch (error) {
-      this.logger.error(FormInitializationFailedMessage);
-      throw error;
-    }
+    this.isInitialized.set(true);
+    this.logger.debug('Form initialization completed.');
   }
 
   submit(): FormSubmitResult {

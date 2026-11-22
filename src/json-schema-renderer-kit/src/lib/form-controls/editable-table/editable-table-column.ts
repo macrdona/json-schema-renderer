@@ -1,10 +1,10 @@
 import {
   JsonSchema,
-  JsonSchemaRendererError,
   JsonSchemaType,
   TranslatableType,
   type Translatable,
 } from '@macrdona/json-schema-renderer-core';
+import { JsonSchemaRendererKitError } from '../../errors';
 import { requireTableColumns, type KitChoice, type TableColumnOption } from '../../shared';
 import { ValidationFormat } from '../../validators/validation-format';
 import { allowsNull, primaryType, resolveItemsSchema } from '../../validators/validator-utils';
@@ -93,7 +93,7 @@ function toColumn(
 ): EditableTableColumn {
   const type = primaryType(schema);
   if (type === null || !SupportedColumnTypes.has(type)) {
-    throw new JsonSchemaRendererError(
+    throw new JsonSchemaRendererKitError(
       UnsupportedColumnMessage(propertyId, type === null ? String(schema.type) : type),
     );
   }
@@ -122,11 +122,11 @@ function resolveSelectChoices(
 ): readonly KitChoice[] | undefined {
   if (choices !== undefined) {
     if (type !== JsonSchemaType.String) {
-      throw new JsonSchemaRendererError(SelectRequiresStringMessage(propertyId));
+      throw new JsonSchemaRendererKitError(SelectRequiresStringMessage(propertyId));
     }
 
     if (choices.length === 0) {
-      throw new JsonSchemaRendererError(SelectRequiresChoicesMessage(propertyId));
+      throw new JsonSchemaRendererKitError(SelectRequiresChoicesMessage(propertyId));
     }
 
     return choices;

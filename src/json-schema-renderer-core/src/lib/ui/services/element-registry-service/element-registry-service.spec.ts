@@ -1,7 +1,6 @@
 import { InjectionToken, Injector, NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
-import { JsonSchemaRendererError } from '../../../domain/models';
 import {
   CUSTOM_CONTENTS_TOKENS,
   CUSTOM_FORM_CONTROLS_TOKENS,
@@ -79,7 +78,7 @@ describe('ElementRegistryServiceTests', () => {
       const service = configure(otherToken, [component]);
 
       expect(() => resolveWith(service, method, 'other')).toThrow(
-        new JsonSchemaRendererError(`Unable to resolve ${kind} component for selector "other".`),
+        `[json-schema-renderer] Unable to resolve ${kind} component for selector "other".`,
       );
     });
 
@@ -96,7 +95,7 @@ describe('ElementRegistryServiceTests', () => {
       const service = configure();
 
       expect(() => resolveWith(service, method, 'missing')).toThrow(
-        new JsonSchemaRendererError(`Unable to resolve ${kind} component for selector "missing".`),
+        `[json-schema-renderer] Unable to resolve ${kind} component for selector "missing".`,
       );
     });
 
@@ -146,7 +145,7 @@ describe('ElementRegistryServiceTests', () => {
       const get = vi.spyOn(TestBed.inject(Injector), 'get').mockReturnValue([initial]);
 
       expect(() => resolveWith(service, method, 'missing')).toThrow(
-        new JsonSchemaRendererError(`Unable to resolve ${kind} component for selector "missing".`),
+        `[json-schema-renderer] Unable to resolve ${kind} component for selector "missing".`,
       );
       expect(resolveWith(service, method, 'initial')).toBe(initial);
       expect(get).toHaveBeenCalledOnce();

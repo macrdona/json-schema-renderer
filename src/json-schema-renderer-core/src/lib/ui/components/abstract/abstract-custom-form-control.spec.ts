@@ -14,7 +14,6 @@ import {
   ElementType,
   JsonSchema,
   FormControlEvent,
-  JsonSchemaRendererError,
   JsonSchemaType,
 } from '../../../domain/models';
 import {
@@ -203,9 +202,7 @@ describe('AbstractCustomFormControlTests', () => {
       fixture.componentRef.setInput('uiElement', buildElement({ controlId: 'profile' }));
 
       expect(() => fixture.detectChanges()).toThrow(
-        new JsonSchemaRendererError(
-          'Control id "profile" was not found as a form control or form array.',
-        ),
+        '[json-schema-renderer] Control id "profile" was not found as a form control or form array.',
       );
     });
 
@@ -422,9 +419,7 @@ describe('AbstractCustomFormControlTests', () => {
       fixture.componentRef.setInput('uiElement', buildElement({ controlId: 'profile' }));
 
       expect(() => fixture.detectChanges()).toThrow(
-        new JsonSchemaRendererError(
-          'Control id "profile" was not found as a form control or form array.',
-        ),
+        '[json-schema-renderer] Control id "profile" was not found as a form control or form array.',
       );
     });
 

@@ -1,8 +1,5 @@
-import {
-  JsonSchemaRendererError,
-  JsonSchemaType,
-  TranslatableType,
-} from '@macrdona/json-schema-renderer-core';
+import { JsonSchemaType, TranslatableType } from '@macrdona/json-schema-renderer-core';
+import { JsonSchemaRendererKitError } from '../errors';
 import { requireTableColumns, resolveItemProperties } from './table-columns';
 
 const translationKey = (translation: string) => ({
@@ -150,7 +147,7 @@ describe('TableColumnsTests', () => {
     it('should throw when the schema defines no columns', () => {
       expect(() =>
         requireTableColumns({ type: JsonSchemaType.Array }, {}, [], 'read-only-table'),
-      ).toThrow(JsonSchemaRendererError);
+      ).toThrow(JsonSchemaRendererKitError);
       expect(() =>
         requireTableColumns({ type: JsonSchemaType.Array }, {}, [], 'read-only-table'),
       ).toThrow(

@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { ControlAction, ControlActionBinding, JsonSchemaRendererError } from '../../models';
+import { ControlAction, ControlActionBinding, JsonSchemaRendererCoreError } from '../../models';
 import { FormService } from '../form-service/form-service';
 import { LoggerService } from '../logger-service/logger-service';
 
@@ -35,13 +35,13 @@ export class ControlActionService {
         this.copyValue(controlId, binding.payload?.['controlId'], correlationId);
         return;
       default:
-        throw new JsonSchemaRendererError(UnsupportedActionMessage(String(binding.action)));
+        throw new JsonSchemaRendererCoreError(UnsupportedActionMessage(String(binding.action)));
     }
   }
 
   private setValue(controlId: string, value: unknown, correlationId: string): void {
     if (value === undefined) {
-      throw new JsonSchemaRendererError(SetValuePayloadMessage);
+      throw new JsonSchemaRendererCoreError(SetValuePayloadMessage);
     }
 
     if (Array.isArray(value)) {
@@ -81,7 +81,7 @@ export class ControlActionService {
 
   private copyValue(controlId: string, sourceControlId: unknown, correlationId: string): void {
     if (typeof sourceControlId !== 'string' || sourceControlId.length === 0) {
-      throw new JsonSchemaRendererError(CopyValuePayloadMessage);
+      throw new JsonSchemaRendererCoreError(CopyValuePayloadMessage);
     }
 
     this.setValue(controlId, this.formService.getValue(sourceControlId), correlationId);

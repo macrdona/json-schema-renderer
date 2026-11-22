@@ -2,12 +2,7 @@ import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { type Mocked, vi } from 'vitest';
 import { TriggerEvent } from '../../constants';
-import {
-  BindingType,
-  ControlAction,
-  ControlActionBinding,
-  JsonSchemaRendererError,
-} from '../../models';
+import { BindingType, ControlAction, ControlActionBinding } from '../../models';
 import { FormService } from '../form-service/form-service';
 import { LoggerService } from '../logger-service/logger-service';
 import { ControlActionService } from './control-action-service';
@@ -208,14 +203,14 @@ describe('ControlActionServiceTests', () => {
           },
           'corr-1',
         ),
-      ).toThrow(new JsonSchemaRendererError('Control action setValue requires a payload value.'));
+      ).toThrow('[json-schema-renderer] Control action setValue requires a payload value.');
     });
 
     it('should throw when setValue has a payload without a value', () => {
       const binding = buildBinding(ControlAction.SetValue, {});
 
       expect(() => service.execute('name', binding, 'corr-1')).toThrow(
-        new JsonSchemaRendererError('Control action setValue requires a payload value.'),
+        '[json-schema-renderer] Control action setValue requires a payload value.',
       );
       expect(formService.updateValue).not.toHaveBeenCalled();
     });
@@ -230,7 +225,7 @@ describe('ControlActionServiceTests', () => {
       const binding = buildBinding(ControlAction.CopyValue, payload);
 
       expect(() => service.execute('name', binding, 'corr-1')).toThrow(
-        new JsonSchemaRendererError('Control action copyValue requires a payload controlId.'),
+        '[json-schema-renderer] Control action copyValue requires a payload controlId.',
       );
       expect(formService.getValue).not.toHaveBeenCalled();
     });
@@ -239,7 +234,7 @@ describe('ControlActionServiceTests', () => {
       const binding = buildBinding('explode' as ControlAction);
 
       expect(() => service.execute('name', binding, 'corr-1')).toThrow(
-        new JsonSchemaRendererError('Unsupported control action "explode".'),
+        '[json-schema-renderer] Unsupported control action "explode".',
       );
     });
 
@@ -374,7 +369,7 @@ describe('ControlActionServiceTests', () => {
       const binding = buildBinding(ControlAction.CopyValue, { controlId: 'source' });
 
       expect(() => service.execute('target', binding, 'corr-1')).toThrow(
-        new JsonSchemaRendererError('Control action setValue requires a payload value.'),
+        '[json-schema-renderer] Control action setValue requires a payload value.',
       );
       expect(formService.updateValue).not.toHaveBeenCalled();
     });

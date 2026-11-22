@@ -1,6 +1,6 @@
-import { JsonSchemaRendererError } from './json-schema-renderer-error';
+import { JsonSchemaRendererKitError } from './json-schema-renderer-kit-error';
 
-describe('JsonSchemaRendererErrorTests', () => {
+describe('JsonSchemaRendererKitErrorTests', () => {
   describe('constructor', () => {
     test.each([
       { message: 'boom', expected: '[json-schema-renderer] boom' },
@@ -9,28 +9,28 @@ describe('JsonSchemaRendererErrorTests', () => {
     ])(
       'should prefix the message with the library signature for "$message"',
       ({ message, expected }) => {
-        const error = new JsonSchemaRendererError(message);
+        const error = new JsonSchemaRendererKitError(message);
 
         expect(error.message).toBe(expected);
       },
     );
 
     it('should set the error name', () => {
-      const error = new JsonSchemaRendererError('boom');
+      const error = new JsonSchemaRendererKitError('boom');
 
-      expect(error.name).toBe('JsonSchemaRendererError');
+      expect(error.name).toBe('JsonSchemaRendererKitError');
     });
 
-    it('should be an instance of Error and JsonSchemaRendererError', () => {
-      const error = new JsonSchemaRendererError('boom');
+    it('should be an instance of Error and JsonSchemaRendererKitError', () => {
+      const error = new JsonSchemaRendererKitError('boom');
 
       expect(error).toBeInstanceOf(Error);
-      expect(error).toBeInstanceOf(JsonSchemaRendererError);
+      expect(error).toBeInstanceOf(JsonSchemaRendererKitError);
     });
 
     it('should be catchable with the prefixed message', () => {
       const act = (): never => {
-        throw new JsonSchemaRendererError('boom');
+        throw new JsonSchemaRendererKitError('boom');
       };
 
       expect(act).toThrow('[json-schema-renderer] boom');

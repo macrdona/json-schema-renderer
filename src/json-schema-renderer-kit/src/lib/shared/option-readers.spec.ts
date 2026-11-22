@@ -1,4 +1,5 @@
-import { JsonSchemaRendererError, TranslatableType } from '@macrdona/json-schema-renderer-core';
+import { TranslatableType } from '@macrdona/json-schema-renderer-core';
+import { JsonSchemaRendererKitError } from '../errors';
 import {
   type ElementOptions,
   readChoiceArray,
@@ -273,7 +274,7 @@ describe('OptionReadersTests', () => {
           },
           'columns',
         ),
-      ).toThrow(JsonSchemaRendererError);
+      ).toThrow(JsonSchemaRendererKitError);
       expect(() =>
         readTableColumnOptions(
           {

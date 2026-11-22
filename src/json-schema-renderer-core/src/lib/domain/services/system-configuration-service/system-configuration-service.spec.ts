@@ -1,7 +1,7 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LogLevel } from '../../constants';
-import { JsonSchemaRendererError, RenderType, SystemConfiguration } from '../../models';
+import { RenderType, SystemConfiguration } from '../../models';
 import { SystemConfigurationService } from './system-configuration-service';
 
 describe('SystemConfigurationServiceTests', () => {
@@ -77,7 +77,7 @@ describe('SystemConfigurationServiceTests', () => {
       { languageCode: 'en_us' },
     ])('should reject invalid languageCode $languageCode', ({ languageCode }) => {
       expect(() => service.initialize({ languageCode }, RenderType.Form)).toThrow(
-        new JsonSchemaRendererError(`Invalid languageCode "${languageCode}".`),
+        `[json-schema-renderer] Invalid languageCode "${languageCode}".`,
       );
     });
 
@@ -90,7 +90,7 @@ describe('SystemConfigurationServiceTests', () => {
           },
           RenderType.Form,
         ),
-      ).toThrow(new JsonSchemaRendererError('Invalid logLevel "Verbose".'));
+      ).toThrow('[json-schema-renderer] Invalid logLevel "Verbose".');
     });
 
     test.each([
@@ -107,7 +107,7 @@ describe('SystemConfigurationServiceTests', () => {
       } as unknown as Partial<SystemConfiguration>;
 
       expect(() => service.initialize(configuration, RenderType.Form)).toThrow(
-        new JsonSchemaRendererError('Invalid enableFormDataValidation value.'),
+        '[json-schema-renderer] Invalid enableFormDataValidation value.',
       );
     });
 
@@ -125,7 +125,7 @@ describe('SystemConfigurationServiceTests', () => {
       } as unknown as Partial<SystemConfiguration>;
 
       expect(() => service.initialize(configuration, RenderType.Form)).toThrow(
-        new JsonSchemaRendererError('Invalid enableFormDataCleanup value.'),
+        '[json-schema-renderer] Invalid enableFormDataCleanup value.',
       );
     });
 
@@ -135,7 +135,7 @@ describe('SystemConfigurationServiceTests', () => {
         const configuration = { languageCode } as unknown as Partial<SystemConfiguration>;
 
         expect(() => service.initialize(configuration, RenderType.Form)).toThrow(
-          new JsonSchemaRendererError(`Invalid languageCode "${String(languageCode)}".`),
+          `[json-schema-renderer] Invalid languageCode "${String(languageCode)}".`,
         );
       },
     );
@@ -158,9 +158,9 @@ describe('SystemConfigurationServiceTests', () => {
     ] as const)('should leave $getter uninitialized after a failed initialize', ({ getter }) => {
       const attempt = (): void => service.initialize({ languageCode: '' }, RenderType.Form);
 
-      expect(attempt).toThrow(new JsonSchemaRendererError('Invalid languageCode "".'));
+      expect(attempt).toThrow('[json-schema-renderer] Invalid languageCode "".');
       expect(() => service[getter]()).toThrow(
-        new JsonSchemaRendererError('System configuration has not been initialized.'),
+        '[json-schema-renderer] System configuration has not been initialized.',
       );
     });
 
@@ -168,7 +168,7 @@ describe('SystemConfigurationServiceTests', () => {
       service.initialize({ languageCode: 'en', logLevel: LogLevel.Debug }, RenderType.Form);
 
       expect(() => service.initialize({ languageCode: 'es' }, RenderType.View)).toThrow(
-        new JsonSchemaRendererError('System configuration has already been initialized.'),
+        '[json-schema-renderer] System configuration has already been initialized.',
       );
       expect(service.getLanguageCode()).toBe('en');
       expect(service.getLogLevel()).toBe(LogLevel.Debug);
@@ -179,7 +179,7 @@ describe('SystemConfigurationServiceTests', () => {
   describe('getLogLevel', () => {
     it('should throw when configuration is not initialized', () => {
       expect(() => service.getLogLevel()).toThrow(
-        new JsonSchemaRendererError('System configuration has not been initialized.'),
+        '[json-schema-renderer] System configuration has not been initialized.',
       );
     });
   });
@@ -187,7 +187,7 @@ describe('SystemConfigurationServiceTests', () => {
   describe('getLanguageCode', () => {
     it('should throw when configuration is not initialized', () => {
       expect(() => service.getLanguageCode()).toThrow(
-        new JsonSchemaRendererError('System configuration has not been initialized.'),
+        '[json-schema-renderer] System configuration has not been initialized.',
       );
     });
   });
@@ -195,7 +195,7 @@ describe('SystemConfigurationServiceTests', () => {
   describe('getEnableFormDataValidation', () => {
     it('should throw when configuration is not initialized', () => {
       expect(() => service.getEnableFormDataValidation()).toThrow(
-        new JsonSchemaRendererError('System configuration has not been initialized.'),
+        '[json-schema-renderer] System configuration has not been initialized.',
       );
     });
   });
@@ -203,7 +203,7 @@ describe('SystemConfigurationServiceTests', () => {
   describe('getEnableFormDataCleanup', () => {
     it('should throw when configuration is not initialized', () => {
       expect(() => service.getEnableFormDataCleanup()).toThrow(
-        new JsonSchemaRendererError('System configuration has not been initialized.'),
+        '[json-schema-renderer] System configuration has not been initialized.',
       );
     });
   });
@@ -211,7 +211,7 @@ describe('SystemConfigurationServiceTests', () => {
   describe('getRenderType', () => {
     it('should throw when configuration is not initialized', () => {
       expect(() => service.getRenderType()).toThrow(
-        new JsonSchemaRendererError('System configuration has not been initialized.'),
+        '[json-schema-renderer] System configuration has not been initialized.',
       );
     });
   });

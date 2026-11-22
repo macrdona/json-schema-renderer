@@ -4,7 +4,6 @@ import {
   ControlElement,
   ControlReadyApi,
   ElementType,
-  JsonSchemaRendererError,
   JsonSchemaType,
   SchemaApi,
   SystemConfigurationApi,
@@ -12,6 +11,7 @@ import {
   ViewDataApi,
 } from '@macrdona/json-schema-renderer-core';
 import { type Mocked, vi } from 'vitest';
+import { JsonSchemaRendererKitError } from '../../errors';
 import { ReadOnlyTable } from './read-only-table';
 
 const itemsPropertySchema = {
@@ -243,11 +243,11 @@ describe('ReadOnlyTableTests', () => {
             items: { type: JsonSchemaType.Object },
           },
         }),
-      ).toThrow(JsonSchemaRendererError);
+      ).toThrow(JsonSchemaRendererKitError);
     });
 
     it('should throw when UI options define no columns', () => {
-      expect(() => render({ options: { columns: [] } })).toThrow(JsonSchemaRendererError);
+      expect(() => render({ options: { columns: [] } })).toThrow(JsonSchemaRendererKitError);
     });
 
     it('should throw when a column label is not translatable', () => {

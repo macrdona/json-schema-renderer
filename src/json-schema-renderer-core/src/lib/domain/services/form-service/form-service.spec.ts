@@ -22,7 +22,6 @@ import {
   CustomValidationError,
   ElementType,
   JsonSchema,
-  JsonSchemaRendererError,
   JsonSchemaType,
   RenderType,
   type CustomValidatorArgs,
@@ -289,16 +288,16 @@ describe('FormServiceTests', () => {
 
     it('should throw when a form value cannot be parsed', () => {
       expect(() => service.initialize({ age: 'nope' })).toThrow(
-        new JsonSchemaRendererError('Unable to parse value as number.'),
+        '[json-schema-renderer] Unable to parse value as number.',
       );
       expect(() => service.getForm()).toThrow(
-        new JsonSchemaRendererError('Form data has not been initialized.'),
+        '[json-schema-renderer] Form data has not been initialized.',
       );
     });
 
     it('should throw when form data is not an object', () => {
       expect(() => service.initialize([] as unknown as Record<string, unknown>)).toThrow(
-        new JsonSchemaRendererError('Unable to parse value as object.'),
+        '[json-schema-renderer] Unable to parse value as object.',
       );
     });
 
@@ -306,7 +305,7 @@ describe('FormServiceTests', () => {
       service.initialize(data);
 
       expect(() => service.initialize(data)).toThrow(
-        new JsonSchemaRendererError('Form data has already been initialized.'),
+        '[json-schema-renderer] Form data has already been initialized.',
       );
     });
 
@@ -340,9 +339,7 @@ describe('FormServiceTests', () => {
       });
 
       expect(() => service.initialize({ items: [] })).toThrow(
-        new JsonSchemaRendererError(
-          'Array item property "address" exceeds the supported object depth.',
-        ),
+        '[json-schema-renderer] Array item property "address" exceeds the supported object depth.',
       );
     });
 
@@ -376,9 +373,7 @@ describe('FormServiceTests', () => {
       });
 
       expect(() => service.initialize({})).toThrow(
-        new JsonSchemaRendererError(
-          'Array item property "rows" must be an array of primitive types.',
-        ),
+        '[json-schema-renderer] Array item property "rows" must be an array of primitive types.',
       );
     });
 
@@ -529,10 +524,10 @@ describe('FormServiceTests', () => {
       service.initialize(data);
 
       expect(() => service.hasControl('0.name')).toThrow(
-        new JsonSchemaRendererError('Control id "0.name" is invalid.'),
+        '[json-schema-renderer] Control id "0.name" is invalid.',
       );
       expect(() => service.hasControl('items.01.title')).toThrow(
-        new JsonSchemaRendererError('Control id "items.01.title" is invalid.'),
+        '[json-schema-renderer] Control id "items.01.title" is invalid.',
       );
     });
   });
@@ -598,9 +593,7 @@ describe('FormServiceTests', () => {
       service.initialize(data);
 
       expect(() => service.getValue('profile')).toThrow(
-        new JsonSchemaRendererError(
-          'Control id "profile" was not found as a form control or form array.',
-        ),
+        '[json-schema-renderer] Control id "profile" was not found as a form control or form array.',
       );
     });
   });
@@ -665,9 +658,7 @@ describe('FormServiceTests', () => {
       service.initialize(data);
 
       expect(() => service.getErrors('missing')).toThrow(
-        new JsonSchemaRendererError(
-          'Control id "missing" was not found as a form control or form array.',
-        ),
+        '[json-schema-renderer] Control id "missing" was not found as a form control or form array.',
       );
     });
 
@@ -750,7 +741,7 @@ describe('FormServiceTests', () => {
       service.initialize(data);
 
       expect(() => service.updateValue('age', 'nope')).toThrow(
-        new JsonSchemaRendererError('Unable to parse value as number.'),
+        '[json-schema-renderer] Unable to parse value as number.',
       );
       expect((service.getForm().get('age') as FormControl).dirty).toBe(false);
       expect(service.getValue('age')).toBe(36);
@@ -773,7 +764,7 @@ describe('FormServiceTests', () => {
       service.initialize(data);
 
       expect(() => service.updateValue('tags', 'a')).toThrow(
-        new JsonSchemaRendererError('Control id "tags" is not a form control.'),
+        '[json-schema-renderer] Control id "tags" is not a form control.',
       );
     });
 
@@ -799,7 +790,7 @@ describe('FormServiceTests', () => {
       service.initialize(data);
 
       expect(() => service.updateValue('items.01.title', 'XYZ')).toThrow(
-        new JsonSchemaRendererError('Control id "items.01.title" is invalid.'),
+        '[json-schema-renderer] Control id "items.01.title" is invalid.',
       );
       expect(service.getValue('items.0.title')).toBe('One');
     });
@@ -950,7 +941,7 @@ describe('FormServiceTests', () => {
       service.initialize(data);
 
       expect(() => service.updateArrayValue('tags', 3, 'z')).toThrow(
-        new JsonSchemaRendererError('Form array "tags" does not contain index 3.'),
+        '[json-schema-renderer] Form array "tags" does not contain index 3.',
       );
     });
   });
@@ -988,7 +979,7 @@ describe('FormServiceTests', () => {
       service.initialize(data);
 
       expect(() => service.addArrayValue('items', { title: 'Two', scores: ['nope'] })).toThrow(
-        new JsonSchemaRendererError('Unable to parse value as number.'),
+        '[json-schema-renderer] Unable to parse value as number.',
       );
       expect((service.getForm().get('items') as FormArray).length).toBe(1);
     });
@@ -1009,7 +1000,7 @@ describe('FormServiceTests', () => {
       service.initialize(data);
 
       expect(() => service.removeArrayValue('tags', -1)).toThrow(
-        new JsonSchemaRendererError('Form array "tags" does not contain index -1.'),
+        '[json-schema-renderer] Form array "tags" does not contain index -1.',
       );
     });
   });
@@ -1288,7 +1279,7 @@ describe('FormServiceTests', () => {
 
     it('should throw when the form has not been initialized', () => {
       expect(() => service.getForm()).toThrow(
-        new JsonSchemaRendererError('Form data has not been initialized.'),
+        '[json-schema-renderer] Form data has not been initialized.',
       );
     });
   });

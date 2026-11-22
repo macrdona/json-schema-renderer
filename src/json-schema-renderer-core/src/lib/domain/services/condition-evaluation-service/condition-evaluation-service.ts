@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { ConditionOperator } from '../../constants';
 import {
   CompoundCondition,
-  JsonSchemaRendererError,
+  JsonSchemaRendererCoreError,
   RenderType,
   SimpleCondition,
   ViewModelCondition,
@@ -130,8 +130,7 @@ export class ConditionEvaluationService {
       );
     }
 
-    this.logger.error(UnknownConditionMessage);
-    throw new JsonSchemaRendererError(UnknownConditionMessage);
+    throw new JsonSchemaRendererCoreError(UnknownConditionMessage);
   }
 
   private evaluateNumeric(

@@ -4,7 +4,7 @@ import { TriggerEvent } from '../../constants';
 import {
   BindingType,
   ElementChangeBinding,
-  JsonSchemaRendererError,
+  JsonSchemaRendererCoreError,
   RenderType,
   ViewModelBinding,
   ViewModelSchema,
@@ -79,7 +79,7 @@ export class BindingEvaluationService {
 
   register(schema: ViewModelSchema | undefined): void {
     if (this.registered) {
-      throw new JsonSchemaRendererError(AlreadyRegisteredMessage);
+      throw new JsonSchemaRendererCoreError(AlreadyRegisteredMessage);
     }
 
     this.registered = true;
@@ -126,7 +126,7 @@ export class BindingEvaluationService {
 
   start(): void {
     if (this.started) {
-      throw new JsonSchemaRendererError(AlreadyStartedMessage);
+      throw new JsonSchemaRendererCoreError(AlreadyStartedMessage);
     }
 
     this.started = true;
@@ -160,11 +160,11 @@ export class BindingEvaluationService {
         registered.binding.type === BindingType.ControlAction &&
         watchField === registered.controlId
       ) {
-        throw new JsonSchemaRendererError(SelfWatchMessage(registered.controlId));
+        throw new JsonSchemaRendererCoreError(SelfWatchMessage(registered.controlId));
       }
 
       if (this.formService?.hasControl(watchField) !== true) {
-        throw new JsonSchemaRendererError(MissingWatchFieldMessage(watchField));
+        throw new JsonSchemaRendererCoreError(MissingWatchFieldMessage(watchField));
       }
 
       const existing = this.watchBindings.get(watchField) ?? [];

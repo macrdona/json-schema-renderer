@@ -15,7 +15,7 @@ import {
   ControlElement,
   FormControlEvent,
   JsonSchema,
-  JsonSchemaRendererError,
+  InvalidPropertyIdError,
 } from '../../../domain/models';
 import {
   ControlReadyApi,
@@ -69,9 +69,7 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
     effect(() => {
       const controlId = this.uiElement().controlId;
       if (!this.formDataApi.hasControl(controlId)) {
-        const message = MissingControlMessage(controlId);
-        this.logger?.error(message);
-        throw new JsonSchemaRendererError(message);
+        throw new InvalidPropertyIdError(MissingControlMessage(controlId), controlId);
       }
     });
 
