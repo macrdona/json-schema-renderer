@@ -1,14 +1,20 @@
-import { computed, Directive } from '@angular/core';
+import { computed, Directive, effect } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractCustomFormControl,
   FormControlEventType,
+  JsonSchemaType,
 } from '@macrdona/json-schema-renderer-core';
-import { readOptionalTranslatable, readTranslatable } from '../../shared';
+import {
+  assertCompatibleSchemaType,
+  readOptionalTranslatable,
+  readTranslatable,
+} from '../../shared';
 import { KitFormControlOption } from './kit-form-control-options';
 
 @Directive()
 export abstract class AbstractKitFormControl extends AbstractCustomFormControl {
+  protected readonly compatibleSchemaTypes: readonly JsonSchemaType[] = [];
   protected readonly controlId = computed(() => this.uiElement().controlId);
   protected readonly helpId = computed(() => `${this.controlId()}-help`);
   protected readonly errorId = computed(() => `${this.controlId()}-error`);
@@ -25,6 +31,11 @@ export abstract class AbstractKitFormControl extends AbstractCustomFormControl {
 
   constructor() {
     super();
+
+    effect(() => {
+      this.validateSchemaTypeCompatibility(this.uiElement().controlId);
+    });
+
     this.controlEvents$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
       if (event.type !== FormControlEventType.FormSubmit) {
         return;
@@ -32,6 +43,14 @@ export abstract class AbstractKitFormControl extends AbstractCustomFormControl {
 
       this.onFormSubmit();
     });
+  }
+
+  protected validateSchemaTypeCompatibility(controlId: string): void {
+    assertCompatibleSchemaType(
+      this.schemaApi.getPropertySchema(controlId),
+      controlId,
+      this.compatibleSchemaTypes,
+    );
   }
 
   protected onFormSubmit(): void {

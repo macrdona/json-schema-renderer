@@ -8,12 +8,15 @@ import {
   ElementType,
   FormControlEventType,
   FormDataApi,
+  JsonSchemaType,
+  LoggerApi,
   SchemaApi,
   SystemConfigurationApi,
   TranslatableType,
 } from '@macrdona/json-schema-renderer-core';
 import { Subject } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
+import { JsonSchemaRendererKitError } from '../../errors';
 import { TextInput } from './text-input';
 import { TextInputType } from './text-input-type';
 
@@ -83,6 +86,7 @@ describe('TextInputTests', () => {
     } as unknown as Mocked<FormDataApi>;
     schemaApi = {
       validateElementOptions: vi.fn(),
+      getPropertySchema: vi.fn().mockReturnValue({ type: JsonSchemaType.String }),
     } as unknown as Mocked<SchemaApi>;
     systemConfigurationApi = {
       getLanguageCode: vi.fn().mockReturnValue('en'),
@@ -99,8 +103,32 @@ describe('TextInputTests', () => {
         { provide: SchemaApi, useValue: schemaApi },
         { provide: ControlReadyApi, useValue: controlReadyApi },
         { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
+        {
+          provide: LoggerApi,
+          useValue: { debug: vi.fn(), error: vi.fn(), warn: vi.fn(), trace: vi.fn() },
+        },
       ],
     }).compileComponents();
+  });
+
+  describe('validateSchemaTypeCompatibility', () => {
+    test.each([
+      { type: JsonSchemaType.String },
+      { type: JsonSchemaType.Number },
+      { type: JsonSchemaType.Integer },
+      { type: [JsonSchemaType.String, JsonSchemaType.Null] },
+    ])('should accept schema type $type', ({ type }) => {
+      schemaApi.getPropertySchema.mockReturnValue({ type });
+
+      expect(() => render()).not.toThrow();
+      expect(schemaApi.getPropertySchema).toHaveBeenCalledWith(controlId);
+    });
+
+    it('should throw when the schema type is incompatible', () => {
+      schemaApi.getPropertySchema.mockReturnValue({ type: JsonSchemaType.Boolean });
+
+      expect(() => render()).toThrow(JsonSchemaRendererKitError);
+    });
   });
 
   describe('ngAfterViewInit', () => {

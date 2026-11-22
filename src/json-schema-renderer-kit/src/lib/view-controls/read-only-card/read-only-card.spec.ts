@@ -4,11 +4,14 @@ import {
   ControlElement,
   ControlReadyApi,
   ElementType,
+  JsonSchemaType,
   SchemaApi,
   SystemConfigurationApi,
+  TranslatableType,
   ViewDataApi,
 } from '@macrdona/json-schema-renderer-core';
 import { type Mocked, vi } from 'vitest';
+import { JsonSchemaRendererKitError } from '../../errors';
 import { FieldCardLayout, ReadOnlyCard } from './read-only-card';
 
 describe('ReadOnlyCardTests', () => {
@@ -20,12 +23,65 @@ describe('ReadOnlyCardTests', () => {
 
   const controlId = 'card';
 
-  const render = (options?: Record<string, unknown>): void => {
+  const translationKey = (translation: string) => ({
+    type: TranslatableType.TranslationKey,
+    translation,
+  });
+
+  const cardField = (
+    propertyId: string,
+    label: string,
+    extras: Record<string, unknown> = {},
+  ): Record<string, unknown> => ({
+    propertyId,
+    label: translationKey(label),
+    ...extras,
+  });
+
+  const defaultFields = [
+    cardField('accountId', 'Account ID', { monospace: true }),
+    cardField('owner', 'Owner'),
+    cardField('phone', 'Phone'),
+    cardField('billingAddress', 'Billing address', { multiline: true, span: 'all' }),
+  ];
+
+  const cardSchema = {
+    type: JsonSchemaType.Object,
+    properties: {
+      accountId: { type: JsonSchemaType.String },
+      owner: { type: JsonSchemaType.String },
+      phone: { type: [JsonSchemaType.String, JsonSchemaType.Null] },
+      billingAddress: { type: JsonSchemaType.String },
+    },
+  };
+
+  const defaultViewData: Record<string, unknown> = {
+    accountId: 'ACC-20418',
+    owner: 'Priya Raman',
+    phone: null,
+    billingAddress: 'Harbor Street Cafe\n214 Water Street',
+  };
+
+  const render = (
+    options?: Record<string, unknown>,
+    viewValues: Record<string, unknown> = defaultViewData,
+  ): void => {
+    const nestedValues = new Map<string, unknown>(
+      Object.entries(viewValues).map(([key, value]) => [`${controlId}.${key}`, value]),
+    );
+    viewDataApi.hasProperty.mockImplementation((propertyId: string) =>
+      nestedValues.has(propertyId),
+    );
+    viewDataApi.getValue.mockImplementation((propertyId: string) => nestedValues.get(propertyId));
+
     const element: ControlElement = {
       elementType: ElementType.Control,
       controlId,
       controlSelector: ReadOnlyCard.controlSelector,
-      options,
+      options: {
+        fields: defaultFields,
+        ...options,
+      },
     };
     fixture = TestBed.createComponent(ReadOnlyCard);
     fixture.componentRef.setInput('uiElement', element);
@@ -44,11 +100,16 @@ describe('ReadOnlyCardTests', () => {
   beforeEach(async () => {
     schemaApi = {
       validateElementOptions: vi.fn(),
+      getPropertySchema: vi.fn().mockReturnValue(cardSchema),
+      getDataSchema: vi.fn().mockReturnValue(cardSchema),
     } as unknown as Mocked<SchemaApi>;
     controlReadyApi = {
       markReady: vi.fn(),
     } as unknown as Mocked<ControlReadyApi>;
-    viewDataApi = {} as unknown as Mocked<ViewDataApi>;
+    viewDataApi = {
+      hasProperty: vi.fn().mockReturnValue(false),
+      getValue: vi.fn(),
+    } as unknown as Mocked<ViewDataApi>;
     systemConfigurationApi = {
       getLanguageCode: vi.fn().mockReturnValue('en'),
     } as unknown as Mocked<SystemConfigurationApi>;
@@ -73,10 +134,10 @@ describe('ReadOnlyCardTests', () => {
       expect(controlReadyApi.markReady).toHaveBeenCalledWith(controlId);
     });
 
-    it('should omit the title when no options are provided', () => {
+    it('should omit the header when no title or action is provided', () => {
       render();
 
-      expect(query('.card-header h2')).toBeNull();
+      expect(query('.card-header')).toBeNull();
     });
 
     it('should render the custom title', () => {
@@ -135,39 +196,46 @@ describe('ReadOnlyCardTests', () => {
     });
 
     test.each([
-      {
-        name: 'the default column count',
-        options: undefined,
-        expected: ['field-grid', 'field-cols-3'],
-      },
-      { name: 'one column', options: { columns: 1 }, expected: ['field-grid', 'field-cols-1'] },
-      { name: 'two columns', options: { columns: 2 }, expected: ['field-grid'] },
-      { name: 'three columns', options: { columns: 3 }, expected: ['field-grid', 'field-cols-3'] },
-      { name: 'four columns', options: { columns: 4 }, expected: ['field-grid', 'field-cols-4'] },
-      { name: 'an out of range column count', options: { columns: 9 }, expected: ['field-grid'] },
-      {
-        name: 'a fractional column count',
-        options: { columns: 2.5 },
-        expected: ['field-grid', 'field-cols-3'],
-      },
-      {
-        name: 'a string column count',
-        options: { columns: '4' },
-        expected: ['field-grid', 'field-cols-3'],
-      },
-    ])('should apply the grid classes for $name', ({ options, expected }) => {
+      { name: 'the default column count', options: undefined, expected: '3' },
+      { name: 'one column', options: { columns: 1 }, expected: '1' },
+      { name: 'two columns', options: { columns: 2 }, expected: '2' },
+      { name: 'three columns', options: { columns: 3 }, expected: '3' },
+      { name: 'four columns', options: { columns: 4 }, expected: '4' },
+      { name: 'an out of range column count', options: { columns: 9 }, expected: '3' },
+      { name: 'a fractional column count', options: { columns: 2.5 }, expected: '3' },
+      { name: 'a string column count', options: { columns: '4' }, expected: '3' },
+    ])('should set --field-cols for $name', ({ options, expected }) => {
       render(options);
 
-      expect(Array.from(query('dl')?.classList ?? []).sort()).toEqual([...expected].sort());
+      const grid = query<HTMLElement>('dl');
+      expect(grid?.classList.contains('field-grid')).toBe(true);
+      expect(grid?.style.getPropertyValue('--field-cols')).toBe(expected);
     });
 
-    it('should not apply a column class in the rows layout', () => {
+    it('should not set --field-cols in the rows layout', () => {
       render({ layout: FieldCardLayout.Rows, columns: 4 });
 
-      expect(Array.from(query('dl')?.classList ?? [])).toEqual(['field-rows']);
+      const rows = query<HTMLElement>('dl');
+      expect(Array.from(rows?.classList ?? [])).toEqual(['field-rows']);
+      expect(rows?.style.getPropertyValue('--field-cols')).toBe('');
+      expect(rows?.style.getPropertyValue('--field-cols-md')).toBe('');
     });
 
-    it('should render the empty, monospace and plain field values', () => {
+    test.each([
+      { columns: 1, expected: '1' },
+      { columns: 2, expected: '2' },
+      { columns: 3, expected: '2' },
+      { columns: 4, expected: '2' },
+    ])(
+      'should set --field-cols-md to $expected when columns is $columns',
+      ({ columns, expected }) => {
+        render({ columns });
+
+        expect(query<HTMLElement>('dl')?.style.getPropertyValue('--field-cols-md')).toBe(expected);
+      },
+    );
+
+    it('should render the empty, monospace and plain field values from view data', () => {
       render();
 
       expect(query('dd .text-body-secondary')?.textContent).toBe('Not provided');
@@ -175,12 +243,12 @@ describe('ReadOnlyCardTests', () => {
       expect(queryAll('dd')[1].textContent?.trim()).toBe('Priya Raman');
     });
 
-    it('should span the multiline field across all columns and render line breaks', () => {
+    it('should span the multiline field across all columns and preserve line breaks', () => {
       render();
 
       const billing = queryAll('dl.field-grid > div')[3];
       expect(billing.className).toBe('field-span-all');
-      expect(billing.querySelectorAll('br').length).toBe(1);
+      expect(billing.querySelector('.field-value-multiline')).not.toBeNull();
       expect(billing.querySelector('dd')?.textContent).toContain('Harbor Street Cafe');
       expect(billing.querySelector('dd')?.textContent).toContain('214 Water Street');
     });
@@ -192,12 +260,14 @@ describe('ReadOnlyCardTests', () => {
       expect(fields.slice(0, 3).map((field) => field.className)).toEqual(['', '', '']);
     });
 
-    it('should render multiline values without line breaks in the rows layout', () => {
+    it('should preserve multiline values in the rows layout', () => {
       render({ layout: FieldCardLayout.Rows });
 
       const billing = queryAll('dl.field-rows > div')[3];
-      expect(billing.querySelectorAll('br').length).toBe(0);
-      expect(billing.querySelector('dd')?.textContent).toContain('Harbor Street Cafe');
+      expect(billing.querySelector('.field-value-multiline')).not.toBeNull();
+      expect(billing.querySelector('dd')?.textContent).toContain(
+        'Harbor Street Cafe\n214 Water Street',
+      );
     });
 
     it('should render the action link when the label is present', () => {
@@ -221,7 +291,7 @@ describe('ReadOnlyCardTests', () => {
     });
 
     test.each([
-      { name: 'no options', options: undefined },
+      { name: 'no action options', options: {} },
       { name: 'an empty label', options: { actionLabel: '' } },
       { name: 'a non-string label', options: { actionLabel: 5 } },
       { name: 'only an href', options: { actionHref: '/accounts/1' } },
@@ -229,6 +299,53 @@ describe('ReadOnlyCardTests', () => {
       render(options);
 
       expect(query('.card-header a')).toBeNull();
+    });
+
+    it('should throw when fields are missing from the options', () => {
+      expect(() =>
+        render({
+          fields: [],
+        }),
+      ).toThrow(JsonSchemaRendererKitError);
+    });
+
+    it('should throw when a field is not defined on the object schema', () => {
+      expect(() =>
+        render({
+          fields: [cardField('missing', 'Missing')],
+        }),
+      ).toThrow(JsonSchemaRendererKitError);
+    });
+  });
+
+  describe('validateSchemaTypeCompatibility', () => {
+    it('should accept an object schema with primitive fields', () => {
+      expect(() => render()).not.toThrow();
+    });
+
+    it('should throw when the control schema is not an object', () => {
+      schemaApi.getPropertySchema.mockReturnValue({ type: JsonSchemaType.String });
+      schemaApi.getDataSchema.mockReturnValue({ type: JsonSchemaType.String });
+
+      expect(() => render()).toThrow(JsonSchemaRendererKitError);
+    });
+
+    it('should throw when a field has an unsupported type', () => {
+      const unsupportedFieldSchema = {
+        type: JsonSchemaType.Object,
+        properties: {
+          accountId: { type: JsonSchemaType.String },
+          tags: { type: JsonSchemaType.Array },
+        },
+      };
+      schemaApi.getPropertySchema.mockReturnValue(unsupportedFieldSchema);
+      schemaApi.getDataSchema.mockReturnValue(unsupportedFieldSchema);
+
+      expect(() =>
+        render({
+          fields: [cardField('accountId', 'Account ID'), cardField('tags', 'Tags')],
+        }),
+      ).toThrow(JsonSchemaRendererKitError);
     });
   });
 });

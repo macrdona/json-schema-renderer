@@ -68,6 +68,7 @@ export {
   ElementChangeService,
   FormDataApi,
   FormService,
+  LoggerApi,
   LoggerService,
   ReadonlyDataProcessingService,
   SchemaApi,

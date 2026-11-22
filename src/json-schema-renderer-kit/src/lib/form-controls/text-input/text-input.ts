@@ -17,6 +17,12 @@ const TypeOption = 'type';
 export class TextInput extends AbstractKitSimpleFormControl {
   static readonly controlSelector = 'text-input';
 
+  protected override readonly compatibleSchemaTypes = [
+    JsonSchemaType.String,
+    JsonSchemaType.Number,
+    JsonSchemaType.Integer,
+  ];
+
   readonly optionsSchema: JsonSchema = {
     type: JsonSchemaType.Object,
     properties: {

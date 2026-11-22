@@ -13,6 +13,8 @@ import { AbstractKitSimpleFormControl } from '../abstract';
 export class Checkbox extends AbstractKitSimpleFormControl {
   static readonly controlSelector = 'checkbox';
 
+  protected override readonly compatibleSchemaTypes = [JsonSchemaType.Boolean];
+
   readonly optionsSchema: JsonSchema = {
     type: JsonSchemaType.Object,
     allOf: [

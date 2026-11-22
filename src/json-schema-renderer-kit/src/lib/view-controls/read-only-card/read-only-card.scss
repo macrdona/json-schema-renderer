@@ -31,22 +31,10 @@
 
 .field-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--field-cols), minmax(0, 1fr));
   column-gap: 1.5rem;
   row-gap: 1.25rem;
   margin: 0;
-}
-
-.field-grid.field-cols-1 {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.field-grid.field-cols-3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.field-grid.field-cols-4 {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .field-grid > div {
@@ -77,6 +65,10 @@
   overflow-wrap: anywhere;
 }
 
+.field-value-multiline {
+  white-space: pre-line;
+}
+
 .field-rows {
   display: flex;
   flex-direction: column;
@@ -104,36 +96,14 @@
   margin: 0;
 }
 
-.field-section {
-  padding-top: 1.5rem;
-  margin-top: 1.5rem;
-  border-top: 1px solid var(--border);
-}
-
-.field-section:first-child {
-  padding-top: 0;
-  margin-top: 0;
-  border-top: 0;
-}
-
-.field-section-title {
-  margin: 0 0 1rem;
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--ink);
-}
-
 @media (max-width: 767.98px) {
-  .field-grid.field-cols-3,
-  .field-grid.field-cols-4 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .field-grid {
+    grid-template-columns: repeat(var(--field-cols-md), minmax(0, 1fr));
   }
 }
 
 @media (max-width: 575.98px) {
-  .field-grid,
-  .field-grid.field-cols-3,
-  .field-grid.field-cols-4 {
+  .field-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 

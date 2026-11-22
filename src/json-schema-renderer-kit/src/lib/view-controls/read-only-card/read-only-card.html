@@ -1,55 +1,36 @@
 <div class="card field-card mb-3">
-  <div class="card-header">
-    @if (title()) {
-      <h2 class="h5 mb-0">{{ title() }}</h2>
-    }
-    @if (actionLabel()) {
-      <a class="btn btn-outline-secondary btn-sm" [attr.href]="actionHref()">{{ actionLabel() }}</a>
-    }
-  </div>
+  @if (hasHeader()) {
+    <div class="card-header">
+      @if (title()) {
+        <h2 class="h5 mb-0">{{ title() }}</h2>
+      }
+      @if (actionLabel()) {
+        <a class="btn btn-outline-secondary btn-sm" [attr.href]="actionHref()">{{
+          actionLabel()
+        }}</a>
+      }
+    </div>
+  }
   <div class="card-body">
-    @if (useColumns()) {
-      <dl [class]="gridClass()">
-        @for (field of fields; track field.label) {
-          <div [class]="spanClass(field)">
-            <dt>{{ field.label }}</dt>
-            <dd>
-              @if (field.empty) {
-                <span class="text-body-secondary">{{ field.value }}</span>
-              } @else if (field.monospace) {
-                <span class="font-monospace">{{ field.value }}</span>
-              } @else if (field.multiline) {
-                @for (line of valueLines(field.value); track $index) {
-                  {{ line }}
-                  @if (!$last) {
-                    <br />
-                  }
-                }
-              } @else {
-                {{ field.value }}
-              }
-            </dd>
-          </div>
-        }
-      </dl>
-    }
-    @if (useRows()) {
-      <dl class="field-rows">
-        @for (field of fields; track field.label) {
-          <div>
-            <dt>{{ field.label }}</dt>
-            <dd>
-              @if (field.empty) {
-                <span class="text-body-secondary">{{ field.value }}</span>
-              } @else if (field.monospace) {
-                <span class="font-monospace">{{ field.value }}</span>
-              } @else {
-                {{ field.value }}
-              }
-            </dd>
-          </div>
-        }
-      </dl>
-    }
+    <dl
+      [class]="layoutClass()"
+      [style.--field-cols]="useColumns() ? columnCount() : null"
+      [style.--field-cols-md]="useColumns() ? mediumColumnCount() : null"
+    >
+      @for (field of fields(); track field.propertyId) {
+        <div [class]="field.spanClass">
+          <dt>{{ field.label | translate: languageCode() }}</dt>
+          <dd>
+            @if (field.empty) {
+              <span class="text-body-secondary">{{ field.value }}</span>
+            } @else if (field.monospace) {
+              <span class="font-monospace">{{ field.value }}</span>
+            } @else {
+              <span [class.field-value-multiline]="field.multiline">{{ field.value }}</span>
+            }
+          </dd>
+        </div>
+      }
+    </dl>
   </div>
 </div>

@@ -36,7 +36,7 @@ function expectThrownError<T extends Error>(
 import {
   ControlReadyApi,
   FormDataApi,
-  LoggerService,
+  LoggerApi,
   SchemaApi,
   SystemConfigurationApi,
 } from '../../../domain/services';
@@ -72,7 +72,7 @@ describe('AbstractCustomFormControlTests', () => {
   let schemaApi: Mocked<SchemaApi>;
   let controlReadyApi: Mocked<ControlReadyApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
-  let logger: Mocked<LoggerService>;
+  let logger: Mocked<LoggerApi>;
   let events$: Subject<FormControlEvent>;
 
   const emitValueChange = (): FormControlEvent => ({
@@ -132,7 +132,7 @@ describe('AbstractCustomFormControlTests', () => {
       error: vi.fn(),
       warn: vi.fn(),
       trace: vi.fn(),
-    } as unknown as Mocked<LoggerService>;
+    } as unknown as Mocked<LoggerApi>;
 
     await TestBed.configureTestingModule({
       imports: [TestCustomFormControl],
@@ -142,7 +142,7 @@ describe('AbstractCustomFormControlTests', () => {
         { provide: SchemaApi, useValue: schemaApi },
         { provide: ControlReadyApi, useValue: controlReadyApi },
         { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
-        { provide: LoggerService, useValue: logger },
+        { provide: LoggerApi, useValue: logger },
       ],
     }).compileComponents();
 

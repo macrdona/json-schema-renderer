@@ -39,6 +39,13 @@ const jsonSchema = {
         },
       },
     },
+    card: {
+      type: JsonSchemaType.Object,
+      properties: {
+        accountId: { type: JsonSchemaType.String },
+        owner: { type: JsonSchemaType.String },
+      },
+    },
   },
 } as const;
 
@@ -47,6 +54,13 @@ const sampleTableData = {
     { item: 'Option 1', quantity: 2 },
     { item: 'Option 2', quantity: 1 },
   ],
+};
+
+const sampleCardData = {
+  card: {
+    accountId: 'ACC-20418',
+    owner: 'Priya Raman',
+  },
 };
 
 const partialFormData = {
@@ -94,6 +108,13 @@ const tableColumn = (propertyId: string, label: string) => ({
 const sampleTableColumns = [tableColumn('item', 'Item'), tableColumn('quantity', 'Qty')];
 
 const editableTableOptions = { columns: sampleTableColumns };
+
+const sampleCardFields = [
+  { propertyId: 'accountId', label: translationKey('Account ID'), monospace: true },
+  { propertyId: 'owner', label: translationKey('Owner') },
+];
+
+const sampleCardOptions = { fields: sampleCardFields };
 
 @Component({
   selector: 'jsr-form-host',
@@ -297,24 +318,30 @@ describe('KitRenderingTests', () => {
       column([
         control('read-only-table', 'items', editableTableOptions),
         control('read-only-card', 'card', {
+          ...sampleCardOptions,
           title: 'Account details',
           layout: 'columns',
           columns: 3,
           actionLabel: 'Edit',
         }),
       ]),
-      sampleTableData,
+      { ...sampleTableData, ...sampleCardData },
     );
 
     const root = element(fixture);
     expect(root.querySelectorAll('table tbody tr').length).toBe(2);
-    expect(root.querySelector('.field-card .field-grid.field-cols-3')).not.toBeNull();
+    const fieldGrid = root.querySelector<HTMLElement>('.field-card .field-grid');
+    expect(fieldGrid).not.toBeNull();
+    expect(fieldGrid?.style.getPropertyValue('--field-cols')).toBe('3');
     expect(root.querySelector('.field-card .card-header a')?.textContent).toBe('Edit');
     expect(fixture.componentInstance.readyCount).toBe(1);
   });
 
   it('should default the field card layout to columns', () => {
-    const fixture = renderView(column([control('read-only-card', 'card')]));
+    const fixture = renderView(
+      column([control('read-only-card', 'card', sampleCardOptions)]),
+      sampleCardData,
+    );
 
     const root = element(fixture);
     expect(root.querySelector('.field-card .field-grid')).not.toBeNull();
@@ -322,7 +349,10 @@ describe('KitRenderingTests', () => {
   });
 
   it('should render the field card in rows layout', () => {
-    const fixture = renderView(column([control('read-only-card', 'card', { layout: 'rows' })]));
+    const fixture = renderView(
+      column([control('read-only-card', 'card', { ...sampleCardOptions, layout: 'rows' })]),
+      sampleCardData,
+    );
 
     const root = element(fixture);
     expect(root.querySelector('.field-card .field-rows')).not.toBeNull();

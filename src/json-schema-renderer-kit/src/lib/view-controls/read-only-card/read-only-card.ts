@@ -1,10 +1,23 @@
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
 import {
-  AbstractCustomViewControl,
   JsonSchema,
   JsonSchemaType,
+  TranslatePipe,
+  type Translatable,
 } from '@macrdona/json-schema-renderer-core';
-import { readEnum, readInteger, readOptionalString } from '../../shared';
+import {
+  assertCardFieldsSchema,
+  CardFieldOptionSchema,
+  FieldCardSpan,
+  readCardFieldOptions,
+  readEnum,
+  readInteger,
+  readOptionalString,
+  requireCardFields,
+  type CardField,
+} from '../../shared';
+import { isEmptyValue } from '../../validators/validator-utils';
+import { AbstractKitViewControl } from '../abstract';
 
 export const FieldCardLayout = {
   Columns: 'columns',
@@ -15,87 +28,143 @@ export type FieldCardLayout = (typeof FieldCardLayout)[keyof typeof FieldCardLay
 
 const LAYOUTS: readonly FieldCardLayout[] = Object.values(FieldCardLayout);
 
-interface FieldCardField {
-  readonly label: string;
-  readonly value: string;
-  readonly empty?: boolean;
-  readonly monospace?: boolean;
-  readonly multiline?: boolean;
-  readonly span?: '2' | 'all';
-}
+const FieldCardOption = {
+  Title: 'title',
+  Layout: 'layout',
+  Columns: 'columns',
+  ActionLabel: 'actionLabel',
+  ActionHref: 'actionHref',
+  Fields: 'fields',
+} as const;
+
+const EmptyValueLabel = 'Not provided';
+const DefaultActionHref = '#';
+const DefaultColumnCount = 3;
+const MinColumnCount = 1;
+const MaxColumnCount = 4;
+const TabletMaxColumns = 2;
+const PropertyPathSeparator = '.';
+const MIN_FIELDS = 1;
+const FieldSpanClassPrefix = 'field-span-';
+const SpanClass = {
+  [FieldCardSpan.Two]: `${FieldSpanClassPrefix}${FieldCardSpan.Two}`,
+  [FieldCardSpan.All]: `${FieldSpanClassPrefix}${FieldCardSpan.All}`,
+} as const;
+const LayoutClass = {
+  [FieldCardLayout.Columns]: 'field-grid',
+  [FieldCardLayout.Rows]: 'field-rows',
+} as const;
+
+type FieldCardFieldView = {
+  propertyId: string;
+  label: Translatable;
+  value: string;
+  empty: boolean;
+  monospace: boolean;
+  multiline: boolean;
+  spanClass: string;
+};
 
 @Component({
   selector: 'jsr-read-only-card',
+  imports: [TranslatePipe],
   templateUrl: './read-only-card.html',
   styleUrl: './read-only-card.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ReadOnlyCard extends AbstractCustomViewControl {
+export class ReadOnlyCard extends AbstractKitViewControl {
   static readonly controlSelector = 'read-only-card';
+
+  protected override readonly compatibleSchemaTypes = [JsonSchemaType.Object];
 
   readonly optionsSchema: JsonSchema = {
     type: JsonSchemaType.Object,
+    required: [FieldCardOption.Fields],
     properties: {
       title: { type: JsonSchemaType.String },
       layout: { type: JsonSchemaType.String, enum: [...LAYOUTS] },
-      columns: { type: JsonSchemaType.Integer, minimum: 1, maximum: 4 },
+      columns: { type: JsonSchemaType.Integer, minimum: MinColumnCount, maximum: MaxColumnCount },
       actionLabel: { type: JsonSchemaType.String },
       actionHref: { type: JsonSchemaType.String },
+      fields: {
+        type: JsonSchemaType.Array,
+        minItems: MIN_FIELDS,
+        items: CardFieldOptionSchema,
+      },
     },
   };
 
-  protected readonly fields: readonly FieldCardField[] = [
-    { label: 'Account ID', value: 'ACC-20418', monospace: true },
-    { label: 'Owner', value: 'Priya Raman' },
-    { label: 'Phone', value: 'Not provided', empty: true },
-    {
-      label: 'Billing address',
-      value: 'Harbor Street Cafe\n214 Water Street',
-      multiline: true,
-      span: 'all',
-    },
-  ];
-
-  protected readonly title = computed(() => readOptionalString(this.uiElement().options, 'title'));
-  protected readonly layout = computed(() =>
-    readEnum(this.uiElement().options, 'layout', LAYOUTS, FieldCardLayout.Columns),
+  protected readonly title = computed(() =>
+    readOptionalString(this.uiElement().options, FieldCardOption.Title),
   );
-  protected readonly columnCount = computed(() =>
-    readInteger(this.uiElement().options, 'columns', 3),
+  protected readonly layout = computed(() =>
+    readEnum(this.uiElement().options, FieldCardOption.Layout, LAYOUTS, FieldCardLayout.Columns),
+  );
+  protected readonly columnCount = computed(() => {
+    const value = readInteger(
+      this.uiElement().options,
+      FieldCardOption.Columns,
+      DefaultColumnCount,
+    );
+    return value >= MinColumnCount && value <= MaxColumnCount ? value : DefaultColumnCount;
+  });
+  protected readonly mediumColumnCount = computed(() =>
+    Math.min(TabletMaxColumns, this.columnCount()),
   );
   protected readonly actionLabel = computed(() =>
-    readOptionalString(this.uiElement().options, 'actionLabel'),
+    readOptionalString(this.uiElement().options, FieldCardOption.ActionLabel),
   );
   protected readonly actionHref = computed(
-    () => readOptionalString(this.uiElement().options, 'actionHref') ?? '#',
+    () =>
+      readOptionalString(this.uiElement().options, FieldCardOption.ActionHref) ?? DefaultActionHref,
   );
-  protected readonly gridClass = computed(() => {
-    const columns = this.columnCount();
-    if (columns === 1) {
-      return 'field-grid field-cols-1';
-    }
-    if (columns === 3) {
-      return 'field-grid field-cols-3';
-    }
-    if (columns === 4) {
-      return 'field-grid field-cols-4';
-    }
-    return 'field-grid';
-  });
+  protected readonly hasHeader = computed(
+    () => this.title() !== undefined || this.actionLabel() !== undefined,
+  );
+  protected readonly layoutClass = computed(() => LayoutClass[this.layout()]);
   protected readonly useColumns = computed(() => this.layout() === FieldCardLayout.Columns);
-  protected readonly useRows = computed(() => this.layout() === FieldCardLayout.Rows);
+  protected readonly cardFields = computed(() =>
+    requireCardFields(
+      this.schemaApi.getPropertySchema(this.uiElement().controlId),
+      this.schemaApi.getDataSchema(),
+      readCardFieldOptions(this.uiElement().options, FieldCardOption.Fields),
+      ReadOnlyCard.controlSelector,
+    ),
+  );
+  protected readonly fields = computed((): readonly FieldCardFieldView[] => {
+    const useColumns = this.useColumns();
+    return this.cardFields().map((field) => this.toFieldView(field, useColumns));
+  });
 
-  protected spanClass(field: FieldCardField): string {
-    if (field.span === 'all') {
-      return 'field-span-all';
-    }
-    if (field.span === '2') {
-      return 'field-span-2';
-    }
-    return '';
+  protected override validateSchemaTypeCompatibility(controlId: string): void {
+    super.validateSchemaTypeCompatibility(controlId);
+
+    assertCardFieldsSchema(
+      this.schemaApi.getPropertySchema(controlId),
+      this.schemaApi.getDataSchema(),
+      ReadOnlyCard.controlSelector,
+      readCardFieldOptions(this.uiElement().options, FieldCardOption.Fields).map(
+        (field) => field.propertyId,
+      ),
+    );
   }
 
-  protected valueLines(value: string): readonly string[] {
-    return value.split('\n');
+  private toFieldView(field: CardField, useColumns: boolean): FieldCardFieldView {
+    const rawValue = this.resolveFieldValue(field.propertyId);
+    const empty = isEmptyValue(rawValue);
+    return {
+      propertyId: field.propertyId,
+      label: field.label,
+      value: empty ? EmptyValueLabel : String(rawValue),
+      empty,
+      monospace: field.monospace,
+      multiline: field.multiline,
+      spanClass: useColumns && field.span !== null ? SpanClass[field.span] : '',
+    };
+  }
+
+  private resolveFieldValue(propertyId: string): unknown {
+    const path = `${this.uiElement().controlId}${PropertyPathSeparator}${propertyId}`;
+    return this.viewDataApi.hasProperty(path) ? this.viewDataApi.getValue(path) : undefined;
   }
 }

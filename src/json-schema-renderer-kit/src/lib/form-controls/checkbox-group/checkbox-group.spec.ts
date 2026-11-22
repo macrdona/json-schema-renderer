@@ -9,12 +9,15 @@ import {
   FormControlEventType,
   FormControlStatuses,
   FormDataApi,
+  JsonSchemaType,
+  LoggerApi,
   SchemaApi,
   SystemConfigurationApi,
   TranslatableType,
 } from '@macrdona/json-schema-renderer-core';
 import { Subject } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
+import { JsonSchemaRendererKitError } from '../../errors';
 import { CheckboxGroup } from './checkbox-group';
 
 describe('CheckboxGroupTests', () => {
@@ -125,6 +128,11 @@ describe('CheckboxGroupTests', () => {
     } as unknown as Mocked<FormDataApi>;
     schemaApi = {
       validateElementOptions: vi.fn(),
+      getPropertySchema: vi.fn().mockReturnValue({
+        type: JsonSchemaType.Array,
+        items: { type: JsonSchemaType.String },
+      }),
+      getDataSchema: vi.fn().mockReturnValue({ type: JsonSchemaType.Object }),
     } as unknown as Mocked<SchemaApi>;
     systemConfigurationApi = {
       getLanguageCode: vi.fn().mockReturnValue('en'),
@@ -141,8 +149,33 @@ describe('CheckboxGroupTests', () => {
         { provide: SchemaApi, useValue: schemaApi },
         { provide: ControlReadyApi, useValue: controlReadyApi },
         { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
+        {
+          provide: LoggerApi,
+          useValue: { debug: vi.fn(), error: vi.fn(), warn: vi.fn(), trace: vi.fn() },
+        },
       ],
     }).compileComponents();
+  });
+
+  describe('validateSchemaTypeCompatibility', () => {
+    it('should accept an array of strings', () => {
+      expect(() => render()).not.toThrow();
+    });
+
+    it('should throw when array items are not strings', () => {
+      schemaApi.getPropertySchema.mockReturnValue({
+        type: JsonSchemaType.Array,
+        items: { type: JsonSchemaType.Boolean },
+      });
+
+      expect(() => render()).toThrow(JsonSchemaRendererKitError);
+    });
+
+    it('should throw when array items are missing', () => {
+      schemaApi.getPropertySchema.mockReturnValue({ type: JsonSchemaType.Array });
+
+      expect(() => render()).toThrow(JsonSchemaRendererKitError);
+    });
   });
 
   describe('ngAfterViewInit', () => {

@@ -71,6 +71,14 @@ export function isEmptyValue(value: unknown): boolean {
   return value === null || value === undefined || value === '';
 }
 
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function formatDisplayValue(value: unknown): string {
+  return value === null || value === undefined ? '' : String(value);
+}
+
 export function isPrimitiveType(type: JsonSchemaType): boolean {
   return (
     type === JsonSchemaType.String ||

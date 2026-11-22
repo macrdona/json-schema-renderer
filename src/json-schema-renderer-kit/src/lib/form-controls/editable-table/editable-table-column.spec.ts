@@ -2,9 +2,12 @@ import { JsonSchemaType, TranslatableType } from '@macrdona/json-schema-renderer
 import { JsonSchemaRendererKitError } from '../../errors';
 import { ValidationFormat } from '../../validators/validation-format';
 import { TextInputType } from '../text-input/text-input-type';
+import { TableColumnAlign } from '../../shared';
 import {
+  CheckboxColumnWidth,
   createEmptyRow,
   EditableTableColumnKind,
+  NumberColumnWidth,
   resolveEditableTableColumns,
 } from './editable-table-column';
 
@@ -58,6 +61,8 @@ describe('EditableTableColumnTests', () => {
           choices: [],
           required: true,
           emptyValue: '',
+          align: TableColumnAlign.Start,
+          width: null,
         },
         {
           propertyId: 'quantity',
@@ -68,6 +73,8 @@ describe('EditableTableColumnTests', () => {
           choices: [],
           required: false,
           emptyValue: null,
+          align: TableColumnAlign.End,
+          width: NumberColumnWidth,
         },
         {
           propertyId: 'email',
@@ -78,6 +85,8 @@ describe('EditableTableColumnTests', () => {
           choices: [],
           required: false,
           emptyValue: '',
+          align: TableColumnAlign.Start,
+          width: null,
         },
         {
           propertyId: 'website',
@@ -88,6 +97,8 @@ describe('EditableTableColumnTests', () => {
           choices: [],
           required: false,
           emptyValue: '',
+          align: TableColumnAlign.Start,
+          width: null,
         },
         {
           propertyId: 'price',
@@ -98,6 +109,8 @@ describe('EditableTableColumnTests', () => {
           choices: [],
           required: false,
           emptyValue: undefined,
+          align: TableColumnAlign.End,
+          width: NumberColumnWidth,
         },
         {
           propertyId: 'supplier',
@@ -111,6 +124,8 @@ describe('EditableTableColumnTests', () => {
           ],
           required: true,
           emptyValue: '',
+          align: TableColumnAlign.Start,
+          width: null,
         },
         {
           propertyId: 'active',
@@ -121,6 +136,8 @@ describe('EditableTableColumnTests', () => {
           choices: [],
           required: false,
           emptyValue: false,
+          align: TableColumnAlign.Center,
+          width: CheckboxColumnWidth,
         },
       ]);
     });
@@ -207,6 +224,8 @@ describe('EditableTableColumnTests', () => {
           ],
           required: true,
           emptyValue: '',
+          align: TableColumnAlign.Start,
+          width: null,
         },
         {
           propertyId: 'quantity',
@@ -217,6 +236,8 @@ describe('EditableTableColumnTests', () => {
           choices: [],
           required: false,
           emptyValue: undefined,
+          align: TableColumnAlign.End,
+          width: NumberColumnWidth,
         },
       ]);
     });
@@ -288,6 +309,8 @@ describe('EditableTableColumnTests', () => {
           choices: [],
           required: true,
           emptyValue: '',
+          align: TableColumnAlign.Start,
+          width: null,
         },
         {
           propertyId: 'quantity',
@@ -298,6 +321,8 @@ describe('EditableTableColumnTests', () => {
           choices: [],
           required: false,
           emptyValue: null,
+          align: TableColumnAlign.End,
+          width: NumberColumnWidth,
         },
         {
           propertyId: 'price',
@@ -308,6 +333,8 @@ describe('EditableTableColumnTests', () => {
           choices: [],
           required: true,
           emptyValue: undefined,
+          align: TableColumnAlign.End,
+          width: NumberColumnWidth,
         },
         {
           propertyId: 'active',
@@ -318,6 +345,8 @@ describe('EditableTableColumnTests', () => {
           choices: [],
           required: false,
           emptyValue: false,
+          align: TableColumnAlign.Center,
+          width: CheckboxColumnWidth,
         },
       ]);
 

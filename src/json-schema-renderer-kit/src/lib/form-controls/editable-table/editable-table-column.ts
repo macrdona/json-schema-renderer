@@ -5,9 +5,19 @@ import {
   type Translatable,
 } from '@macrdona/json-schema-renderer-core';
 import { JsonSchemaRendererKitError } from '../../errors';
-import { requireTableColumns, type KitChoice, type TableColumnOption } from '../../shared';
+import {
+  requireTableColumns,
+  TableColumnAlign,
+  type KitChoice,
+  type TableColumnOption,
+} from '../../shared';
 import { ValidationFormat } from '../../validators/validation-format';
-import { allowsNull, primaryType, resolveItemsSchema } from '../../validators/validator-utils';
+import {
+  allowsNull,
+  isPrimitiveType,
+  primaryType,
+  resolveItemsSchema,
+} from '../../validators/validator-utils';
 import { TextInputType } from '../text-input/text-input-type';
 
 export const EditableTableColumnKind = {
@@ -20,6 +30,9 @@ export const EditableTableColumnKind = {
 export type EditableTableColumnKind =
   (typeof EditableTableColumnKind)[keyof typeof EditableTableColumnKind];
 
+export const NumberColumnWidth = '9.5rem';
+export const CheckboxColumnWidth = '4rem';
+
 export type EditableTableColumn = {
   propertyId: string;
   label: Translatable;
@@ -29,18 +42,14 @@ export type EditableTableColumn = {
   choices: readonly KitChoice[];
   required: boolean;
   emptyValue: unknown;
+  align: TableColumnAlign;
+  width: string | null;
 };
 
 const EmptyString = '';
 const ControlSelector = 'editable-table';
 const IntegerStep = '1';
 const AnyStep = 'any';
-const SupportedColumnTypes = new Set<JsonSchemaType>([
-  JsonSchemaType.String,
-  JsonSchemaType.Number,
-  JsonSchemaType.Integer,
-  JsonSchemaType.Boolean,
-]);
 const UnsupportedColumnMessage = (propertyId: string, type: string): string =>
   `${ControlSelector} column "${propertyId}" has unsupported type "${type}". Only string, number, integer, and boolean columns are supported.`;
 const SelectRequiresStringMessage = (propertyId: string): string =>
@@ -92,7 +101,7 @@ function toColumn(
   required: boolean,
 ): EditableTableColumn {
   const type = primaryType(schema);
-  if (type === null || !SupportedColumnTypes.has(type)) {
+  if (type === null || !isPrimitiveType(type)) {
     throw new JsonSchemaRendererKitError(
       UnsupportedColumnMessage(propertyId, type === null ? String(schema.type) : type),
     );
@@ -111,7 +120,33 @@ function toColumn(
     choices: selectChoices ?? [],
     required,
     emptyValue: resolveEmptyValue(schema, kind),
+    align: resolveColumnAlign(kind),
+    width: resolveColumnWidth(kind),
   };
+}
+
+function resolveColumnAlign(kind: EditableTableColumnKind): TableColumnAlign {
+  if (kind === EditableTableColumnKind.Number) {
+    return TableColumnAlign.End;
+  }
+
+  if (kind === EditableTableColumnKind.Checkbox) {
+    return TableColumnAlign.Center;
+  }
+
+  return TableColumnAlign.Start;
+}
+
+function resolveColumnWidth(kind: EditableTableColumnKind): string | null {
+  if (kind === EditableTableColumnKind.Number) {
+    return NumberColumnWidth;
+  }
+
+  if (kind === EditableTableColumnKind.Checkbox) {
+    return CheckboxColumnWidth;
+  }
+
+  return null;
 }
 
 function resolveSelectChoices(

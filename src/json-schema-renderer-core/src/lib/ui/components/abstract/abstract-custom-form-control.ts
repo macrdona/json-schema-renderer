@@ -20,7 +20,7 @@ import {
 import {
   ControlReadyApi,
   FormDataApi,
-  LoggerService,
+  LoggerApi,
   SchemaApi,
   SystemConfigurationApi,
 } from '../../../domain/services';
@@ -41,7 +41,7 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
   protected readonly controlReadyApi = inject(ControlReadyApi);
   protected readonly schemaApi = inject(SchemaApi);
   private readonly systemConfigurationApi = inject(SystemConfigurationApi);
-  private readonly logger = inject(LoggerService, { optional: true });
+  protected readonly logger = inject(LoggerApi);
   protected readonly destroyRef = inject(DestroyRef);
 
   protected readonly languageCode = computed(() => this.systemConfigurationApi.getLanguageCode());
@@ -102,7 +102,7 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
     this.syncControlErrors();
     this.onControlUpdate();
     this.controlEventsSubject.next(event);
-    this.logger?.debug(ControlEventHandledMessage(this.uiElement().controlId, event.type));
+    this.logger.debug(ControlEventHandledMessage(this.uiElement().controlId, event.type));
   }
 
   private onControlUpdate(): void {

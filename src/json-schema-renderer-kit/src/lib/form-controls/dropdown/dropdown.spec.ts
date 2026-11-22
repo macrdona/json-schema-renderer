@@ -9,6 +9,7 @@ import {
   FormControlEventType,
   FormDataApi,
   JsonSchemaType,
+  LoggerApi,
   SchemaApi,
   SystemConfigurationApi,
   TranslatableType,
@@ -117,6 +118,7 @@ describe('DropdownTests', () => {
     } as unknown as Mocked<FormDataApi>;
     schemaApi = {
       validateElementOptions: vi.fn(),
+      getPropertySchema: vi.fn().mockReturnValue({ type: JsonSchemaType.String }),
       getDataSchema: vi.fn().mockReturnValue(optionalDataSchema),
     } as unknown as Mocked<SchemaApi>;
     systemConfigurationApi = {
@@ -134,6 +136,10 @@ describe('DropdownTests', () => {
         { provide: SchemaApi, useValue: schemaApi },
         { provide: ControlReadyApi, useValue: controlReadyApi },
         { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
+        {
+          provide: LoggerApi,
+          useValue: { debug: vi.fn(), error: vi.fn(), warn: vi.fn(), trace: vi.fn() },
+        },
       ],
     }).compileComponents();
   });

@@ -11,7 +11,7 @@
       <thead>
         <tr>
           @for (column of columns(); track column.propertyId) {
-            <th scope="col" [class.text-end]="isNumericColumn(column)">
+            <th scope="col" [class.text-end]="column.align === TableColumnAlign.End">
               {{ column.label | translate: languageCode() }}
             </th>
           }
@@ -20,14 +20,14 @@
       <tbody>
         @for (row of rows(); track $index) {
           <tr>
-            @for (column of columns(); track column.propertyId; let first = $first) {
-              @if (first) {
-                <th scope="row" [class.text-end]="isNumericColumn(column)">
-                  {{ cellValue(row, column.propertyId) }}
+            @for (cell of row.cells; track $index) {
+              @if (cell.isRowHeader) {
+                <th scope="row" [class.text-end]="cell.align === TableColumnAlign.End">
+                  {{ cell.value }}
                 </th>
               } @else {
-                <td [class.text-end]="isNumericColumn(column)">
-                  {{ cellValue(row, column.propertyId) }}
+                <td [class.text-end]="cell.align === TableColumnAlign.End">
+                  {{ cell.value }}
                 </td>
               }
             }

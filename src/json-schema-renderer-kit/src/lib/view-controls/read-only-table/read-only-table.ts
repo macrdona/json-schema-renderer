@@ -1,24 +1,28 @@
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import { JsonSchemaType, TranslatePipe } from '@macrdona/json-schema-renderer-core';
 import {
-  AbstractCustomViewControl,
-  JsonSchema,
-  JsonSchemaType,
-  TranslatePipe,
-} from '@macrdona/json-schema-renderer-core';
-import {
+  assertTableItemsSchema,
   readOptionalTranslatable,
   readTableColumnOptions,
   requireTableColumns,
-  TableColumnOptionSchema,
-  TranslatableOptionSchema,
-  type TableColumn,
+  tableOptionsSchema,
+  TableColumnAlign,
 } from '../../shared';
-import { primaryType } from '../../validators/validator-utils';
+import { formatDisplayValue, isPlainObject } from '../../validators/validator-utils';
+import { AbstractKitViewControl } from '../abstract';
 
-const EmptyString = '';
 const CaptionOption = 'caption';
 const ColumnsOption = 'columns';
-const MIN_COLUMNS = 1;
+
+type CellView = {
+  value: string;
+  align: TableColumnAlign;
+  isRowHeader: boolean;
+};
+
+type RowView = {
+  cells: readonly CellView[];
+};
 
 @Component({
   selector: 'jsr-read-only-table',
@@ -27,27 +31,14 @@ const MIN_COLUMNS = 1;
   styleUrl: './read-only-table.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ReadOnlyTable extends AbstractCustomViewControl {
+export class ReadOnlyTable extends AbstractKitViewControl {
   static readonly controlSelector = 'read-only-table';
 
-  readonly optionsSchema: JsonSchema = {
-    type: JsonSchemaType.Object,
-    required: [ColumnsOption],
-    properties: {
-      columns: {
-        type: JsonSchemaType.Array,
-        minItems: MIN_COLUMNS,
-        items: TableColumnOptionSchema,
-      },
-    },
-    allOf: [
-      {
-        properties: {
-          caption: TranslatableOptionSchema,
-        },
-      },
-    ],
-  };
+  protected override readonly compatibleSchemaTypes = [JsonSchemaType.Array];
+
+  readonly optionsSchema = tableOptionsSchema();
+
+  protected readonly TableColumnAlign = TableColumnAlign;
 
   protected readonly caption = computed(() =>
     readOptionalTranslatable(this.uiElement().options, CaptionOption),
@@ -60,7 +51,7 @@ export class ReadOnlyTable extends AbstractCustomViewControl {
       ReadOnlyTable.controlSelector,
     ),
   );
-  protected readonly rows = computed((): readonly Record<string, unknown>[] => {
+  protected readonly rows = computed((): readonly RowView[] => {
     const controlId = this.uiElement().controlId;
     if (!this.viewDataApi.hasProperty(controlId)) {
       return [];
@@ -71,19 +62,27 @@ export class ReadOnlyTable extends AbstractCustomViewControl {
       return [];
     }
 
-    return value.filter(
-      (entry): entry is Record<string, unknown> =>
-        typeof entry === 'object' && entry !== null && !Array.isArray(entry),
-    );
+    const columns = this.columns();
+    return value.filter(isPlainObject).map((row) => ({
+      cells: columns.map((column, index) => ({
+        value: formatDisplayValue(row[column.propertyId]),
+        align: column.align,
+        isRowHeader: index === 0,
+      })),
+    }));
   });
 
-  protected isNumericColumn(column: TableColumn): boolean {
-    const type = primaryType(column.schema);
-    return type === JsonSchemaType.Integer || type === JsonSchemaType.Number;
-  }
+  protected override validateSchemaTypeCompatibility(controlId: string): void {
+    super.validateSchemaTypeCompatibility(controlId);
 
-  protected cellValue(row: Record<string, unknown>, propertyId: string): string {
-    const value = row[propertyId];
-    return value === null || value === undefined ? EmptyString : String(value);
+    assertTableItemsSchema(
+      this.schemaApi.getPropertySchema(controlId),
+      this.schemaApi.getDataSchema(),
+      controlId,
+      ReadOnlyTable.controlSelector,
+      readTableColumnOptions(this.uiElement().options, ColumnsOption).map(
+        (column) => column.propertyId,
+      ),
+    );
   }
 }
