@@ -42,11 +42,13 @@ const DefaultActionHref = '#';
 const DefaultColumnCount = 3;
 const MinColumnCount = 1;
 const MaxColumnCount = 4;
+const TabletMaxColumns = 2;
 const PropertyPathSeparator = '.';
 const MIN_FIELDS = 1;
+const FieldSpanClassPrefix = 'field-span-';
 const SpanClass = {
-  [FieldCardSpan.Two]: 'field-span-2',
-  [FieldCardSpan.All]: 'field-span-all',
+  [FieldCardSpan.Two]: `${FieldSpanClassPrefix}${FieldCardSpan.Two}`,
+  [FieldCardSpan.All]: `${FieldSpanClassPrefix}${FieldCardSpan.All}`,
 } as const;
 const LayoutClass = {
   [FieldCardLayout.Columns]: 'field-grid',
@@ -106,6 +108,9 @@ export class ReadOnlyCard extends AbstractKitViewControl {
     );
     return value >= MinColumnCount && value <= MaxColumnCount ? value : DefaultColumnCount;
   });
+  protected readonly mediumColumnCount = computed(() =>
+    Math.min(TabletMaxColumns, this.columnCount()),
+  );
   protected readonly actionLabel = computed(() =>
     readOptionalString(this.uiElement().options, FieldCardOption.ActionLabel),
   );

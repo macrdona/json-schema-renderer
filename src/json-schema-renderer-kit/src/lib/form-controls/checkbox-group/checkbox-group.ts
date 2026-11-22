@@ -13,8 +13,9 @@ import { AbstractKitSimpleFormControl, KitFormControlOption } from '../abstract'
 const EMPTY_CHOICES: readonly KitChoice[] = [];
 const MIN_CHOICES = 1;
 const CompatibleItemSchemaTypes = [JsonSchemaType.String] as const;
-const IncompatibleItemsSchemaTypeMessage = (controlId: string, type: string | null): string =>
-  `Control "${controlId}" array items have schema type "${type ?? 'unknown'}" which is incompatible with [${CompatibleItemSchemaTypes.join(', ')}].`;
+const MissingItemsTypeLabel = 'unknown';
+const IncompatibleItemsSchemaTypeMessage = (controlId: string, type: string): string =>
+  `Control "${controlId}" array items have schema type "${type}" which is incompatible with [${CompatibleItemSchemaTypes.join(', ')}].`;
 
 @Component({
   selector: 'jsr-checkbox-group',
@@ -70,7 +71,10 @@ export class CheckboxGroup extends AbstractKitSimpleFormControl {
       itemType === null ||
       !(CompatibleItemSchemaTypes as readonly JsonSchemaType[]).includes(itemType)
     ) {
-      throw new JsonSchemaRendererKitError(IncompatibleItemsSchemaTypeMessage(controlId, itemType));
+      const typeLabel = itemType ?? (items === null ? MissingItemsTypeLabel : String(items.type));
+      throw new JsonSchemaRendererKitError(
+        IncompatibleItemsSchemaTypeMessage(controlId, typeLabel),
+      );
     }
   }
 

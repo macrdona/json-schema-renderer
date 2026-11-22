@@ -1,36 +1,42 @@
-import { type JsonSchema } from '@macrdona/json-schema-renderer-core';
+import {
+  JsonSchemaType,
+  TranslatableType,
+  type JsonSchema,
+} from '@macrdona/json-schema-renderer-core';
+import { FieldCardSpan } from './card-fields';
 
 const MIN_TRANSLATION_LENGTH = 1;
+const FIELD_CARD_SPANS = Object.values(FieldCardSpan);
 
 export const TranslatableOptionSchema: JsonSchema = {
   oneOf: [
     {
-      type: 'object',
+      type: JsonSchemaType.Object,
       required: ['type', 'translation'],
       properties: {
         type: {
-          type: 'string',
-          enum: ['TranslationKey'],
+          type: JsonSchemaType.String,
+          enum: [TranslatableType.TranslationKey],
         },
         translation: {
-          type: 'string',
+          type: JsonSchemaType.String,
           minLength: MIN_TRANSLATION_LENGTH,
         },
       },
     },
     {
-      type: 'object',
+      type: JsonSchemaType.Object,
       required: ['type', 'translation'],
       properties: {
         type: {
-          type: 'string',
-          enum: ['TranslationObject'],
+          type: JsonSchemaType.String,
+          enum: [TranslatableType.TranslationObject],
         },
         translation: {
-          type: 'object',
+          type: JsonSchemaType.Object,
           minProperties: MIN_TRANSLATION_LENGTH,
           additionalProperties: {
-            type: 'string',
+            type: JsonSchemaType.String,
             minLength: MIN_TRANSLATION_LENGTH,
           },
         },
@@ -40,11 +46,11 @@ export const TranslatableOptionSchema: JsonSchema = {
 };
 
 export const ChoiceOptionSchema: JsonSchema = {
-  type: 'object',
+  type: JsonSchemaType.Object,
   required: ['value', 'label'],
   properties: {
     value: {
-      type: 'string',
+      type: JsonSchemaType.String,
     },
   },
   allOf: [
@@ -57,15 +63,15 @@ export const ChoiceOptionSchema: JsonSchema = {
 };
 
 export const TableColumnOptionSchema: JsonSchema = {
-  type: 'object',
+  type: JsonSchemaType.Object,
   required: ['propertyId', 'label'],
   properties: {
     propertyId: {
-      type: 'string',
+      type: JsonSchemaType.String,
       minLength: MIN_TRANSLATION_LENGTH,
     },
     choices: {
-      type: 'array',
+      type: JsonSchemaType.Array,
       minItems: MIN_TRANSLATION_LENGTH,
       items: ChoiceOptionSchema,
     },
@@ -80,22 +86,22 @@ export const TableColumnOptionSchema: JsonSchema = {
 };
 
 export const CardFieldOptionSchema: JsonSchema = {
-  type: 'object',
+  type: JsonSchemaType.Object,
   required: ['propertyId', 'label'],
   properties: {
     propertyId: {
-      type: 'string',
+      type: JsonSchemaType.String,
       minLength: MIN_TRANSLATION_LENGTH,
     },
     monospace: {
-      type: 'boolean',
+      type: JsonSchemaType.Boolean,
     },
     multiline: {
-      type: 'boolean',
+      type: JsonSchemaType.Boolean,
     },
     span: {
-      type: 'string',
-      enum: ['2', 'all'],
+      type: JsonSchemaType.String,
+      enum: [...FIELD_CARD_SPANS],
     },
   },
   allOf: [

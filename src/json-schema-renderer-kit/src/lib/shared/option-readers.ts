@@ -5,6 +5,7 @@ import {
   type TranslationObject,
 } from '@macrdona/json-schema-renderer-core';
 import { JsonSchemaRendererKitError } from '../errors';
+import { FieldCardSpan, type FieldCardSpan as FieldCardSpanValue } from './card-fields';
 
 export type ElementOptions = Record<string, unknown> | undefined;
 
@@ -17,7 +18,7 @@ const ChoicesProperty = 'choices';
 const MonospaceProperty = 'monospace';
 const MultilineProperty = 'multiline';
 const SpanProperty = 'span';
-const CardFieldSpans = ['2', 'all'] as const;
+const CardFieldSpans: readonly FieldCardSpanValue[] = Object.values(FieldCardSpan);
 
 export function readString(options: ElementOptions, key: string, fallback: string): string {
   const value = options?.[key];
@@ -151,7 +152,7 @@ export type TableColumnOption = {
   choices?: readonly KitChoice[];
 };
 
-export type CardFieldSpanOption = (typeof CardFieldSpans)[number];
+export type CardFieldSpanOption = FieldCardSpanValue;
 
 export type CardFieldOption = {
   propertyId: string;

@@ -12,7 +12,11 @@
     </div>
   }
   <div class="card-body">
-    <dl [class]="layoutClass()" [style.--field-cols]="useColumns() ? columnCount() : null">
+    <dl
+      [class]="layoutClass()"
+      [style.--field-cols]="useColumns() ? columnCount() : null"
+      [style.--field-cols-md]="useColumns() ? mediumColumnCount() : null"
+    >
       @for (field of fields(); track field.propertyId) {
         <div [class]="field.spanClass">
           <dt>{{ field.label | translate: languageCode() }}</dt>

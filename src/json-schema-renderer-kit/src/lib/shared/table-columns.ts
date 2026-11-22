@@ -31,14 +31,15 @@ const UnknownColumnMessage = (controlSelector: string, propertyId: string): stri
   `${controlSelector} column "${propertyId}" is not defined on the array item properties in the schema.`;
 const UnresolvedColumnMessage = (controlSelector: string, propertyId: string): string =>
   `${controlSelector} column "${propertyId}" could not be resolved from the data schema.`;
-const IncompatibleItemsSchemaTypeMessage = (controlId: string, type: string | null): string =>
-  `Control "${controlId}" array items have schema type "${type ?? 'unknown'}" which is incompatible with [${CompatibleItemSchemaTypes.join(', ')}].`;
+const IncompatibleItemsSchemaTypeMessage = (controlId: string, type: string): string =>
+  `Control "${controlId}" array items have schema type "${type}" which is incompatible with [${CompatibleItemSchemaTypes.join(', ')}].`;
 const UnsupportedColumnMessage = (
   controlSelector: string,
   propertyId: string,
   type: string,
 ): string =>
   `${controlSelector} column "${propertyId}" has unsupported type "${type}". Only string, number, integer, and boolean columns are supported.`;
+const MissingItemsTypeLabel = 'unknown';
 
 export function resolveItemProperties(
   schema: JsonSchema,
@@ -66,7 +67,8 @@ export function assertTableItemsSchema(
     itemType === null ||
     !(CompatibleItemSchemaTypes as readonly JsonSchemaType[]).includes(itemType)
   ) {
-    throw new JsonSchemaRendererKitError(IncompatibleItemsSchemaTypeMessage(controlId, itemType));
+    const typeLabel = itemType ?? (items === null ? MissingItemsTypeLabel : String(items.type));
+    throw new JsonSchemaRendererKitError(IncompatibleItemsSchemaTypeMessage(controlId, typeLabel));
   }
 
   const properties = items.properties ?? {};

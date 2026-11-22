@@ -226,6 +226,21 @@ describe('TableColumnsTests', () => {
       expect(() => assertTableItemsSchema(schema, schema, controlId, controlSelector)).toThrow(
         JsonSchemaRendererKitError,
       );
+      expect(() => assertTableItemsSchema(schema, schema, controlId, controlSelector)).toThrow(
+        `[json-schema-renderer-kit] Control "${controlId}" array items have schema type "${JsonSchemaType.String}" which is incompatible with [${JsonSchemaType.Object}].`,
+      );
+    });
+
+    it('should include multi-type unions in the items error message', () => {
+      const itemType = [JsonSchemaType.String, JsonSchemaType.Number];
+      const schema = {
+        type: JsonSchemaType.Array,
+        items: { type: itemType },
+      };
+
+      expect(() => assertTableItemsSchema(schema, schema, controlId, controlSelector)).toThrow(
+        `[json-schema-renderer-kit] Control "${controlId}" array items have schema type "${String(itemType)}" which is incompatible with [${JsonSchemaType.Object}].`,
+      );
     });
 
     it('should throw when an object property has an unsupported type', () => {

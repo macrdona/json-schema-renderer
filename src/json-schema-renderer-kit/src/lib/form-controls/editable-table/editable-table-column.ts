@@ -6,14 +6,18 @@ import {
 } from '@macrdona/json-schema-renderer-core';
 import { JsonSchemaRendererKitError } from '../../errors';
 import {
-  assertTableItemsSchema,
   requireTableColumns,
   TableColumnAlign,
   type KitChoice,
   type TableColumnOption,
 } from '../../shared';
 import { ValidationFormat } from '../../validators/validation-format';
-import { allowsNull, primaryType, resolveItemsSchema } from '../../validators/validator-utils';
+import {
+  allowsNull,
+  isPrimitiveType,
+  primaryType,
+  resolveItemsSchema,
+} from '../../validators/validator-utils';
 import { TextInputType } from '../text-input/text-input-type';
 
 export const EditableTableColumnKind = {
@@ -46,6 +50,8 @@ const EmptyString = '';
 const ControlSelector = 'editable-table';
 const IntegerStep = '1';
 const AnyStep = 'any';
+const UnsupportedColumnMessage = (propertyId: string, type: string): string =>
+  `${ControlSelector} column "${propertyId}" has unsupported type "${type}". Only string, number, integer, and boolean columns are supported.`;
 const SelectRequiresStringMessage = (propertyId: string): string =>
   `${ControlSelector} column "${propertyId}" defines choices but is not a string property.`;
 const SelectRequiresChoicesMessage = (propertyId: string): string =>
@@ -56,14 +62,6 @@ export function resolveEditableTableColumns(
   rootSchema: JsonSchema,
   columnDefinitions: readonly TableColumnOption[],
 ): readonly EditableTableColumn[] {
-  assertTableItemsSchema(
-    schema,
-    rootSchema,
-    ControlSelector,
-    ControlSelector,
-    columnDefinitions.map((definition) => definition.propertyId),
-  );
-
   const requiredProperties = resolveRequiredItemProperties(schema, rootSchema);
   return requireTableColumns(schema, rootSchema, columnDefinitions, ControlSelector).map(
     (column) => {
@@ -102,7 +100,13 @@ function toColumn(
   choices: readonly KitChoice[] | undefined,
   required: boolean,
 ): EditableTableColumn {
-  const type = primaryType(schema)!;
+  const type = primaryType(schema);
+  if (type === null || !isPrimitiveType(type)) {
+    throw new JsonSchemaRendererKitError(
+      UnsupportedColumnMessage(propertyId, type === null ? String(schema.type) : type),
+    );
+  }
+
   const selectChoices = resolveSelectChoices(propertyId, schema, type, choices);
   const kind =
     selectChoices !== undefined ? EditableTableColumnKind.Select : resolveColumnKind(type);

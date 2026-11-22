@@ -218,7 +218,22 @@ describe('ReadOnlyCardTests', () => {
       const rows = query<HTMLElement>('dl');
       expect(Array.from(rows?.classList ?? [])).toEqual(['field-rows']);
       expect(rows?.style.getPropertyValue('--field-cols')).toBe('');
+      expect(rows?.style.getPropertyValue('--field-cols-md')).toBe('');
     });
+
+    test.each([
+      { columns: 1, expected: '1' },
+      { columns: 2, expected: '2' },
+      { columns: 3, expected: '2' },
+      { columns: 4, expected: '2' },
+    ])(
+      'should set --field-cols-md to $expected when columns is $columns',
+      ({ columns, expected }) => {
+        render({ columns });
+
+        expect(query<HTMLElement>('dl')?.style.getPropertyValue('--field-cols-md')).toBe(expected);
+      },
+    );
 
     it('should render the empty, monospace and plain field values from view data', () => {
       render();

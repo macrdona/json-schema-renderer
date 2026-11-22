@@ -41,6 +41,17 @@ describe('SchemaTypeCompatibilityTests', () => {
       expect(() => assertCompatibleSchemaType({}, 'name', [JsonSchemaType.String])).toThrow(
         JsonSchemaRendererKitError,
       );
+      expect(() => assertCompatibleSchemaType({}, 'name', [JsonSchemaType.String])).toThrow(
+        `[json-schema-renderer-kit] ${IncompatibleSchemaTypeMessage('name', String(undefined), [JsonSchemaType.String])}`,
+      );
+    });
+
+    it('should include multi-type unions in the error message', () => {
+      const schema = { type: [JsonSchemaType.String, JsonSchemaType.Number] };
+
+      expect(() => assertCompatibleSchemaType(schema, 'name', [JsonSchemaType.Boolean])).toThrow(
+        `[json-schema-renderer-kit] ${IncompatibleSchemaTypeMessage('name', String(schema.type), [JsonSchemaType.Boolean])}`,
+      );
     });
   });
 });

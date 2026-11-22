@@ -98,7 +98,7 @@
 
 @media (max-width: 767.98px) {
   .field-grid {
-    grid-template-columns: repeat(min(2, var(--field-cols)), minmax(0, 1fr));
+    grid-template-columns: repeat(var(--field-cols-md), minmax(0, 1fr));
   }
 }
 

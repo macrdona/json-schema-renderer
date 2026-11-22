@@ -4,10 +4,10 @@ import { primaryType } from '../validators/validator-utils';
 
 export const IncompatibleSchemaTypeMessage = (
   controlId: string,
-  type: string | null,
+  type: string,
   compatibleTypes: readonly JsonSchemaType[],
 ): string =>
-  `Control "${controlId}" has schema type "${type ?? 'unknown'}" which is incompatible with [${compatibleTypes.join(', ')}].`;
+  `Control "${controlId}" has schema type "${type}" which is incompatible with [${compatibleTypes.join(', ')}].`;
 
 export function assertCompatibleSchemaType(
   schema: JsonSchema,
@@ -21,7 +21,7 @@ export function assertCompatibleSchemaType(
   const type = primaryType(schema);
   if (type === null || !compatibleTypes.includes(type)) {
     throw new JsonSchemaRendererKitError(
-      IncompatibleSchemaTypeMessage(controlId, type, compatibleTypes),
+      IncompatibleSchemaTypeMessage(controlId, type ?? String(schema.type), compatibleTypes),
     );
   }
 }
