@@ -13,9 +13,9 @@ import {
   CustomValidationError,
   ElementType,
   FormControlEvent,
-  InvalidPropertyIdError,
   JsonSchema,
   JsonSchemaType,
+  MissingControlError,
 } from '../../../domain/models';
 
 function expectThrownError<T extends Error>(
@@ -218,7 +218,7 @@ describe('AbstractCustomFormControlTests', () => {
       formDataApi.hasControl.mockReturnValue(false);
       fixture.componentRef.setInput('uiElement', buildElement({ controlId: 'profile' }));
 
-      expectThrownError(() => fixture.detectChanges(), InvalidPropertyIdError, {
+      expectThrownError(() => fixture.detectChanges(), MissingControlError, {
         propertyId: 'profile',
         message:
           '[json-schema-renderer] Control id "profile" was not found as a form control or form array.',
@@ -437,7 +437,7 @@ describe('AbstractCustomFormControlTests', () => {
       fixture.componentInstance.enableOverrideStateManagement();
       fixture.componentRef.setInput('uiElement', buildElement({ controlId: 'profile' }));
 
-      expectThrownError(() => fixture.detectChanges(), InvalidPropertyIdError, {
+      expectThrownError(() => fixture.detectChanges(), MissingControlError, {
         propertyId: 'profile',
         message:
           '[json-schema-renderer] Control id "profile" was not found as a form control or form array.',

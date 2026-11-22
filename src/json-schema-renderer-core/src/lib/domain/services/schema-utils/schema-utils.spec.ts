@@ -467,22 +467,36 @@ describe('SchemaUtilsTests', () => {
     it('should reject arrays without a single items schema', () => {
       const schema: JsonSchema = { type: JsonSchemaType.Array };
 
-      expectThrownError(() => service.parseValue(schema, schema, []), JsonSchemaParserError, {
+      expectThrownError(() => service.parseValue(schema, schema, []), JsonSchemaPropertyError, {
         propertyId: '',
-        type: JsonSchemaType.Array,
-        message: '[json-schema-renderer] Array schema items must be a single primitive schema.',
+        message: '[json-schema-renderer] Array schema items must be a single schema.',
       });
     });
 
-    it('should reject arrays with object items', () => {
+    it('should reject arrays with a tuple items schema', () => {
       const schema: JsonSchema = {
         type: JsonSchemaType.Array,
-        items: { type: JsonSchemaType.Object },
+        items: [{ type: JsonSchemaType.String }],
       };
 
-      expectThrownError(() => service.parseValue(schema, schema, [{}]), JsonSchemaParserError, {
+      expectThrownError(() => service.parseValue(schema, schema, []), JsonSchemaPropertyError, {
         propertyId: '',
-        type: JsonSchemaType.Object,
+        message: '[json-schema-renderer] Array schema items must be a single schema.',
+      });
+    });
+
+    test.each([
+      { itemType: JsonSchemaType.Object, value: [{}] },
+      { itemType: JsonSchemaType.Jsonb, value: [{}] },
+    ])('should reject arrays with $itemType items', ({ itemType, value }) => {
+      const schema: JsonSchema = {
+        type: JsonSchemaType.Array,
+        items: { type: itemType },
+      };
+
+      expectThrownError(() => service.parseValue(schema, schema, value), JsonSchemaTypeError, {
+        propertyId: '',
+        type: itemType,
         message: '[json-schema-renderer] Array items type must be primitive.',
       });
     });

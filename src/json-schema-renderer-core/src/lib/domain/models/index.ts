@@ -20,6 +20,7 @@ export {
   JsonSchemaRefResolutionError,
   JsonSchemaRendererCoreError,
   JsonSchemaTypeError,
+  MissingControlError,
   SchemaValidationError,
 } from './errors';
 export type { FormDefinition } from './form-definition';

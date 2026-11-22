@@ -21,6 +21,7 @@ export {
   JsonSchemaRendererCoreError,
   JsonSchemaType,
   JsonSchemaTypeError,
+  MissingControlError,
   RenderType,
   SchemaValidationError,
 } from './models';

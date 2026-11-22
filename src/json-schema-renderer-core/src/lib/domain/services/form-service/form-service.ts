@@ -24,6 +24,7 @@ import {
   JsonSchemaRendererCoreError,
   JsonSchemaType,
   JsonSchemaTypeError,
+  MissingControlError,
 } from '../../models';
 import { CUSTOM_VALIDATORS_TOKENS } from '../../tokens';
 import { LoggerService } from '../logger-service/logger-service';
@@ -154,7 +155,7 @@ export class FormService {
 
   private getControl(controlId: string): FormControl | FormArray {
     if (!this.hasControl(controlId)) {
-      throw new InvalidPropertyIdError(MissingControlMessage(controlId), controlId);
+      throw new MissingControlError(MissingControlMessage(controlId), controlId);
     }
 
     return this.getForm().get(controlId) as FormControl | FormArray;
@@ -166,7 +167,7 @@ export class FormService {
       return control;
     }
 
-    throw new InvalidPropertyIdError(NotFormControlMessage(controlId), controlId);
+    throw new MissingControlError(NotFormControlMessage(controlId), controlId);
   }
 
   private getFormArray(controlId: string): FormArray {
@@ -175,7 +176,7 @@ export class FormService {
       return control;
     }
 
-    throw new InvalidPropertyIdError(NotFormArrayMessage(controlId), controlId);
+    throw new MissingControlError(NotFormArrayMessage(controlId), controlId);
   }
 
   private ensureInitialized(): void {
@@ -279,7 +280,7 @@ export class FormService {
 
   private assertIndex(array: FormArray, controlId: string, index: number): void {
     if (!Number.isInteger(index) || index < 0 || index >= array.length) {
-      throw new InvalidPropertyIdError(ArrayIndexMessage(controlId, index), controlId);
+      throw new MissingControlError(ArrayIndexMessage(controlId, index), controlId);
     }
   }
 
@@ -437,11 +438,7 @@ export class FormService {
         itemType === JsonSchemaType.Array ||
         itemType === JsonSchemaType.Jsonb
       ) {
-        throw new JsonSchemaParserError(
-          ArrayItemPrimitiveMessage(propertyId),
-          propertyId,
-          itemType,
-        );
+        throw new JsonSchemaTypeError(ArrayItemPrimitiveMessage(propertyId), propertyId, itemType);
       }
     }
   }
@@ -504,11 +501,12 @@ export class FormService {
       return [];
     }
 
+    const validatorPropertyId = this.schemaUtils.stripIndexSegments(propertyId);
     const customValidators = validators.map((validator) =>
       validator.func({
         schema,
         rootSchema,
-        propertyId,
+        propertyId: validatorPropertyId,
       }),
     );
 

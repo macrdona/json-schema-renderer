@@ -33,7 +33,6 @@ const NumberParseMessage = 'Unable to parse value as number.';
 const IntegerParseMessage = 'Unable to parse value as integer.';
 const BooleanParseMessage = 'Unable to parse value as boolean.';
 const ArrayParseMessage = 'Unable to parse value as array.';
-const ArrayItemsMessage = 'Array schema items must be a single primitive schema.';
 const ArrayItemsSchemaMessage = 'Array schema items must be a single schema.';
 const PrimitiveArrayItemsMessage = 'Array items type must be primitive.';
 const MissingPropertySchemaMessage = (propertyId: string): string =>
@@ -327,15 +326,10 @@ export class SchemaUtils {
       throw new JsonSchemaParserError(ArrayParseMessage, propertyId, JsonSchemaType.Array);
     }
 
-    const items = schema.items;
-    if (items === undefined || Array.isArray(items)) {
-      throw new JsonSchemaParserError(ArrayItemsMessage, propertyId, JsonSchemaType.Array);
-    }
-
-    const resolvedItems = this.resolveSchema(rootSchema, items, propertyId);
+    const resolvedItems = this.resolveItemsSchema(rootSchema, schema, propertyId);
     const itemType = this.getPropertyType(resolvedItems, propertyId);
     if (itemType === JsonSchemaType.Object || itemType === JsonSchemaType.Jsonb) {
-      throw new JsonSchemaParserError(PrimitiveArrayItemsMessage, propertyId, itemType);
+      throw new JsonSchemaTypeError(PrimitiveArrayItemsMessage, propertyId, itemType);
     }
 
     return value.map((entry, index) =>

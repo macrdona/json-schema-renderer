@@ -22,6 +22,7 @@ export {
   JsonSchemaRefResolutionError,
   JsonSchemaRendererCoreError,
   JsonSchemaTypeError,
+  MissingControlError,
   SchemaValidationError,
 } from './lib/domain';
 export type {

@@ -28,6 +28,7 @@ import {
   JsonSchemaRendererCoreError,
   JsonSchemaType,
   JsonSchemaTypeError,
+  MissingControlError,
   RenderType,
   type CustomValidatorArgs,
   type CustomValidatorToken,
@@ -423,7 +424,7 @@ describe('FormServiceTests', () => {
         },
       });
 
-      expectThrownError(() => service.initialize({}), JsonSchemaParserError, {
+      expectThrownError(() => service.initialize({}), JsonSchemaTypeError, {
         propertyId: 'items.rows',
         type: JsonSchemaType.Object,
         message:
@@ -529,13 +530,13 @@ describe('FormServiceTests', () => {
       {
         scenario: 'primitive array item',
         data: { tags: ['ab'] },
-        propertyId: 'tags.0',
+        propertyId: 'tags',
         schemaType: JsonSchemaType.String,
       },
       {
         scenario: 'object array item property',
         data: { items: [{ title: 'ab' }] },
-        propertyId: 'items.0.title',
+        propertyId: 'items.title',
         schemaType: JsonSchemaType.String,
       },
     ])(
@@ -553,6 +554,34 @@ describe('FormServiceTests', () => {
         });
       },
     );
+
+    it('should omit array indexes from custom validator property ids', async () => {
+      const recording = createRecordingValidator();
+      const validated = await createValidatedService({ validators: [recording] });
+
+      validated.initialize({ tags: ['ab', 'cd'], items: [{ title: 'ab' }] });
+      validated.addArrayValue('tags', 'ef');
+      validated.updateArrayValue('items', 0, { title: 'xy' });
+
+      expect(recording.func).toHaveBeenCalledWith(
+        expect.objectContaining({
+          propertyId: 'tags',
+          schema: expect.objectContaining({ type: JsonSchemaType.String }),
+        }),
+      );
+      expect(recording.func).toHaveBeenCalledWith(
+        expect.objectContaining({ propertyId: 'items.title' }),
+      );
+      expect(recording.func).not.toHaveBeenCalledWith(
+        expect.objectContaining({ propertyId: 'tags.0' }),
+      );
+      expect(recording.func).not.toHaveBeenCalledWith(
+        expect.objectContaining({ propertyId: 'tags.1' }),
+      );
+      expect(recording.func).not.toHaveBeenCalledWith(
+        expect.objectContaining({ propertyId: 'items.0.title' }),
+      );
+    });
 
     it('should collect errors from every failing validator', async () => {
       const validated = await createValidatedService({
@@ -718,7 +747,7 @@ describe('FormServiceTests', () => {
     it('should throw when the control id does not exist', () => {
       service.initialize(data);
 
-      expectThrownError(() => service.getValue('profile'), InvalidPropertyIdError, {
+      expectThrownError(() => service.getValue('profile'), MissingControlError, {
         propertyId: 'profile',
         message:
           '[json-schema-renderer] Control id "profile" was not found as a form control or form array.',
@@ -785,7 +814,7 @@ describe('FormServiceTests', () => {
     it('should throw when the control id does not exist', () => {
       service.initialize(data);
 
-      expectThrownError(() => service.getErrors('missing'), InvalidPropertyIdError, {
+      expectThrownError(() => service.getErrors('missing'), MissingControlError, {
         propertyId: 'missing',
         message:
           '[json-schema-renderer] Control id "missing" was not found as a form control or form array.',
@@ -906,7 +935,7 @@ describe('FormServiceTests', () => {
     it('should throw when the control id is a form array', () => {
       service.initialize(data);
 
-      expectThrownError(() => service.updateValue('tags', 'a'), InvalidPropertyIdError, {
+      expectThrownError(() => service.updateValue('tags', 'a'), MissingControlError, {
         propertyId: 'tags',
         message: '[json-schema-renderer] Control id "tags" is not a form control.',
       });
@@ -1089,7 +1118,7 @@ describe('FormServiceTests', () => {
     it('should throw when the index does not exist', () => {
       service.initialize(data);
 
-      expectThrownError(() => service.updateArrayValue('tags', 3, 'z'), InvalidPropertyIdError, {
+      expectThrownError(() => service.updateArrayValue('tags', 3, 'z'), MissingControlError, {
         propertyId: 'tags',
         message: '[json-schema-renderer] Form array "tags" does not contain index 3.',
       });
@@ -1154,6 +1183,15 @@ describe('FormServiceTests', () => {
       );
       expect((service.getForm().get('items') as FormArray).length).toBe(1);
     });
+
+    it('should throw when the control id is not a form array', () => {
+      service.initialize(data);
+
+      expectThrownError(() => service.addArrayValue('name', 'a'), MissingControlError, {
+        propertyId: 'name',
+        message: '[json-schema-renderer] Control id "name" is not a form array.',
+      });
+    });
   });
 
   describe('removeArrayValue', () => {
@@ -1170,7 +1208,7 @@ describe('FormServiceTests', () => {
     it('should throw when the index does not exist', () => {
       service.initialize(data);
 
-      expectThrownError(() => service.removeArrayValue('tags', -1), InvalidPropertyIdError, {
+      expectThrownError(() => service.removeArrayValue('tags', -1), MissingControlError, {
         propertyId: 'tags',
         message: '[json-schema-renderer] Form array "tags" does not contain index -1.',
       });
