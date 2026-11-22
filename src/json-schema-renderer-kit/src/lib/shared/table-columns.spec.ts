@@ -1,8 +1,5 @@
-import {
-  JsonSchemaRendererError,
-  JsonSchemaType,
-  TranslatableType,
-} from '@macrdona/json-schema-renderer-core';
+import { JsonSchemaType, TranslatableType } from '@macrdona/json-schema-renderer-core';
+import { JsonSchemaRendererKitError } from '../errors';
 import { requireTableColumns, resolveItemProperties } from './table-columns';
 
 const translationKey = (translation: string) => ({
@@ -150,17 +147,20 @@ describe('TableColumnsTests', () => {
     it('should throw when the schema defines no columns', () => {
       expect(() =>
         requireTableColumns({ type: JsonSchemaType.Array }, {}, [], 'read-only-table'),
-      ).toThrow(JsonSchemaRendererError);
+      ).toThrow(JsonSchemaRendererKitError);
       expect(() =>
         requireTableColumns({ type: JsonSchemaType.Array }, {}, [], 'read-only-table'),
       ).toThrow(
-        '[json-schema-renderer] read-only-table requires at least one column defined on the array item properties in the schema.',
+        '[json-schema-renderer-kit] read-only-table requires at least one column defined on the array item properties in the schema.',
       );
     });
 
     it('should throw when UI options define no columns', () => {
       expect(() => requireTableColumns(schema, schema, [], 'editable-table')).toThrow(
-        '[json-schema-renderer] editable-table requires at least one column defined in the UI schema options.',
+        JsonSchemaRendererKitError,
+      );
+      expect(() => requireTableColumns(schema, schema, [], 'editable-table')).toThrow(
+        '[json-schema-renderer-kit] editable-table requires at least one column defined in the UI schema options.',
       );
     });
 
@@ -172,8 +172,16 @@ describe('TableColumnsTests', () => {
           [{ propertyId: 'missing', label: translationKey('Missing') }],
           'editable-table',
         ),
+      ).toThrow(JsonSchemaRendererKitError);
+      expect(() =>
+        requireTableColumns(
+          schema,
+          schema,
+          [{ propertyId: 'missing', label: translationKey('Missing') }],
+          'editable-table',
+        ),
       ).toThrow(
-        '[json-schema-renderer] editable-table column "missing" is not defined on the array item properties in the schema.',
+        '[json-schema-renderer-kit] editable-table column "missing" is not defined on the array item properties in the schema.',
       );
     });
   });

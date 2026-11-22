@@ -3,13 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
 import { TriggerEvent } from '../../constants';
-import {
-  BindingType,
-  ControlAction,
-  JsonSchemaRendererError,
-  RenderType,
-  ViewModelSchema,
-} from '../../models';
+import { BindingType, ControlAction, RenderType, ViewModelSchema } from '../../models';
 import { ConditionEvaluationService } from '../condition-evaluation-service/condition-evaluation-service';
 import { ControlActionService } from '../control-action-service/control-action-service';
 import { ElementChangeService } from '../element-change-service/element-change-service';
@@ -153,7 +147,7 @@ describe('BindingEvaluationServiceTests', () => {
       service.register(undefined);
 
       expect(() => service.register(formSchema)).toThrow(
-        new JsonSchemaRendererError('View model bindings have already been registered.'),
+        '[json-schema-renderer] View model bindings have already been registered.',
       );
     });
 
@@ -251,9 +245,7 @@ describe('BindingEvaluationServiceTests', () => {
             },
           ],
         }),
-      ).toThrow(
-        new JsonSchemaRendererError('Control action binding for "name" cannot watch itself.'),
-      );
+      ).toThrow('[json-schema-renderer] Control action binding for "name" cannot watch itself.');
     });
 
     it('should throw when a watched property is missing from the form', () => {
@@ -280,9 +272,7 @@ describe('BindingEvaluationServiceTests', () => {
             },
           ],
         }),
-      ).toThrow(
-        new JsonSchemaRendererError('Watched property "missing" was not found in the form.'),
-      );
+      ).toThrow('[json-schema-renderer] Watched property "missing" was not found in the form.');
     });
   });
 
@@ -417,7 +407,7 @@ describe('BindingEvaluationServiceTests', () => {
       service.start();
 
       expect(() => service.start()).toThrow(
-        new JsonSchemaRendererError('View model bindings have already been started.'),
+        '[json-schema-renderer] View model bindings have already been started.',
       );
       expect(elementChangeService.emit).toHaveBeenCalledTimes(1);
     });

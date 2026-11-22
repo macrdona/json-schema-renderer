@@ -1,11 +1,17 @@
 import { inject, Injectable } from '@angular/core';
-import { JsonSchema, JsonSchemaRendererError } from '../../models';
+import {
+  JsonSchema,
+  JsonSchemaParserError,
+  JsonSchemaRendererCoreError,
+  JsonSchemaType,
+} from '../../models';
 import { LoggerService } from '../logger-service/logger-service';
 import { ReadonlyDataProcessingService } from '../readonly-data-processing-service/readonly-data-processing-service';
 
 const MissingSchemaMessage = 'Supplemental data was provided without a supplemental data schema.';
 const ObjectParseMessage = 'Unable to parse value as object.';
 const AlreadyInitializedMessage = 'Supplemental data has already been initialized.';
+const EmptyPropertyId = '';
 const ParseWarningMessage = (propertyPath: string): string =>
   `Unable to parse supplemental data at property path "${propertyPath}".`;
 
@@ -19,7 +25,7 @@ export class SupplementalDataService extends ReadonlyDataProcessingService {
     data: Record<string, unknown> | null | undefined,
   ): void {
     if (this.initialized) {
-      throw new JsonSchemaRendererError(AlreadyInitializedMessage);
+      throw new JsonSchemaRendererCoreError(AlreadyInitializedMessage);
     }
 
     if (data === undefined || data === null) {
@@ -28,11 +34,11 @@ export class SupplementalDataService extends ReadonlyDataProcessingService {
     }
 
     if (schema === undefined) {
-      throw new JsonSchemaRendererError(MissingSchemaMessage);
+      throw new JsonSchemaRendererCoreError(MissingSchemaMessage);
     }
 
     if (!this.isPlainObject(data)) {
-      throw new JsonSchemaRendererError(ObjectParseMessage);
+      throw new JsonSchemaParserError(ObjectParseMessage, EmptyPropertyId, JsonSchemaType.Object);
     }
 
     this.parseData(schema, data);

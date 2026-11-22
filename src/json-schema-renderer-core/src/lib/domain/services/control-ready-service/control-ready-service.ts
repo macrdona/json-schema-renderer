@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, filter, map, Observable, take } from 'rxjs';
-import { ElementType, JsonSchemaRendererError, UiSchema } from '../../models';
+import { ElementType, JsonSchemaRendererCoreError, UiSchema } from '../../models';
 
 const AlreadyInitializedMessage = 'Control ready tracking has already been initialized.';
 
@@ -13,7 +13,7 @@ export class ControlReadyService {
 
   initialize(uiSchema: UiSchema): void {
     if (this.initialized) {
-      throw new JsonSchemaRendererError(AlreadyInitializedMessage);
+      throw new JsonSchemaRendererCoreError(AlreadyInitializedMessage);
     }
 
     this.collectControlIds(uiSchema).forEach((controlId) => {

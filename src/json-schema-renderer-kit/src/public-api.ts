@@ -11,6 +11,7 @@ export {
   EditableTable,
   FieldCardLayout,
   Headings,
+  JsonSchemaRendererKitError,
   KIT_VALIDATORS,
   KitFormControlOption,
   LanguageCode,

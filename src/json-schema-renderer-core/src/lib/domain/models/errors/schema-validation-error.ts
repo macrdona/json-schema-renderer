@@ -1,5 +1,5 @@
 import { type ErrorObject } from 'ajv';
-import { JsonSchemaRendererError } from './json-schema-renderer-error';
+import { JsonSchemaRendererCoreError } from './json-schema-renderer-core-error';
 
 const ROOT_INSTANCE_PATH = '(root)';
 const InvalidValueMessage = 'is invalid';
@@ -9,9 +9,15 @@ const ValidationErrorMessage = (
   message: string,
 ): string => `${schemaName} ${instancePath} ${message}`;
 
-export class SchemaValidationError extends JsonSchemaRendererError {
-  constructor(schemaName: string, errors: ErrorObject[]) {
-    super(SchemaValidationError.format(schemaName, errors));
+export class SchemaValidationError extends JsonSchemaRendererCoreError {
+  constructor(message: string);
+  constructor(schemaName: string, errors: ErrorObject[]);
+  constructor(schemaNameOrMessage: string, errors?: ErrorObject[]) {
+    super(
+      errors === undefined
+        ? schemaNameOrMessage
+        : SchemaValidationError.format(schemaNameOrMessage, errors),
+    );
     this.name = 'SchemaValidationError';
   }
 

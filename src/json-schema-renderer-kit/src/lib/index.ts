@@ -1,3 +1,4 @@
+export { JsonSchemaRendererKitError } from './errors';
 export { Banner, BannerVariant, BulletList, Headings, Paragraph, StatusIcon } from './contents';
 export {
   AbstractKitSimpleFormControl,

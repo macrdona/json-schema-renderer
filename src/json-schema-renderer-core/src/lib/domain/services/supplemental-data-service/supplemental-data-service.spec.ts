@@ -1,7 +1,29 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { type Mocked, vi } from 'vitest';
-import { JsonSchema, JsonSchemaRendererError, JsonSchemaType } from '../../models';
+import {
+  InvalidPropertyIdError,
+  JsonSchema,
+  JsonSchemaParserError,
+  JsonSchemaRendererCoreError,
+  JsonSchemaType,
+} from '../../models';
+
+function expectThrownError<T extends Error>(
+  act: () => unknown,
+  errorType: abstract new (...args: never[]) => T,
+  expected: Partial<T>,
+): void {
+  let thrown: unknown;
+  try {
+    act();
+  } catch (error) {
+    thrown = error;
+  }
+
+  expect(thrown).toBeInstanceOf(errorType);
+  expect(thrown).toMatchObject(expected);
+}
 import { LoggerService } from '../logger-service/logger-service';
 import { SupplementalDataService } from './supplemental-data-service';
 
@@ -91,29 +113,46 @@ describe('SupplementalDataServiceTests', () => {
     it('should throw when initialized again', () => {
       service.initialize(schema, { name: 'Ada' });
 
-      expect(() => service.initialize(schema, { name: 'Grace' })).toThrow(
-        new JsonSchemaRendererError('Supplemental data has already been initialized.'),
+      expectThrownError(
+        () => service.initialize(schema, { name: 'Grace' }),
+        JsonSchemaRendererCoreError,
+        { message: '[json-schema-renderer] Supplemental data has already been initialized.' },
       );
       expect(service.getValue('name')).toBe('Ada');
     });
 
     it('should throw when the schema root type is not object', () => {
-      expect(() => service.initialize({ type: JsonSchemaType.String }, { name: 'Ada' })).toThrow(
-        new JsonSchemaRendererError('Unable to parse value as object.'),
+      expectThrownError(
+        () => service.initialize({ type: JsonSchemaType.String }, { name: 'Ada' }),
+        JsonSchemaParserError,
+        {
+          propertyId: '',
+          type: JsonSchemaType.Object,
+          message: '[json-schema-renderer] Unable to parse value as object.',
+        },
       );
     });
 
     it('should throw when supplemental data is provided without a schema', () => {
-      expect(() => service.initialize(undefined, { name: 'Ada' })).toThrow(
-        new JsonSchemaRendererError(
-          'Supplemental data was provided without a supplemental data schema.',
-        ),
+      expectThrownError(
+        () => service.initialize(undefined, { name: 'Ada' }),
+        JsonSchemaRendererCoreError,
+        {
+          message:
+            '[json-schema-renderer] Supplemental data was provided without a supplemental data schema.',
+        },
       );
     });
 
     it('should throw when supplemental data is not an object', () => {
-      expect(() => service.initialize(schema, [] as unknown as Record<string, unknown>)).toThrow(
-        new JsonSchemaRendererError('Unable to parse value as object.'),
+      expectThrownError(
+        () => service.initialize(schema, [] as unknown as Record<string, unknown>),
+        JsonSchemaParserError,
+        {
+          propertyId: '',
+          type: JsonSchemaType.Object,
+          message: '[json-schema-renderer] Unable to parse value as object.',
+        },
       );
     });
 
@@ -165,9 +204,10 @@ describe('SupplementalDataServiceTests', () => {
     it('should throw when the property id does not match the property id pattern', () => {
       service.initialize(schema, { name: 'Ada' });
 
-      expect(() => service.getValue('orders.0.total')).toThrow(
-        new JsonSchemaRendererError('Property id "orders.0.total" is invalid.'),
-      );
+      expectThrownError(() => service.getValue('orders.0.total'), InvalidPropertyIdError, {
+        propertyId: 'orders.0.total',
+        message: '[json-schema-renderer] Property id "orders.0.total" is invalid.',
+      });
     });
 
     it('should return a cloned array value', () => {
@@ -259,9 +299,10 @@ describe('SupplementalDataServiceTests', () => {
     ])('should throw when the property id is "$propertyId"', ({ propertyId }) => {
       service.initialize(schema, { name: 'Ada' });
 
-      expect(() => service.hasProperty(propertyId)).toThrow(
-        new JsonSchemaRendererError(`Property id "${propertyId}" is invalid.`),
-      );
+      expectThrownError(() => service.hasProperty(propertyId), InvalidPropertyIdError, {
+        propertyId,
+        message: `[json-schema-renderer] Property id "${propertyId}" is invalid.`,
+      });
     });
   });
 });

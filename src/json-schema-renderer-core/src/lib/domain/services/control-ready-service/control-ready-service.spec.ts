@@ -2,7 +2,7 @@ import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { vi } from 'vitest';
-import { ElementType, JsonSchemaRendererError, UiSchema } from '../../models';
+import { ElementType, UiSchema } from '../../models';
 import { ControlReadyService } from './control-ready-service';
 
 const control = (controlId: string): UiSchema => ({
@@ -39,7 +39,7 @@ describe('ControlReadyServiceTests', () => {
       service.initialize(layout([control('name')]));
 
       expect(() => service.initialize(layout([control('email')]))).toThrow(
-        new JsonSchemaRendererError('Control ready tracking has already been initialized.'),
+        '[json-schema-renderer] Control ready tracking has already been initialized.',
       );
     });
 

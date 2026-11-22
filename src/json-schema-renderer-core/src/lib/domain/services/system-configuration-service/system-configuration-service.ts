@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { LogLevel } from '../../constants';
-import { JsonSchemaRendererError, RenderType, SystemConfiguration } from '../../models';
+import { JsonSchemaRendererCoreError, RenderType, SystemConfiguration } from '../../models';
 
 const LANGUAGE_CODE_PATTERN = /^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$/;
 const DEFAULT_LOG_LEVEL = LogLevel.Warn;
@@ -23,7 +23,7 @@ export class SystemConfigurationService {
 
   initialize(configuration: Partial<SystemConfiguration>, renderType: RenderType): void {
     if (this.configuration !== null) {
-      throw new JsonSchemaRendererError(AlreadyInitializedMessage);
+      throw new JsonSchemaRendererCoreError(AlreadyInitializedMessage);
     }
 
     const resolved = this.applyDefaults(configuration);
@@ -54,7 +54,7 @@ export class SystemConfigurationService {
 
   getRenderType(): RenderType {
     if (this.renderType === null) {
-      throw new JsonSchemaRendererError(UninitializedMessage);
+      throw new JsonSchemaRendererCoreError(UninitializedMessage);
     }
 
     return this.renderType;
@@ -85,27 +85,27 @@ export class SystemConfigurationService {
       configuration.languageCode.length === 0 ||
       !LANGUAGE_CODE_PATTERN.test(configuration.languageCode)
     ) {
-      throw new JsonSchemaRendererError(
+      throw new JsonSchemaRendererCoreError(
         InvalidLanguageCodeMessage(String(configuration.languageCode)),
       );
     }
 
     if (!LOG_LEVEL_VALUES.has(configuration.logLevel)) {
-      throw new JsonSchemaRendererError(InvalidLogLevelMessage(String(configuration.logLevel)));
+      throw new JsonSchemaRendererCoreError(InvalidLogLevelMessage(String(configuration.logLevel)));
     }
 
     if (typeof configuration.enableFormDataValidation !== 'boolean') {
-      throw new JsonSchemaRendererError(InvalidFormDataValidationMessage);
+      throw new JsonSchemaRendererCoreError(InvalidFormDataValidationMessage);
     }
 
     if (typeof configuration.enableFormDataCleanup !== 'boolean') {
-      throw new JsonSchemaRendererError(InvalidFormDataCleanupMessage);
+      throw new JsonSchemaRendererCoreError(InvalidFormDataCleanupMessage);
     }
   }
 
   private requireConfiguration(): SystemConfiguration {
     if (this.configuration === null) {
-      throw new JsonSchemaRendererError(UninitializedMessage);
+      throw new JsonSchemaRendererCoreError(UninitializedMessage);
     }
 
     return this.configuration;

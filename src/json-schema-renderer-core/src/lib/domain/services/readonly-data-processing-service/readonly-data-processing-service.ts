@@ -1,8 +1,14 @@
 import { inject } from '@angular/core';
-import { JsonSchema, JsonSchemaRendererError, JsonSchemaType } from '../../models';
+import {
+  InvalidPropertyIdError,
+  JsonSchema,
+  JsonSchemaParserError,
+  JsonSchemaType,
+} from '../../models';
 import { SchemaUtils } from '../schema-utils/schema-utils';
 
 const PropertyPathSeparator = '.';
+const EmptyPropertyId = '';
 const ObjectParseMessage = 'Unable to parse value as object.';
 const ArrayParseMessage = 'Unable to parse value as array.';
 const InvalidPropertyIdMessage = (propertyId: string): string =>
@@ -17,7 +23,7 @@ export abstract class ReadonlyDataProcessingService {
 
   getValue(propertyId: string): unknown {
     if (!this.schemaUtils.isValidPropertyId(propertyId)) {
-      throw new JsonSchemaRendererError(InvalidPropertyIdMessage(propertyId));
+      throw new InvalidPropertyIdError(InvalidPropertyIdMessage(propertyId), propertyId);
     }
     const value = this.readPath(propertyId);
     return value === undefined ? undefined : structuredClone(value);
@@ -25,7 +31,7 @@ export abstract class ReadonlyDataProcessingService {
 
   hasProperty(propertyId: string): boolean {
     if (!this.schemaUtils.isValidPropertyId(propertyId)) {
-      throw new JsonSchemaRendererError(InvalidPropertyIdMessage(propertyId));
+      throw new InvalidPropertyIdError(InvalidPropertyIdMessage(propertyId), propertyId);
     }
 
     let current: unknown = this.values;
@@ -43,10 +49,10 @@ export abstract class ReadonlyDataProcessingService {
   protected parseData(rootSchema: JsonSchema, data: Record<string, unknown>): void {
     const resolved = this.schemaUtils.resolveSchema(rootSchema, rootSchema);
     if (this.schemaUtils.getPropertyType(resolved) !== JsonSchemaType.Object) {
-      throw new JsonSchemaRendererError(ObjectParseMessage);
+      throw new JsonSchemaParserError(ObjectParseMessage, EmptyPropertyId, JsonSchemaType.Object);
     }
 
-    this.values = this.parseObject(rootSchema, resolved, data, '');
+    this.values = this.parseObject(rootSchema, resolved, data, EmptyPropertyId);
   }
 
   protected isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -83,16 +89,16 @@ export abstract class ReadonlyDataProcessingService {
     value: unknown,
     path: string,
   ): unknown {
-    const resolved = this.schemaUtils.resolveSchema(rootSchema, schema);
+    const resolved = this.schemaUtils.resolveSchema(rootSchema, schema, path);
 
     if (value === null) {
-      return this.schemaUtils.parseValue(rootSchema, resolved, null);
+      return this.schemaUtils.parseValue(rootSchema, resolved, null, path);
     }
 
-    const type = this.schemaUtils.getPropertyType(resolved);
+    const type = this.schemaUtils.getPropertyType(resolved, path);
     if (type === JsonSchemaType.Object) {
       if (!this.isPlainObject(value)) {
-        throw new JsonSchemaRendererError(ObjectParseMessage);
+        throw new JsonSchemaParserError(ObjectParseMessage, path, JsonSchemaType.Object);
       }
 
       return this.parseObject(rootSchema, resolved, value, path);
@@ -102,7 +108,7 @@ export abstract class ReadonlyDataProcessingService {
       return this.parseArray(rootSchema, resolved, value, path);
     }
 
-    return this.schemaUtils.parseValue(rootSchema, resolved, value);
+    return this.schemaUtils.parseValue(rootSchema, resolved, value, path);
   }
 
   private parseArray(
@@ -112,10 +118,10 @@ export abstract class ReadonlyDataProcessingService {
     path: string,
   ): unknown[] {
     if (!Array.isArray(value)) {
-      throw new JsonSchemaRendererError(ArrayParseMessage);
+      throw new JsonSchemaParserError(ArrayParseMessage, path, JsonSchemaType.Array);
     }
 
-    const itemSchema = this.schemaUtils.resolveItemsSchema(rootSchema, schema);
+    const itemSchema = this.schemaUtils.resolveItemsSchema(rootSchema, schema, path);
     const result: unknown[] = [];
 
     value.forEach((entry, index) => {

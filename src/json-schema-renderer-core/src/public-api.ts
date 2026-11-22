@@ -16,7 +16,13 @@ export {
 } from './lib/domain';
 export {
   CustomValidationError,
-  JsonSchemaRendererError,
+  InvalidPropertyIdError,
+  JsonSchemaParserError,
+  JsonSchemaPropertyError,
+  JsonSchemaRefResolutionError,
+  JsonSchemaRendererCoreError,
+  JsonSchemaTypeError,
+  MissingControlError,
   SchemaValidationError,
 } from './lib/domain';
 export type {

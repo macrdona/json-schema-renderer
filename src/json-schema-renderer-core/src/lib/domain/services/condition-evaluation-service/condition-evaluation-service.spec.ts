@@ -2,7 +2,7 @@ import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { type Mocked, vi } from 'vitest';
 import { ConditionOperator } from '../../constants';
-import { JsonSchemaRendererError, RenderType } from '../../models';
+import { JsonSchemaRendererCoreError, RenderType } from '../../models';
 import { FormService } from '../form-service/form-service';
 import { LoggerService } from '../logger-service/logger-service';
 import { SupplementalDataService } from '../supplemental-data-service/supplemental-data-service';
@@ -552,12 +552,11 @@ describe('ConditionEvaluationServiceTests', () => {
       const act = (): boolean =>
         service.evaluate(condition as unknown as Parameters<typeof service.evaluate>[0]);
 
+      expect(act).toThrow(JsonSchemaRendererCoreError);
       expect(act).toThrow(
-        new JsonSchemaRendererError('Unable to evaluate an unrecognized condition shape.'),
+        '[json-schema-renderer] Unable to evaluate an unrecognized condition shape.',
       );
-      expect(logger.error).toHaveBeenCalledWith(
-        'Unable to evaluate an unrecognized condition shape.',
-      );
+      expect(logger.error).not.toHaveBeenCalled();
     });
 
     it('should prefer the form value over supplemental data when rendering a form', () => {

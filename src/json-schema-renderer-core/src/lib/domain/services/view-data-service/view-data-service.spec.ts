@@ -1,6 +1,29 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ElementType, JsonSchema, JsonSchemaRendererError, JsonSchemaType } from '../../models';
+import {
+  ElementType,
+  InvalidPropertyIdError,
+  JsonSchema,
+  JsonSchemaParserError,
+  JsonSchemaRendererCoreError,
+  JsonSchemaType,
+} from '../../models';
+
+function expectThrownError<T extends Error>(
+  act: () => unknown,
+  errorType: abstract new (...args: never[]) => T,
+  expected: Partial<T>,
+): void {
+  let thrown: unknown;
+  try {
+    act();
+  } catch (error) {
+    thrown = error;
+  }
+
+  expect(thrown).toBeInstanceOf(errorType);
+  expect(thrown).toMatchObject(expected);
+}
 import { SchemaService } from '../schema-service/schema-service';
 import { SystemConfigurationService } from '../system-configuration-service/system-configuration-service';
 import { ViewDataService } from './view-data-service';
@@ -73,22 +96,34 @@ describe('ViewDataServiceTests', () => {
     it('should throw when initialized again', () => {
       service.initialize({ name: 'Ada' });
 
-      expect(() => service.initialize({ name: 'Grace' })).toThrow(
-        new JsonSchemaRendererError('View data has already been initialized.'),
-      );
+      expectThrownError(() => service.initialize({ name: 'Grace' }), JsonSchemaRendererCoreError, {
+        message: '[json-schema-renderer] View data has already been initialized.',
+      });
       expect(service.getValue('name')).toBe('Ada');
     });
 
     it('should throw when a value cannot be parsed', () => {
-      expect(() => service.initialize({ summary: [{ amount: 'bad' }] })).toThrow(
-        new JsonSchemaRendererError('Unable to parse value as number.'),
+      expectThrownError(
+        () => service.initialize({ summary: [{ amount: 'bad' }] }),
+        JsonSchemaParserError,
+        {
+          propertyId: 'summary.0.amount',
+          type: JsonSchemaType.Number,
+          message: '[json-schema-renderer] Unable to parse value as number.',
+        },
       );
       expect(service.getValue('summary')).toBeUndefined();
     });
 
     it('should throw when view data is not an object', () => {
-      expect(() => service.initialize([] as unknown as Record<string, unknown>)).toThrow(
-        new JsonSchemaRendererError('Unable to parse value as object.'),
+      expectThrownError(
+        () => service.initialize([] as unknown as Record<string, unknown>),
+        JsonSchemaParserError,
+        {
+          propertyId: '',
+          type: JsonSchemaType.Object,
+          message: '[json-schema-renderer] Unable to parse value as object.',
+        },
       );
     });
   });
@@ -123,9 +158,10 @@ describe('ViewDataServiceTests', () => {
     it('should throw when the property id does not match the property id pattern', () => {
       service.initialize({ summary: [{ amount: 2 }] });
 
-      expect(() => service.getValue('summary.0.amount')).toThrow(
-        new JsonSchemaRendererError('Property id "summary.0.amount" is invalid.'),
-      );
+      expectThrownError(() => service.getValue('summary.0.amount'), InvalidPropertyIdError, {
+        propertyId: 'summary.0.amount',
+        message: '[json-schema-renderer] Property id "summary.0.amount" is invalid.',
+      });
     });
   });
 });

@@ -21,9 +21,14 @@ import {
 import {
   CustomValidationError,
   ElementType,
+  InvalidPropertyIdError,
   JsonSchema,
-  JsonSchemaRendererError,
+  JsonSchemaParserError,
+  JsonSchemaPropertyError,
+  JsonSchemaRendererCoreError,
   JsonSchemaType,
+  JsonSchemaTypeError,
+  MissingControlError,
   RenderType,
   type CustomValidatorArgs,
   type CustomValidatorToken,
@@ -109,6 +114,22 @@ const createRecordingValidator = (): CustomValidatorToken =>
     'recording',
     vi.fn(() => () => null),
   );
+
+function expectThrownError<T extends Error>(
+  act: () => unknown,
+  errorType: abstract new (...args: never[]) => T,
+  expected: Partial<T>,
+): void {
+  let thrown: unknown;
+  try {
+    act();
+  } catch (error) {
+    thrown = error;
+  }
+
+  expect(thrown).toBeInstanceOf(errorType);
+  expect(thrown).toMatchObject(expected);
+}
 
 async function createValidatedService(options: {
   schema?: JsonSchema;
@@ -288,25 +309,53 @@ describe('FormServiceTests', () => {
     });
 
     it('should throw when a form value cannot be parsed', () => {
-      expect(() => service.initialize({ age: 'nope' })).toThrow(
-        new JsonSchemaRendererError('Unable to parse value as number.'),
-      );
-      expect(() => service.getForm()).toThrow(
-        new JsonSchemaRendererError('Form data has not been initialized.'),
-      );
+      expectThrownError(() => service.initialize({ age: 'nope' }), JsonSchemaParserError, {
+        propertyId: 'age',
+        type: JsonSchemaType.Number,
+        message: '[json-schema-renderer] Unable to parse value as number.',
+      });
+      expectThrownError(() => service.getForm(), JsonSchemaRendererCoreError, {
+        message: '[json-schema-renderer] Form data has not been initialized.',
+      });
     });
 
     it('should throw when form data is not an object', () => {
-      expect(() => service.initialize([] as unknown as Record<string, unknown>)).toThrow(
-        new JsonSchemaRendererError('Unable to parse value as object.'),
+      expectThrownError(
+        () => service.initialize([] as unknown as Record<string, unknown>),
+        JsonSchemaParserError,
+        {
+          propertyId: '',
+          type: JsonSchemaType.Object,
+          message: '[json-schema-renderer] Unable to parse value as object.',
+        },
       );
     });
 
     it('should throw when the form has already been initialized', () => {
       service.initialize(data);
 
-      expect(() => service.initialize(data)).toThrow(
-        new JsonSchemaRendererError('Form data has already been initialized.'),
+      expectThrownError(() => service.initialize(data), JsonSchemaRendererCoreError, {
+        message: '[json-schema-renderer] Form data has already been initialized.',
+      });
+    });
+
+    it('should include the array index when a primitive array item cannot be parsed', () => {
+      expectThrownError(() => service.initialize({ tags: ['ok', {}] }), JsonSchemaParserError, {
+        propertyId: 'tags.1',
+        type: JsonSchemaType.String,
+        message: '[json-schema-renderer] Unable to parse value as string.',
+      });
+    });
+
+    it('should include the array index when an object array item property cannot be parsed', () => {
+      expectThrownError(
+        () => service.initialize({ items: [{ title: 'One', scores: [1, 'nope'] }] }),
+        JsonSchemaParserError,
+        {
+          propertyId: 'items.0.scores.1',
+          type: JsonSchemaType.Number,
+          message: '[json-schema-renderer] Unable to parse value as number.',
+        },
       );
     });
 
@@ -339,11 +388,11 @@ describe('FormServiceTests', () => {
         },
       });
 
-      expect(() => service.initialize({ items: [] })).toThrow(
-        new JsonSchemaRendererError(
-          'Array item property "address" exceeds the supported object depth.',
-        ),
-      );
+      expectThrownError(() => service.initialize({ items: [] }), JsonSchemaPropertyError, {
+        propertyId: 'items.address',
+        message:
+          '[json-schema-renderer] Array item property "items.address" exceeds the supported object depth.',
+      });
     });
 
     it('should throw when an array item object contains an array of objects', () => {
@@ -375,11 +424,76 @@ describe('FormServiceTests', () => {
         },
       });
 
-      expect(() => service.initialize({})).toThrow(
-        new JsonSchemaRendererError(
-          'Array item property "rows" must be an array of primitive types.',
-        ),
-      );
+      expectThrownError(() => service.initialize({}), JsonSchemaTypeError, {
+        propertyId: 'items.rows',
+        type: JsonSchemaType.Object,
+        message:
+          '[json-schema-renderer] Array item property "items.rows" must be an array of primitive types.',
+      });
+    });
+
+    it('should throw when an array item object contains an array without a single items schema', () => {
+      const invalidSchema: JsonSchema = {
+        type: JsonSchemaType.Object,
+        properties: {
+          items: {
+            type: JsonSchemaType.Array,
+            items: {
+              type: JsonSchemaType.Object,
+              properties: {
+                tags: { type: JsonSchemaType.Array },
+              },
+            },
+          },
+        },
+      };
+
+      schemaService.clear(instanceId);
+      schemaService.initialize(instanceId, {
+        jsonSchema: invalidSchema,
+        uiSchema: {
+          elementType: ElementType.Layout,
+          layoutSelector: 'column-layout',
+          elements: [],
+        },
+      });
+
+      expectThrownError(() => service.initialize({}), JsonSchemaPropertyError, {
+        propertyId: 'items.tags',
+        message:
+          '[json-schema-renderer] Array item property "items.tags" must declare a single items schema.',
+      });
+    });
+
+    it('should throw when array items are themselves arrays', () => {
+      const invalidSchema: JsonSchema = {
+        type: JsonSchemaType.Object,
+        properties: {
+          matrix: {
+            type: JsonSchemaType.Array,
+            items: {
+              type: JsonSchemaType.Array,
+              items: { type: JsonSchemaType.Number },
+            },
+          },
+        },
+      };
+
+      schemaService.clear(instanceId);
+      schemaService.initialize(instanceId, {
+        jsonSchema: invalidSchema,
+        uiSchema: {
+          elementType: ElementType.Layout,
+          layoutSelector: 'column-layout',
+          elements: [],
+        },
+      });
+
+      expectThrownError(() => service.initialize({}), JsonSchemaTypeError, {
+        propertyId: 'matrix',
+        type: JsonSchemaType.Array,
+        message: '[json-schema-renderer] Array items type must be primitive or object.',
+      });
     });
 
     it('should attach registered validators to controls and arrays when validation is enabled', async () => {
@@ -419,6 +533,12 @@ describe('FormServiceTests', () => {
         propertyId: 'tags',
         schemaType: JsonSchemaType.String,
       },
+      {
+        scenario: 'object array item property',
+        data: { items: [{ title: 'ab' }] },
+        propertyId: 'items.title',
+        schemaType: JsonSchemaType.String,
+      },
     ])(
       'should call the validator factory with schema, rootSchema and propertyId for $scenario',
       async ({ data: formData, propertyId, schemaType }) => {
@@ -434,6 +554,34 @@ describe('FormServiceTests', () => {
         });
       },
     );
+
+    it('should omit array indexes from custom validator property ids', async () => {
+      const recording = createRecordingValidator();
+      const validated = await createValidatedService({ validators: [recording] });
+
+      validated.initialize({ tags: ['ab', 'cd'], items: [{ title: 'ab' }] });
+      validated.addArrayValue('tags', 'ef');
+      validated.updateArrayValue('items', 0, { title: 'xy' });
+
+      expect(recording.func).toHaveBeenCalledWith(
+        expect.objectContaining({
+          propertyId: 'tags',
+          schema: expect.objectContaining({ type: JsonSchemaType.String }),
+        }),
+      );
+      expect(recording.func).toHaveBeenCalledWith(
+        expect.objectContaining({ propertyId: 'items.title' }),
+      );
+      expect(recording.func).not.toHaveBeenCalledWith(
+        expect.objectContaining({ propertyId: 'tags.0' }),
+      );
+      expect(recording.func).not.toHaveBeenCalledWith(
+        expect.objectContaining({ propertyId: 'tags.1' }),
+      );
+      expect(recording.func).not.toHaveBeenCalledWith(
+        expect.objectContaining({ propertyId: 'items.0.title' }),
+      );
+    });
 
     it('should collect errors from every failing validator', async () => {
       const validated = await createValidatedService({
@@ -528,12 +676,14 @@ describe('FormServiceTests', () => {
     it('should throw when the control id does not match the indexed property id pattern', () => {
       service.initialize(data);
 
-      expect(() => service.hasControl('0.name')).toThrow(
-        new JsonSchemaRendererError('Control id "0.name" is invalid.'),
-      );
-      expect(() => service.hasControl('items.01.title')).toThrow(
-        new JsonSchemaRendererError('Control id "items.01.title" is invalid.'),
-      );
+      expectThrownError(() => service.hasControl('0.name'), InvalidPropertyIdError, {
+        propertyId: '0.name',
+        message: '[json-schema-renderer] Control id "0.name" is invalid.',
+      });
+      expectThrownError(() => service.hasControl('items.01.title'), InvalidPropertyIdError, {
+        propertyId: 'items.01.title',
+        message: '[json-schema-renderer] Control id "items.01.title" is invalid.',
+      });
     });
   });
 
@@ -597,11 +747,11 @@ describe('FormServiceTests', () => {
     it('should throw when the control id does not exist', () => {
       service.initialize(data);
 
-      expect(() => service.getValue('profile')).toThrow(
-        new JsonSchemaRendererError(
-          'Control id "profile" was not found as a form control or form array.',
-        ),
-      );
+      expectThrownError(() => service.getValue('profile'), MissingControlError, {
+        propertyId: 'profile',
+        message:
+          '[json-schema-renderer] Control id "profile" was not found as a form control or form array.',
+      });
     });
   });
 
@@ -664,11 +814,11 @@ describe('FormServiceTests', () => {
     it('should throw when the control id does not exist', () => {
       service.initialize(data);
 
-      expect(() => service.getErrors('missing')).toThrow(
-        new JsonSchemaRendererError(
-          'Control id "missing" was not found as a form control or form array.',
-        ),
-      );
+      expectThrownError(() => service.getErrors('missing'), MissingControlError, {
+        propertyId: 'missing',
+        message:
+          '[json-schema-renderer] Control id "missing" was not found as a form control or form array.',
+      });
     });
 
     it('should return custom validation errors for a form array', async () => {
@@ -749,11 +899,24 @@ describe('FormServiceTests', () => {
     it('should throw without changing the control when parsing fails', () => {
       service.initialize(data);
 
-      expect(() => service.updateValue('age', 'nope')).toThrow(
-        new JsonSchemaRendererError('Unable to parse value as number.'),
-      );
+      expectThrownError(() => service.updateValue('age', 'nope'), JsonSchemaParserError, {
+        propertyId: 'age',
+        type: JsonSchemaType.Number,
+        message: '[json-schema-renderer] Unable to parse value as number.',
+      });
       expect((service.getForm().get('age') as FormControl).dirty).toBe(false);
       expect(service.getValue('age')).toBe(36);
+    });
+
+    it('should throw with the indexed property id when an object array item cannot be parsed', () => {
+      service.initialize(data);
+
+      expectThrownError(() => service.updateValue('items.0.title', {}), JsonSchemaParserError, {
+        propertyId: 'items.0.title',
+        type: JsonSchemaType.String,
+        message: '[json-schema-renderer] Unable to parse value as string.',
+      });
+      expect(service.getValue('items.0.title')).toBe('One');
     });
 
     it('should update validation errors as the value moves between invalid and valid', async () => {
@@ -772,9 +935,10 @@ describe('FormServiceTests', () => {
     it('should throw when the control id is a form array', () => {
       service.initialize(data);
 
-      expect(() => service.updateValue('tags', 'a')).toThrow(
-        new JsonSchemaRendererError('Control id "tags" is not a form control.'),
-      );
+      expectThrownError(() => service.updateValue('tags', 'a'), MissingControlError, {
+        propertyId: 'tags',
+        message: '[json-schema-renderer] Control id "tags" is not a form control.',
+      });
     });
 
     it('should parse and update an indexed primitive array item', () => {
@@ -798,8 +962,13 @@ describe('FormServiceTests', () => {
     it('should reject a leading-zero index without changing values', () => {
       service.initialize(data);
 
-      expect(() => service.updateValue('items.01.title', 'XYZ')).toThrow(
-        new JsonSchemaRendererError('Control id "items.01.title" is invalid.'),
+      expectThrownError(
+        () => service.updateValue('items.01.title', 'XYZ'),
+        InvalidPropertyIdError,
+        {
+          propertyId: 'items.01.title',
+          message: '[json-schema-renderer] Control id "items.01.title" is invalid.',
+        },
       );
       expect(service.getValue('items.0.title')).toBe('One');
     });
@@ -949,9 +1118,25 @@ describe('FormServiceTests', () => {
     it('should throw when the index does not exist', () => {
       service.initialize(data);
 
-      expect(() => service.updateArrayValue('tags', 3, 'z')).toThrow(
-        new JsonSchemaRendererError('Form array "tags" does not contain index 3.'),
+      expectThrownError(() => service.updateArrayValue('tags', 3, 'z'), MissingControlError, {
+        propertyId: 'tags',
+        message: '[json-schema-renderer] Form array "tags" does not contain index 3.',
+      });
+    });
+
+    it('should throw with the indexed property id when the replacement cannot be parsed', () => {
+      service.initialize(data);
+
+      expectThrownError(
+        () => service.updateArrayValue('items', 0, { title: 'Two', scores: ['nope'] }),
+        JsonSchemaParserError,
+        {
+          propertyId: 'items.0.scores.0',
+          type: JsonSchemaType.Number,
+          message: '[json-schema-renderer] Unable to parse value as number.',
+        },
       );
+      expect(service.getValue('items')).toEqual([{ title: 'One', scores: [1.5] }]);
     });
   });
 
@@ -987,10 +1172,25 @@ describe('FormServiceTests', () => {
     it('should throw when the value cannot be parsed', () => {
       service.initialize(data);
 
-      expect(() => service.addArrayValue('items', { title: 'Two', scores: ['nope'] })).toThrow(
-        new JsonSchemaRendererError('Unable to parse value as number.'),
+      expectThrownError(
+        () => service.addArrayValue('items', { title: 'Two', scores: ['nope'] }),
+        JsonSchemaParserError,
+        {
+          propertyId: 'items.1.scores.0',
+          type: JsonSchemaType.Number,
+          message: '[json-schema-renderer] Unable to parse value as number.',
+        },
       );
       expect((service.getForm().get('items') as FormArray).length).toBe(1);
+    });
+
+    it('should throw when the control id is not a form array', () => {
+      service.initialize(data);
+
+      expectThrownError(() => service.addArrayValue('name', 'a'), MissingControlError, {
+        propertyId: 'name',
+        message: '[json-schema-renderer] Control id "name" is not a form array.',
+      });
     });
   });
 
@@ -1008,9 +1208,10 @@ describe('FormServiceTests', () => {
     it('should throw when the index does not exist', () => {
       service.initialize(data);
 
-      expect(() => service.removeArrayValue('tags', -1)).toThrow(
-        new JsonSchemaRendererError('Form array "tags" does not contain index -1.'),
-      );
+      expectThrownError(() => service.removeArrayValue('tags', -1), MissingControlError, {
+        propertyId: 'tags',
+        message: '[json-schema-renderer] Form array "tags" does not contain index -1.',
+      });
     });
   });
 
@@ -1287,9 +1488,9 @@ describe('FormServiceTests', () => {
     });
 
     it('should throw when the form has not been initialized', () => {
-      expect(() => service.getForm()).toThrow(
-        new JsonSchemaRendererError('Form data has not been initialized.'),
-      );
+      expectThrownError(() => service.getForm(), JsonSchemaRendererCoreError, {
+        message: '[json-schema-renderer] Form data has not been initialized.',
+      });
     });
   });
 

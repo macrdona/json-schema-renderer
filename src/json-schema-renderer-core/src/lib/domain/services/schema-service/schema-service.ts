@@ -3,8 +3,9 @@ import Ajv, { type ValidateFunction } from 'ajv';
 import { ElementRegistryKind } from '../../constants';
 import {
   FormDefinition,
+  InvalidPropertyIdError,
   JsonSchema,
-  JsonSchemaRendererError,
+  JsonSchemaRendererCoreError,
   JsonSchemaType,
   SchemaValidationError,
   ViewDefinition,
@@ -50,7 +51,7 @@ export class SchemaService {
 
   initialize(instanceId: string, definition: FormDefinition | ViewDefinition): void {
     if (this.dataSchemas.has(instanceId)) {
-      throw new JsonSchemaRendererError(AlreadyInitializedMessage(instanceId));
+      throw new JsonSchemaRendererCoreError(AlreadyInitializedMessage(instanceId));
     }
 
     this.validateSchema(SchemaName.JsonSchema, definition.jsonSchema, this.validators.jsonSchema);
@@ -84,7 +85,7 @@ export class SchemaService {
   getDataSchema(instanceId: string): JsonSchema {
     const dataSchema = this.dataSchemas.get(instanceId);
     if (dataSchema === undefined) {
-      throw new JsonSchemaRendererError(UninitializedMessage);
+      throw new JsonSchemaRendererCoreError(UninitializedMessage);
     }
 
     return dataSchema;
@@ -92,7 +93,7 @@ export class SchemaService {
 
   getPropertySchema(instanceId: string, propertyId: string): JsonSchema {
     if (!this.schemaUtils.isValidIndexedPropertyId(propertyId)) {
-      throw new JsonSchemaRendererError(InvalidPropertyIdMessage(propertyId));
+      throw new InvalidPropertyIdError(InvalidPropertyIdMessage(propertyId), propertyId);
     }
 
     const cache = this.getPropertySchemaCache(instanceId);
@@ -196,7 +197,7 @@ export class SchemaService {
     const viewModelSchema = this.ajv.getSchema(SchemaMetaId.ViewModelSchema);
 
     if (!jsonSchema || !uiSchema || !viewModelSchema) {
-      throw new JsonSchemaRendererError(ValidatorCompileMessage);
+      throw new SchemaValidationError(ValidatorCompileMessage);
     }
 
     return { jsonSchema, uiSchema, viewModelSchema };
@@ -213,7 +214,7 @@ export class SchemaService {
 
   private assertRootObjectType(schemaName: SchemaName, schema: JsonSchema): void {
     if (schema.type !== JsonSchemaType.Object) {
-      throw new JsonSchemaRendererError(RootObjectTypeMessage(schemaName));
+      throw new SchemaValidationError(RootObjectTypeMessage(schemaName));
     }
   }
 }

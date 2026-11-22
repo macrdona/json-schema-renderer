@@ -1,4 +1,5 @@
-import { JsonSchemaRendererError, TranslatableType } from '@macrdona/json-schema-renderer-core';
+import { TranslatableType } from '@macrdona/json-schema-renderer-core';
+import { JsonSchemaRendererKitError } from '../errors';
 import {
   type ElementOptions,
   readChoiceArray,
@@ -273,7 +274,7 @@ describe('OptionReadersTests', () => {
           },
           'columns',
         ),
-      ).toThrow(JsonSchemaRendererError);
+      ).toThrow(JsonSchemaRendererKitError);
       expect(() =>
         readTableColumnOptions(
           {
@@ -282,13 +283,16 @@ describe('OptionReadersTests', () => {
           'columns',
         ),
       ).toThrow(
-        '[json-schema-renderer] Invalid table column definition for "qty": label must be a Translatable.',
+        '[json-schema-renderer-kit] Invalid table column definition for "qty": label must be a Translatable.',
       );
     });
 
     it('should throw when a column entry is not an object', () => {
       expect(() => readTableColumnOptions({ columns: ['name'] }, 'columns')).toThrow(
-        '[json-schema-renderer] Invalid table column definition: expected an object with propertyId and label.',
+        JsonSchemaRendererKitError,
+      );
+      expect(() => readTableColumnOptions({ columns: ['name'] }, 'columns')).toThrow(
+        '[json-schema-renderer-kit] Invalid table column definition: expected an object with propertyId and label.',
       );
     });
 
@@ -300,8 +304,16 @@ describe('OptionReadersTests', () => {
           },
           'columns',
         ),
+      ).toThrow(JsonSchemaRendererKitError);
+      expect(() =>
+        readTableColumnOptions(
+          {
+            columns: [{ label: { type: TranslatableType.TranslationKey, translation: 'Name' } }],
+          },
+          'columns',
+        ),
       ).toThrow(
-        '[json-schema-renderer] Invalid table column definition: propertyId must be a non-empty string and label must be a Translatable.',
+        '[json-schema-renderer-kit] Invalid table column definition: propertyId must be a non-empty string and label must be a Translatable.',
       );
     });
   });

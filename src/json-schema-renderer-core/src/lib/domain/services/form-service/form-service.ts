@@ -17,9 +17,14 @@ import {
   FormSubmitControlError,
   FormSubmitResult,
   CustomValidatorToken,
+  InvalidPropertyIdError,
   JsonSchema,
-  JsonSchemaRendererError,
+  JsonSchemaParserError,
+  JsonSchemaPropertyError,
+  JsonSchemaRendererCoreError,
   JsonSchemaType,
+  JsonSchemaTypeError,
+  MissingControlError,
 } from '../../models';
 import { CUSTOM_VALIDATORS_TOKENS } from '../../tokens';
 import { LoggerService } from '../logger-service/logger-service';
@@ -71,7 +76,7 @@ export class FormService {
 
   hasControl(controlId: string): boolean {
     if (!this.schemaUtils.isValidIndexedPropertyId(controlId)) {
-      this.throwError(InvalidControlIdMessage(controlId));
+      throw new InvalidPropertyIdError(InvalidControlIdMessage(controlId), controlId);
     }
     const control = this.getForm().get(controlId);
     return control instanceof FormControl || control instanceof FormArray;
@@ -150,7 +155,7 @@ export class FormService {
 
   private getControl(controlId: string): FormControl | FormArray {
     if (!this.hasControl(controlId)) {
-      this.throwError(MissingControlMessage(controlId));
+      throw new MissingControlError(MissingControlMessage(controlId), controlId);
     }
 
     return this.getForm().get(controlId) as FormControl | FormArray;
@@ -162,7 +167,7 @@ export class FormService {
       return control;
     }
 
-    this.throwError(NotFormControlMessage(controlId));
+    throw new MissingControlError(NotFormControlMessage(controlId), controlId);
   }
 
   private getFormArray(controlId: string): FormArray {
@@ -171,12 +176,12 @@ export class FormService {
       return control;
     }
 
-    this.throwError(NotFormArrayMessage(controlId));
+    throw new MissingControlError(NotFormArrayMessage(controlId), controlId);
   }
 
   private ensureInitialized(): void {
     if (this.form === null) {
-      this.throwError(UninitializedMessage);
+      throw new JsonSchemaRendererCoreError(UninitializedMessage);
     }
   }
 
@@ -233,7 +238,7 @@ export class FormService {
       rootSchema,
       this.arrayItemSchema(rootSchema, controlId),
       value,
-      controlId,
+      this.joinIndexedPropertyId(controlId, index),
     );
     array.setControl(index, replacement);
   }
@@ -245,7 +250,7 @@ export class FormService {
       rootSchema,
       this.arrayItemSchema(rootSchema, controlId),
       value,
-      controlId,
+      this.joinIndexedPropertyId(controlId, array.length),
     );
     array.push(control);
   }
@@ -258,20 +263,24 @@ export class FormService {
 
   private parsePropertyValue(rootSchema: JsonSchema, propertyId: string, value: unknown): unknown {
     let schema = this.propertySchema(propertyId);
-    if (this.schemaUtils.getPropertyType(schema) === JsonSchemaType.Array) {
-      schema = this.schemaUtils.resolveItemsSchema(rootSchema, schema);
+    if (this.schemaUtils.getPropertyType(schema, propertyId) === JsonSchemaType.Array) {
+      schema = this.schemaUtils.resolveItemsSchema(rootSchema, schema, propertyId);
     }
 
-    return this.schemaUtils.parseValue(rootSchema, schema, value);
+    return this.schemaUtils.parseValue(rootSchema, schema, value, propertyId);
   }
 
   private arrayItemSchema(rootSchema: JsonSchema, controlId: string): JsonSchema {
-    return this.schemaUtils.resolveItemsSchema(rootSchema, this.propertySchema(controlId));
+    return this.schemaUtils.resolveItemsSchema(
+      rootSchema,
+      this.propertySchema(controlId),
+      controlId,
+    );
   }
 
   private assertIndex(array: FormArray, controlId: string, index: number): void {
     if (!Number.isInteger(index) || index < 0 || index >= array.length) {
-      this.throwError(ArrayIndexMessage(controlId, index));
+      throw new MissingControlError(ArrayIndexMessage(controlId, index), controlId);
     }
   }
 
@@ -288,18 +297,18 @@ export class FormService {
 
   initialize(data: Record<string, unknown> | null | undefined): void {
     if (this.form !== null) {
-      this.throwError(AlreadyInitializedMessage);
+      throw new JsonSchemaRendererCoreError(AlreadyInitializedMessage);
     }
 
     const source = data ?? {};
     if (!this.isPlainObject(source)) {
-      this.throwError(ObjectParseMessage);
+      throw new JsonSchemaParserError(ObjectParseMessage, EmptyString, JsonSchemaType.Object);
     }
 
     const rootSchema = this.getRootDataSchema();
     const resolved = this.schemaUtils.resolveSchema(rootSchema, rootSchema);
     if (this.schemaUtils.getPropertyType(resolved) !== JsonSchemaType.Object) {
-      this.throwError(ObjectParseMessage);
+      throw new JsonSchemaParserError(ObjectParseMessage, EmptyString, JsonSchemaType.Object);
     }
 
     this.form = this.buildGroup(rootSchema, resolved, source, EmptyString);
@@ -311,7 +320,7 @@ export class FormService {
     value: unknown,
     propertyIdPrefix: string,
   ): FormGroup {
-    const data = this.readObjectValue(rootSchema, schema, value);
+    const data = this.readObjectValue(rootSchema, schema, value, propertyIdPrefix);
     const controls: Record<string, FormControl | FormGroup | FormArray> = {};
 
     for (const [key, propertySchema] of Object.entries(schema.properties ?? {})) {
@@ -329,8 +338,8 @@ export class FormService {
     value: unknown,
     propertyId: string,
   ): FormControl | FormGroup | FormArray {
-    const resolved = this.schemaUtils.resolveSchema(rootSchema, schema);
-    const type = this.schemaUtils.getPropertyType(resolved);
+    const resolved = this.schemaUtils.resolveSchema(rootSchema, schema, propertyId);
+    const type = this.schemaUtils.getPropertyType(resolved, propertyId);
 
     if (type === JsonSchemaType.Object) {
       return this.buildGroup(rootSchema, resolved, value, propertyId);
@@ -341,7 +350,9 @@ export class FormService {
     }
 
     const parsed =
-      value === undefined ? null : this.schemaUtils.parseValue(rootSchema, resolved, value);
+      value === undefined
+        ? null
+        : this.schemaUtils.parseValue(rootSchema, resolved, value, propertyId);
     return new FormControl(parsed, {
       validators: this.createValidators(rootSchema, resolved, propertyId),
     });
@@ -353,18 +364,25 @@ export class FormService {
     value: unknown,
     propertyId: string,
   ): FormArray {
-    const entries = this.readArrayValue(rootSchema, schema, value);
-    const itemSchema = this.schemaUtils.resolveItemsSchema(rootSchema, schema);
-    const itemType = this.schemaUtils.getPropertyType(itemSchema);
+    const entries = this.readArrayValue(rootSchema, schema, value, propertyId);
+    const itemSchema = this.schemaUtils.resolveItemsSchema(rootSchema, schema, propertyId);
+    const itemType = this.schemaUtils.getPropertyType(itemSchema, propertyId);
 
     if (itemType === JsonSchemaType.Object) {
-      this.assertArrayItemIsValid(rootSchema, itemSchema);
+      this.assertArrayItemIsValid(rootSchema, itemSchema, propertyId);
     } else if (itemType === JsonSchemaType.Array || itemType === JsonSchemaType.Jsonb) {
-      this.throwError(UnsupportedArrayItemsMessage);
+      throw new JsonSchemaTypeError(UnsupportedArrayItemsMessage, propertyId, itemType);
     }
 
     return new FormArray(
-      entries.map((entry) => this.createArrayItem(rootSchema, itemSchema, entry, propertyId)),
+      entries.map((entry, index) =>
+        this.createArrayItem(
+          rootSchema,
+          itemSchema,
+          entry,
+          this.joinIndexedPropertyId(propertyId, index),
+        ),
+      ),
       { validators: this.createValidators(rootSchema, schema, propertyId) },
     );
   }
@@ -373,27 +391,35 @@ export class FormService {
     rootSchema: JsonSchema,
     itemSchema: JsonSchema,
     value: unknown,
-    arrayPropertyId: string,
+    itemPropertyId: string,
   ): FormControl | FormGroup {
-    const resolved = this.schemaUtils.resolveSchema(rootSchema, itemSchema);
-    const type = this.schemaUtils.getPropertyType(resolved);
+    const resolved = this.schemaUtils.resolveSchema(rootSchema, itemSchema, itemPropertyId);
+    const type = this.schemaUtils.getPropertyType(resolved, itemPropertyId);
 
     if (type === JsonSchemaType.Object) {
-      return this.buildGroup(rootSchema, resolved, value, arrayPropertyId);
+      return this.buildGroup(rootSchema, resolved, value, itemPropertyId);
     }
 
-    return new FormControl(this.schemaUtils.parseValue(rootSchema, resolved, value), {
-      validators: this.createValidators(rootSchema, resolved, arrayPropertyId),
-    });
+    return new FormControl(
+      this.schemaUtils.parseValue(rootSchema, resolved, value, itemPropertyId),
+      {
+        validators: this.createValidators(rootSchema, resolved, itemPropertyId),
+      },
+    );
   }
 
-  private assertArrayItemIsValid(rootSchema: JsonSchema, itemSchema: JsonSchema): void {
+  private assertArrayItemIsValid(
+    rootSchema: JsonSchema,
+    itemSchema: JsonSchema,
+    arrayPropertyId: string,
+  ): void {
     for (const [key, propertySchema] of Object.entries(itemSchema.properties ?? {})) {
-      const resolved = this.schemaUtils.resolveSchema(rootSchema, propertySchema);
-      const type = this.schemaUtils.getPropertyType(resolved);
+      const propertyId = this.joinPropertyId(arrayPropertyId, key);
+      const resolved = this.schemaUtils.resolveSchema(rootSchema, propertySchema, propertyId);
+      const type = this.schemaUtils.getPropertyType(resolved, propertyId);
 
       if (type === JsonSchemaType.Object) {
-        this.throwError(ArrayItemObjectDepthMessage(key));
+        throw new JsonSchemaPropertyError(ArrayItemObjectDepthMessage(propertyId), propertyId);
       }
 
       if (type !== JsonSchemaType.Array) {
@@ -402,17 +428,17 @@ export class FormService {
 
       const items = resolved.items;
       if (items === undefined || Array.isArray(items)) {
-        this.throwError(ArrayItemItemsSchemaMessage(key));
+        throw new JsonSchemaPropertyError(ArrayItemItemsSchemaMessage(propertyId), propertyId);
       }
 
-      const resolvedItems = this.schemaUtils.resolveSchema(rootSchema, items);
-      const itemType = this.schemaUtils.getPropertyType(resolvedItems);
+      const resolvedItems = this.schemaUtils.resolveSchema(rootSchema, items, propertyId);
+      const itemType = this.schemaUtils.getPropertyType(resolvedItems, propertyId);
       if (
         itemType === JsonSchemaType.Object ||
         itemType === JsonSchemaType.Array ||
         itemType === JsonSchemaType.Jsonb
       ) {
-        this.throwError(ArrayItemPrimitiveMessage(key));
+        throw new JsonSchemaTypeError(ArrayItemPrimitiveMessage(propertyId), propertyId, itemType);
       }
     }
   }
@@ -421,35 +447,41 @@ export class FormService {
     rootSchema: JsonSchema,
     schema: JsonSchema,
     value: unknown,
+    propertyId = EmptyString,
   ): Record<string, unknown> {
     if (value === undefined) {
       return {};
     }
 
     if (value === null) {
-      this.schemaUtils.parseValue(rootSchema, schema, null);
+      this.schemaUtils.parseValue(rootSchema, schema, null, propertyId);
       return {};
     }
 
     if (!this.isPlainObject(value)) {
-      this.throwError(ObjectParseMessage);
+      throw new JsonSchemaParserError(ObjectParseMessage, propertyId, JsonSchemaType.Object);
     }
 
     return value;
   }
 
-  private readArrayValue(rootSchema: JsonSchema, schema: JsonSchema, value: unknown): unknown[] {
+  private readArrayValue(
+    rootSchema: JsonSchema,
+    schema: JsonSchema,
+    value: unknown,
+    propertyId = EmptyString,
+  ): unknown[] {
     if (value === undefined) {
       return [];
     }
 
     if (value === null) {
-      this.schemaUtils.parseValue(rootSchema, schema, null);
+      this.schemaUtils.parseValue(rootSchema, schema, null, propertyId);
       return [];
     }
 
     if (!Array.isArray(value)) {
-      this.throwError(ArrayParseMessage);
+      throw new JsonSchemaParserError(ArrayParseMessage, propertyId, JsonSchemaType.Array);
     }
 
     return value;
@@ -469,11 +501,12 @@ export class FormService {
       return [];
     }
 
+    const validatorPropertyId = this.schemaUtils.stripIndexSegments(propertyId);
     const customValidators = validators.map((validator) =>
       validator.func({
         schema,
         rootSchema,
-        propertyId,
+        propertyId: validatorPropertyId,
       }),
     );
 
@@ -710,9 +743,4 @@ export class FormService {
   }
 
   // #endregion
-
-  private throwError(message: string): never {
-    this.logger.error(message);
-    throw new JsonSchemaRendererError(message);
-  }
 }
