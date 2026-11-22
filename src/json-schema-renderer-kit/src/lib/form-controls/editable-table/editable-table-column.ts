@@ -5,14 +5,15 @@ import {
   type Translatable,
 } from '@macrdona/json-schema-renderer-core';
 import { JsonSchemaRendererKitError } from '../../errors';
-import { requireTableColumns, type KitChoice, type TableColumnOption } from '../../shared';
-import { ValidationFormat } from '../../validators/validation-format';
 import {
-  allowsNull,
-  primaryType,
-  resolveItemsSchema,
-  resolveSchema,
-} from '../../validators/validator-utils';
+  assertTableItemsSchema,
+  requireTableColumns,
+  TableColumnAlign,
+  type KitChoice,
+  type TableColumnOption,
+} from '../../shared';
+import { ValidationFormat } from '../../validators/validation-format';
+import { allowsNull, primaryType, resolveItemsSchema } from '../../validators/validator-utils';
 import { TextInputType } from '../text-input/text-input-type';
 
 export const EditableTableColumnKind = {
@@ -25,6 +26,9 @@ export const EditableTableColumnKind = {
 export type EditableTableColumnKind =
   (typeof EditableTableColumnKind)[keyof typeof EditableTableColumnKind];
 
+export const NumberColumnWidth = '9.5rem';
+export const CheckboxColumnWidth = '4rem';
+
 export type EditableTableColumn = {
   propertyId: string;
   label: Translatable;
@@ -34,62 +38,32 @@ export type EditableTableColumn = {
   choices: readonly KitChoice[];
   required: boolean;
   emptyValue: unknown;
+  align: TableColumnAlign;
+  width: string | null;
 };
 
 const EmptyString = '';
 const ControlSelector = 'editable-table';
 const IntegerStep = '1';
 const AnyStep = 'any';
-const CompatibleItemSchemaTypes = [JsonSchemaType.Object] as const;
-const SupportedColumnTypes = new Set<JsonSchemaType>([
-  JsonSchemaType.String,
-  JsonSchemaType.Number,
-  JsonSchemaType.Integer,
-  JsonSchemaType.Boolean,
-]);
-const IncompatibleItemsSchemaTypeMessage = (controlId: string, type: string | null): string =>
-  `Control "${controlId}" array items have schema type "${type ?? 'unknown'}" which is incompatible with [${CompatibleItemSchemaTypes.join(', ')}].`;
-const UnsupportedColumnMessage = (propertyId: string, type: string): string =>
-  `${ControlSelector} column "${propertyId}" has unsupported type "${type}". Only string, number, integer, and boolean columns are supported.`;
 const SelectRequiresStringMessage = (propertyId: string): string =>
   `${ControlSelector} column "${propertyId}" defines choices but is not a string property.`;
 const SelectRequiresChoicesMessage = (propertyId: string): string =>
   `${ControlSelector} column "${propertyId}" is a select column but has no choices or string enum values.`;
-
-export function assertEditableTableItemsSchema(
-  schema: JsonSchema,
-  rootSchema: JsonSchema,
-  controlId: string,
-): void {
-  const items = resolveItemsSchema(schema, rootSchema);
-  const itemType = items === null ? null : primaryType(items);
-  if (
-    items === null ||
-    itemType === null ||
-    !(CompatibleItemSchemaTypes as readonly JsonSchemaType[]).includes(itemType)
-  ) {
-    throw new JsonSchemaRendererKitError(IncompatibleItemsSchemaTypeMessage(controlId, itemType));
-  }
-
-  for (const [propertyId, propertySchema] of Object.entries(items.properties ?? {})) {
-    const resolved = resolveSchema(propertySchema, rootSchema);
-    const propertyType = resolved === null ? null : primaryType(resolved);
-    if (propertyType === null || !SupportedColumnTypes.has(propertyType)) {
-      throw new JsonSchemaRendererKitError(
-        UnsupportedColumnMessage(
-          propertyId,
-          propertyType === null ? String(propertySchema.type) : propertyType,
-        ),
-      );
-    }
-  }
-}
 
 export function resolveEditableTableColumns(
   schema: JsonSchema,
   rootSchema: JsonSchema,
   columnDefinitions: readonly TableColumnOption[],
 ): readonly EditableTableColumn[] {
+  assertTableItemsSchema(
+    schema,
+    rootSchema,
+    ControlSelector,
+    ControlSelector,
+    columnDefinitions.map((definition) => definition.propertyId),
+  );
+
   const requiredProperties = resolveRequiredItemProperties(schema, rootSchema);
   return requireTableColumns(schema, rootSchema, columnDefinitions, ControlSelector).map(
     (column) => {
@@ -128,13 +102,7 @@ function toColumn(
   choices: readonly KitChoice[] | undefined,
   required: boolean,
 ): EditableTableColumn {
-  const type = primaryType(schema);
-  if (type === null || !SupportedColumnTypes.has(type)) {
-    throw new JsonSchemaRendererKitError(
-      UnsupportedColumnMessage(propertyId, type === null ? String(schema.type) : type),
-    );
-  }
-
+  const type = primaryType(schema)!;
   const selectChoices = resolveSelectChoices(propertyId, schema, type, choices);
   const kind =
     selectChoices !== undefined ? EditableTableColumnKind.Select : resolveColumnKind(type);
@@ -148,7 +116,33 @@ function toColumn(
     choices: selectChoices ?? [],
     required,
     emptyValue: resolveEmptyValue(schema, kind),
+    align: resolveColumnAlign(kind),
+    width: resolveColumnWidth(kind),
   };
+}
+
+function resolveColumnAlign(kind: EditableTableColumnKind): TableColumnAlign {
+  if (kind === EditableTableColumnKind.Number) {
+    return TableColumnAlign.End;
+  }
+
+  if (kind === EditableTableColumnKind.Checkbox) {
+    return TableColumnAlign.Center;
+  }
+
+  return TableColumnAlign.Start;
+}
+
+function resolveColumnWidth(kind: EditableTableColumnKind): string | null {
+  if (kind === EditableTableColumnKind.Number) {
+    return NumberColumnWidth;
+  }
+
+  if (kind === EditableTableColumnKind.Checkbox) {
+    return CheckboxColumnWidth;
+  }
+
+  return null;
 }
 
 function resolveSelectChoices(

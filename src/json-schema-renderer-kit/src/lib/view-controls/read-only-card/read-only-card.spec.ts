@@ -134,10 +134,10 @@ describe('ReadOnlyCardTests', () => {
       expect(controlReadyApi.markReady).toHaveBeenCalledWith(controlId);
     });
 
-    it('should omit the title when no title option is provided', () => {
+    it('should omit the header when no title or action is provided', () => {
       render();
 
-      expect(query('.card-header h2')).toBeNull();
+      expect(query('.card-header')).toBeNull();
     });
 
     it('should render the custom title', () => {
@@ -196,36 +196,28 @@ describe('ReadOnlyCardTests', () => {
     });
 
     test.each([
-      {
-        name: 'the default column count',
-        options: undefined,
-        expected: ['field-grid', 'field-cols-3'],
-      },
-      { name: 'one column', options: { columns: 1 }, expected: ['field-grid', 'field-cols-1'] },
-      { name: 'two columns', options: { columns: 2 }, expected: ['field-grid'] },
-      { name: 'three columns', options: { columns: 3 }, expected: ['field-grid', 'field-cols-3'] },
-      { name: 'four columns', options: { columns: 4 }, expected: ['field-grid', 'field-cols-4'] },
-      { name: 'an out of range column count', options: { columns: 9 }, expected: ['field-grid'] },
-      {
-        name: 'a fractional column count',
-        options: { columns: 2.5 },
-        expected: ['field-grid', 'field-cols-3'],
-      },
-      {
-        name: 'a string column count',
-        options: { columns: '4' },
-        expected: ['field-grid', 'field-cols-3'],
-      },
-    ])('should apply the grid classes for $name', ({ options, expected }) => {
+      { name: 'the default column count', options: undefined, expected: '3' },
+      { name: 'one column', options: { columns: 1 }, expected: '1' },
+      { name: 'two columns', options: { columns: 2 }, expected: '2' },
+      { name: 'three columns', options: { columns: 3 }, expected: '3' },
+      { name: 'four columns', options: { columns: 4 }, expected: '4' },
+      { name: 'an out of range column count', options: { columns: 9 }, expected: '3' },
+      { name: 'a fractional column count', options: { columns: 2.5 }, expected: '3' },
+      { name: 'a string column count', options: { columns: '4' }, expected: '3' },
+    ])('should set --field-cols for $name', ({ options, expected }) => {
       render(options);
 
-      expect(Array.from(query('dl')?.classList ?? []).sort()).toEqual([...expected].sort());
+      const grid = query<HTMLElement>('dl');
+      expect(grid?.classList.contains('field-grid')).toBe(true);
+      expect(grid?.style.getPropertyValue('--field-cols')).toBe(expected);
     });
 
-    it('should not apply a column class in the rows layout', () => {
+    it('should not set --field-cols in the rows layout', () => {
       render({ layout: FieldCardLayout.Rows, columns: 4 });
 
-      expect(Array.from(query('dl')?.classList ?? [])).toEqual(['field-rows']);
+      const rows = query<HTMLElement>('dl');
+      expect(Array.from(rows?.classList ?? [])).toEqual(['field-rows']);
+      expect(rows?.style.getPropertyValue('--field-cols')).toBe('');
     });
 
     it('should render the empty, monospace and plain field values from view data', () => {
@@ -236,12 +228,12 @@ describe('ReadOnlyCardTests', () => {
       expect(queryAll('dd')[1].textContent?.trim()).toBe('Priya Raman');
     });
 
-    it('should span the multiline field across all columns and render line breaks', () => {
+    it('should span the multiline field across all columns and preserve line breaks', () => {
       render();
 
       const billing = queryAll('dl.field-grid > div')[3];
       expect(billing.className).toBe('field-span-all');
-      expect(billing.querySelectorAll('br').length).toBe(1);
+      expect(billing.querySelector('.field-value-multiline')).not.toBeNull();
       expect(billing.querySelector('dd')?.textContent).toContain('Harbor Street Cafe');
       expect(billing.querySelector('dd')?.textContent).toContain('214 Water Street');
     });
@@ -253,12 +245,14 @@ describe('ReadOnlyCardTests', () => {
       expect(fields.slice(0, 3).map((field) => field.className)).toEqual(['', '', '']);
     });
 
-    it('should render multiline values without line breaks in the rows layout', () => {
+    it('should preserve multiline values in the rows layout', () => {
       render({ layout: FieldCardLayout.Rows });
 
       const billing = queryAll('dl.field-rows > div')[3];
-      expect(billing.querySelectorAll('br').length).toBe(0);
-      expect(billing.querySelector('dd')?.textContent).toContain('Harbor Street Cafe');
+      expect(billing.querySelector('.field-value-multiline')).not.toBeNull();
+      expect(billing.querySelector('dd')?.textContent).toContain(
+        'Harbor Street Cafe\n214 Water Street',
+      );
     });
 
     it('should render the action link when the label is present', () => {
@@ -307,23 +301,36 @@ describe('ReadOnlyCardTests', () => {
         }),
       ).toThrow(JsonSchemaRendererKitError);
     });
+  });
 
-    it('should read values from the object at the control id when nested paths are absent', () => {
-      viewDataApi.hasProperty.mockImplementation((propertyId: string) => propertyId === controlId);
-      viewDataApi.getValue.mockReturnValue(defaultViewData);
+  describe('validateSchemaTypeCompatibility', () => {
+    it('should accept an object schema with primitive fields', () => {
+      expect(() => render()).not.toThrow();
+    });
 
-      const element: ControlElement = {
-        elementType: ElementType.Control,
-        controlId,
-        controlSelector: ReadOnlyCard.controlSelector,
-        options: { fields: defaultFields },
+    it('should throw when the control schema is not an object', () => {
+      schemaApi.getPropertySchema.mockReturnValue({ type: JsonSchemaType.String });
+      schemaApi.getDataSchema.mockReturnValue({ type: JsonSchemaType.String });
+
+      expect(() => render()).toThrow(JsonSchemaRendererKitError);
+    });
+
+    it('should throw when a field has an unsupported type', () => {
+      const unsupportedFieldSchema = {
+        type: JsonSchemaType.Object,
+        properties: {
+          accountId: { type: JsonSchemaType.String },
+          tags: { type: JsonSchemaType.Array },
+        },
       };
-      fixture = TestBed.createComponent(ReadOnlyCard);
-      fixture.componentRef.setInput('uiElement', element);
-      fixture.detectChanges();
+      schemaApi.getPropertySchema.mockReturnValue(unsupportedFieldSchema);
+      schemaApi.getDataSchema.mockReturnValue(unsupportedFieldSchema);
 
-      expect(query('dd .font-monospace')?.textContent).toBe('ACC-20418');
-      expect(queryAll('dd')[1].textContent?.trim()).toBe('Priya Raman');
+      expect(() =>
+        render({
+          fields: [cardField('accountId', 'Account ID'), cardField('tags', 'Tags')],
+        }),
+      ).toThrow(JsonSchemaRendererKitError);
     });
   });
 });

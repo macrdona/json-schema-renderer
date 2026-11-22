@@ -282,4 +282,52 @@ describe('ReadOnlyTableTests', () => {
       );
     });
   });
+
+  describe('validateSchemaTypeCompatibility', () => {
+    it('should accept an array of objects with supported property types', () => {
+      expect(() => render()).not.toThrow();
+    });
+
+    it('should throw when the control schema is not an array', () => {
+      expect(() =>
+        render({
+          schema: {
+            type: JsonSchemaType.Object,
+            properties: { item: { type: JsonSchemaType.String } },
+          },
+        }),
+      ).toThrow(JsonSchemaRendererKitError);
+    });
+
+    it('should throw when array items are not objects', () => {
+      expect(() =>
+        render({
+          schema: {
+            type: JsonSchemaType.Array,
+            items: { type: JsonSchemaType.String },
+          },
+        }),
+      ).toThrow(JsonSchemaRendererKitError);
+    });
+
+    it('should throw when a column has an unsupported type', () => {
+      expect(() =>
+        render({
+          schema: {
+            type: JsonSchemaType.Array,
+            items: {
+              type: JsonSchemaType.Object,
+              properties: {
+                item: { type: JsonSchemaType.String },
+                tags: { type: JsonSchemaType.Array },
+              },
+            },
+          },
+          options: {
+            columns: [tableColumn('item', 'Item'), tableColumn('tags', 'Tags')],
+          },
+        }),
+      ).toThrow(JsonSchemaRendererKitError);
+    });
+  });
 });

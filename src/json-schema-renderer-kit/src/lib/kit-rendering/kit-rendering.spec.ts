@@ -330,7 +330,9 @@ describe('KitRenderingTests', () => {
 
     const root = element(fixture);
     expect(root.querySelectorAll('table tbody tr').length).toBe(2);
-    expect(root.querySelector('.field-card .field-grid.field-cols-3')).not.toBeNull();
+    const fieldGrid = root.querySelector<HTMLElement>('.field-card .field-grid');
+    expect(fieldGrid).not.toBeNull();
+    expect(fieldGrid?.style.getPropertyValue('--field-cols')).toBe('3');
     expect(root.querySelector('.field-card .card-header a')?.textContent).toBe('Edit');
     expect(fixture.componentInstance.readyCount).toBe(1);
   });

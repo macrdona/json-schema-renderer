@@ -5,17 +5,12 @@ import {
   FormControlEventType,
   JsonSchemaType,
 } from '@macrdona/json-schema-renderer-core';
-import { JsonSchemaRendererKitError } from '../../errors';
-import { readOptionalTranslatable, readTranslatable } from '../../shared';
-import { primaryType } from '../../validators/validator-utils';
+import {
+  assertCompatibleSchemaType,
+  readOptionalTranslatable,
+  readTranslatable,
+} from '../../shared';
 import { KitFormControlOption } from './kit-form-control-options';
-
-const IncompatibleSchemaTypeMessage = (
-  controlId: string,
-  type: string | null,
-  compatibleTypes: readonly JsonSchemaType[],
-): string =>
-  `Control "${controlId}" has schema type "${type ?? 'unknown'}" which is incompatible with [${compatibleTypes.join(', ')}].`;
 
 @Directive()
 export abstract class AbstractKitFormControl extends AbstractCustomFormControl {
@@ -51,18 +46,11 @@ export abstract class AbstractKitFormControl extends AbstractCustomFormControl {
   }
 
   protected validateSchemaTypeCompatibility(controlId: string): void {
-    const compatibleTypes = this.compatibleSchemaTypes;
-    if (compatibleTypes.length === 0) {
-      return;
-    }
-
-    const schema = this.schemaApi.getPropertySchema(controlId);
-    const type = primaryType(schema);
-    if (type === null || !compatibleTypes.includes(type)) {
-      throw new JsonSchemaRendererKitError(
-        IncompatibleSchemaTypeMessage(controlId, type, compatibleTypes),
-      );
-    }
+    assertCompatibleSchemaType(
+      this.schemaApi.getPropertySchema(controlId),
+      controlId,
+      this.compatibleSchemaTypes,
+    );
   }
 
   protected onFormSubmit(): void {

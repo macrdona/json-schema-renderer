@@ -1,6 +1,6 @@
 import { JsonSchemaType, TranslatableType } from '@macrdona/json-schema-renderer-core';
 import { JsonSchemaRendererKitError } from '../errors';
-import { requireCardFields, resolveObjectProperties } from './card-fields';
+import { assertCardFieldsSchema, requireCardFields, resolveObjectProperties } from './card-fields';
 import type { CardFieldOption } from './option-readers';
 
 describe('CardFieldsTests', () => {
@@ -77,6 +77,16 @@ describe('CardFieldsTests', () => {
           'read-only-card',
         ),
       ).toThrow(JsonSchemaRendererKitError);
+      expect(() =>
+        requireCardFields(
+          { type: JsonSchemaType.String },
+          {},
+          [field('name', 'Name')],
+          'read-only-card',
+        ),
+      ).toThrow(
+        '[json-schema-renderer-kit] read-only-card requires at least one field defined on the object properties in the schema.',
+      );
     });
 
     it('should throw when option fields are empty', () => {
@@ -89,6 +99,52 @@ describe('CardFieldsTests', () => {
       expect(() =>
         requireCardFields(schema, schema, [field('missing', 'Missing')], 'read-only-card'),
       ).toThrow(JsonSchemaRendererKitError);
+    });
+  });
+
+  describe('assertCardFieldsSchema', () => {
+    it('should accept primitive field types', () => {
+      const schema = {
+        type: JsonSchemaType.Object,
+        properties: {
+          name: { type: JsonSchemaType.String },
+          age: { type: JsonSchemaType.Integer },
+        },
+      };
+
+      expect(() =>
+        assertCardFieldsSchema(schema, schema, 'read-only-card', ['name', 'age']),
+      ).not.toThrow();
+    });
+
+    it('should throw when a field has an unsupported type', () => {
+      const schema = {
+        type: JsonSchemaType.Object,
+        properties: {
+          tags: { type: JsonSchemaType.Array },
+        },
+      };
+
+      expect(() => assertCardFieldsSchema(schema, schema, 'read-only-card', ['tags'])).toThrow(
+        JsonSchemaRendererKitError,
+      );
+      expect(() => assertCardFieldsSchema(schema, schema, 'read-only-card', ['tags'])).toThrow(
+        '[json-schema-renderer-kit] read-only-card field "tags" has unsupported type "array". Only string, number, integer, and boolean fields are supported.',
+      );
+    });
+
+    it('should only validate the listed property ids', () => {
+      const schema = {
+        type: JsonSchemaType.Object,
+        properties: {
+          name: { type: JsonSchemaType.String },
+          tags: { type: JsonSchemaType.Array },
+        },
+      };
+
+      expect(() =>
+        assertCardFieldsSchema(schema, schema, 'read-only-card', ['name']),
+      ).not.toThrow();
     });
   });
 });

@@ -1,6 +1,11 @@
 import { JsonSchemaType, TranslatableType } from '@macrdona/json-schema-renderer-core';
 import { JsonSchemaRendererKitError } from '../errors';
-import { requireTableColumns, resolveItemProperties } from './table-columns';
+import {
+  assertTableItemsSchema,
+  requireTableColumns,
+  resolveItemProperties,
+  TableColumnAlign,
+} from './table-columns';
 
 const translationKey = (translation: string) => ({
   type: TranslatableType.TranslationKey,
@@ -90,11 +95,13 @@ describe('TableColumnsTests', () => {
           propertyId: 'quantity',
           label: translationKey('Qty'),
           schema: { type: JsonSchemaType.Integer },
+          align: TableColumnAlign.End,
         },
         {
           propertyId: 'item',
           label: translationKey('Item'),
           schema: { type: JsonSchemaType.String },
+          align: TableColumnAlign.Start,
         },
       ]);
     });
@@ -135,11 +142,13 @@ describe('TableColumnsTests', () => {
           propertyId: 'item',
           label: translationKey('Item'),
           schema: { type: JsonSchemaType.String },
+          align: TableColumnAlign.Start,
         },
         {
           propertyId: 'quantity',
           label: translationKey('Qty'),
           schema: { type: JsonSchemaType.Integer },
+          align: TableColumnAlign.End,
         },
       ]);
     });
@@ -183,6 +192,76 @@ describe('TableColumnsTests', () => {
       ).toThrow(
         '[json-schema-renderer-kit] editable-table column "missing" is not defined on the array item properties in the schema.',
       );
+    });
+  });
+
+  describe('assertTableItemsSchema', () => {
+    const controlId = 'items';
+    const controlSelector = 'editable-table';
+
+    it('should accept object item properties with supported types', () => {
+      const schema = {
+        type: JsonSchemaType.Array,
+        items: {
+          type: JsonSchemaType.Object,
+          properties: {
+            item: { type: JsonSchemaType.String },
+            quantity: { type: JsonSchemaType.Integer },
+            active: { type: JsonSchemaType.Boolean },
+          },
+        },
+      };
+
+      expect(() =>
+        assertTableItemsSchema(schema, schema, controlId, controlSelector),
+      ).not.toThrow();
+    });
+
+    it('should throw when array items are not objects', () => {
+      const schema = {
+        type: JsonSchemaType.Array,
+        items: { type: JsonSchemaType.String },
+      };
+
+      expect(() => assertTableItemsSchema(schema, schema, controlId, controlSelector)).toThrow(
+        JsonSchemaRendererKitError,
+      );
+    });
+
+    it('should throw when an object property has an unsupported type', () => {
+      const schema = {
+        type: JsonSchemaType.Array,
+        items: {
+          type: JsonSchemaType.Object,
+          properties: {
+            tags: { type: JsonSchemaType.Array },
+          },
+        },
+      };
+
+      expect(() => assertTableItemsSchema(schema, schema, controlId, controlSelector)).toThrow(
+        JsonSchemaRendererKitError,
+      );
+      expect(() => assertTableItemsSchema(schema, schema, controlId, controlSelector)).toThrow(
+        '[json-schema-renderer-kit] editable-table column "tags" has unsupported type "array". Only string, number, integer, and boolean columns are supported.',
+      );
+    });
+
+    it('should only validate the listed property ids', () => {
+      const schema = {
+        type: JsonSchemaType.Array,
+        items: {
+          type: JsonSchemaType.Object,
+          properties: {
+            item: { type: JsonSchemaType.String },
+            tags: { type: JsonSchemaType.Array },
+          },
+        },
+      };
+
+      expect(() =>
+        assertTableItemsSchema(schema, schema, controlId, controlSelector, ['item']),
+      ).not.toThrow();
     });
   });
 });

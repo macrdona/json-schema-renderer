@@ -284,7 +284,31 @@ describe('EditableTableTests', () => {
       schemaApi.getPropertySchema.mockReturnValue(unsupportedPropertySchema);
       schemaApi.getDataSchema.mockReturnValue(unsupportedPropertySchema);
 
-      expect(() => render()).toThrow(JsonSchemaRendererKitError);
+      expect(() =>
+        render({
+          options: {
+            columns: [tableColumn('item', 'Item'), tableColumn('tags', 'Tags')],
+          },
+        }),
+      ).toThrow(JsonSchemaRendererKitError);
+    });
+
+    it('should accept schemas with unsupported properties that are not displayed', () => {
+      const schemaWithExtraProperty = {
+        type: JsonSchemaType.Array,
+        items: {
+          type: JsonSchemaType.Object,
+          properties: {
+            item: { type: JsonSchemaType.String },
+            quantity: { type: JsonSchemaType.Integer },
+            tags: { type: JsonSchemaType.Array },
+          },
+        },
+      };
+      schemaApi.getPropertySchema.mockReturnValue(schemaWithExtraProperty);
+      schemaApi.getDataSchema.mockReturnValue(schemaWithExtraProperty);
+
+      expect(() => render()).not.toThrow();
     });
   });
 

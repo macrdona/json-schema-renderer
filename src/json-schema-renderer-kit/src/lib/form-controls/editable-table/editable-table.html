@@ -13,14 +13,14 @@
           @for (column of columns(); track column.propertyId) {
             <th
               scope="col"
-              [class.text-end]="column.kind === EditableTableColumnKind.Number"
-              [class.text-center]="column.kind === EditableTableColumnKind.Checkbox"
-              [style.width]="columnWidth(column)"
+              [class.text-end]="column.align === TableColumnAlign.End"
+              [class.text-center]="column.align === TableColumnAlign.Center"
+              [style.width]="column.width"
             >
               {{ column.label | translate: languageCode() }}
             </th>
           }
-          <th scope="col" style="width: 4rem">
+          <th scope="col" [style.width]="CheckboxColumnWidth">
             <span class="visually-hidden">{{ ActionsLabel }}</span>
           </th>
         </tr>
@@ -28,12 +28,12 @@
       <tbody>
         @for (row of rowViews(); track $index; let rowIndex = $index) {
           <tr>
-            @for (cell of row.cells; track cell.propertyId) {
-              <td [class.text-center]="cell.kind === EditableTableColumnKind.Checkbox">
+            @for (cell of row.cells; track cell.column.propertyId) {
+              <td [class.text-center]="cell.column.align === TableColumnAlign.Center">
                 <label class="visually-hidden" [attr.for]="cell.inputId">{{
-                  cell.label | translate: languageCode()
+                  cell.column.label | translate: languageCode()
                 }}</label>
-                @if (cell.kind === EditableTableColumnKind.Checkbox) {
+                @if (cell.column.kind === EditableTableColumnKind.Checkbox) {
                   <input
                     [id]="cell.inputId"
                     class="form-check-input"
@@ -41,24 +41,24 @@
                     [class.is-invalid]="cell.invalid"
                     [checked]="cell.checked"
                     [disabled]="isControlDisabled()"
-                    (change)="onCheckboxChange(rowIndex, cell.propertyId, $event)"
-                    (focus)="onCellFocus(rowIndex, cell.propertyId)"
-                    (blur)="onCellBlur(rowIndex, cell.propertyId)"
+                    (change)="onCheckboxChange(rowIndex, cell.column.propertyId, $event)"
+                    (focus)="onCellFocus(rowIndex, cell.column.propertyId)"
+                    (blur)="onCellBlur(rowIndex, cell.column.propertyId)"
                     [attr.aria-invalid]="cell.invalid ? true : null"
                   />
-                } @else if (cell.kind === EditableTableColumnKind.Select) {
+                } @else if (cell.column.kind === EditableTableColumnKind.Select) {
                   <select
                     [id]="cell.inputId"
                     class="form-select"
                     [class.is-invalid]="cell.invalid"
                     [value]="cell.value"
                     [disabled]="isControlDisabled()"
-                    (change)="onSelectChange(rowIndex, cell.propertyId, $event)"
-                    (focus)="onCellFocus(rowIndex, cell.propertyId)"
-                    (blur)="onCellBlur(rowIndex, cell.propertyId)"
+                    (change)="onSelectChange(rowIndex, cell.column.propertyId, $event)"
+                    (focus)="onCellFocus(rowIndex, cell.column.propertyId)"
+                    (blur)="onCellBlur(rowIndex, cell.column.propertyId)"
                     [attr.aria-invalid]="cell.invalid ? true : null"
                   >
-                    @if (!cell.required) {
+                    @if (!cell.column.required) {
                       <option
                         value=""
                         [selected]="cell.value.length === 0"
@@ -67,7 +67,7 @@
                     } @else if (cell.value.length === 0) {
                       <option value="" selected hidden></option>
                     }
-                    @for (choice of cell.choices; track choice.value) {
+                    @for (choice of cell.column.choices; track choice.value) {
                       <option
                         [value]="choice.value"
                         [selected]="cell.value === choice.value"
@@ -79,15 +79,17 @@
                   <input
                     [id]="cell.inputId"
                     class="form-control"
-                    [class.text-end]="cell.kind === EditableTableColumnKind.Number"
-                    [type]="cell.inputType"
-                    [attr.step]="cell.step"
+                    [class.text-end]="cell.column.align === TableColumnAlign.End"
+                    [type]="cell.column.inputType"
+                    [attr.step]="cell.column.step"
                     [class.is-invalid]="cell.invalid"
                     [value]="cell.value"
                     [disabled]="isControlDisabled()"
-                    (input)="onCellInput(rowIndex, cell.propertyId, $event)"
-                    (focus)="onCellFocus(rowIndex, cell.propertyId)"
-                    (blur)="onCellBlur(rowIndex, cell.propertyId)"
+                    (input)="
+                      onCellInput(rowIndex, cell.column.propertyId, cell.column.kind, $event)
+                    "
+                    (focus)="onCellFocus(rowIndex, cell.column.propertyId)"
+                    (blur)="onCellBlur(rowIndex, cell.column.propertyId)"
                     [attr.aria-invalid]="cell.invalid ? true : null"
                   />
                 }

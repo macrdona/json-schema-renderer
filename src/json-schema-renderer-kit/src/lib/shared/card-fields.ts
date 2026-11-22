@@ -1,6 +1,6 @@
 import { JsonSchema, JsonSchemaType, type Translatable } from '@macrdona/json-schema-renderer-core';
 import { JsonSchemaRendererKitError } from '../errors';
-import { primaryType, resolveSchema } from '../validators/validator-utils';
+import { isPrimitiveType, primaryType, resolveSchema } from '../validators/validator-utils';
 import type { CardFieldOption } from './option-readers';
 
 export const FieldCardSpan = {
@@ -26,8 +26,12 @@ const UnknownFieldMessage = (controlSelector: string, propertyId: string): strin
   `${controlSelector} field "${propertyId}" is not defined on the object properties in the schema.`;
 const UnresolvedFieldMessage = (controlSelector: string, propertyId: string): string =>
   `${controlSelector} field "${propertyId}" could not be resolved from the data schema.`;
-const NonObjectSchemaMessage = (controlSelector: string): string =>
-  `${controlSelector} requires an object schema.`;
+const UnsupportedFieldMessage = (
+  controlSelector: string,
+  propertyId: string,
+  type: string,
+): string =>
+  `${controlSelector} field "${propertyId}" has unsupported type "${type}". Only string, number, integer, and boolean fields are supported.`;
 
 export function resolveObjectProperties(
   schema: JsonSchema,
@@ -45,17 +49,39 @@ export function resolveObjectProperties(
   return resolved.properties;
 }
 
+export function assertCardFieldsSchema(
+  schema: JsonSchema,
+  rootSchema: JsonSchema,
+  controlSelector: string,
+  propertyIds: readonly string[],
+): void {
+  const properties = resolveObjectProperties(schema, rootSchema) ?? {};
+  for (const propertyId of propertyIds) {
+    const propertySchema = properties[propertyId];
+    if (propertySchema === undefined) {
+      continue;
+    }
+
+    const resolved = resolveSchema(propertySchema, rootSchema);
+    const propertyType = resolved === null ? null : primaryType(resolved);
+    if (propertyType === null || !isPrimitiveType(propertyType)) {
+      throw new JsonSchemaRendererKitError(
+        UnsupportedFieldMessage(
+          controlSelector,
+          propertyId,
+          propertyType === null ? String(propertySchema.type) : propertyType,
+        ),
+      );
+    }
+  }
+}
+
 export function requireCardFields(
   schema: JsonSchema,
   rootSchema: JsonSchema,
   fieldDefinitions: readonly CardFieldOption[],
   controlSelector: string,
 ): readonly CardField[] {
-  const resolved = resolveSchema(schema, rootSchema);
-  if (resolved === null || primaryType(resolved) !== JsonSchemaType.Object) {
-    throw new JsonSchemaRendererKitError(NonObjectSchemaMessage(controlSelector));
-  }
-
   const properties = resolveObjectProperties(schema, rootSchema);
   if (properties === undefined || Object.keys(properties).length === 0) {
     throw new JsonSchemaRendererKitError(`${controlSelector} ${EmptySchemaFieldsMessage}`);
