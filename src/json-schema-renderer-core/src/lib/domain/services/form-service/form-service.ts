@@ -60,6 +60,23 @@ const ExternalErrorInvalidIdWarning = (controlId: string): string =>
 const PropertyPathSeparator = '.';
 const EmptyString = '';
 
+/**
+ * This is a per-instance service that manages a form's controls, validation, and submission, by abstracting the underlying form implementation behind a consistent API.
+ * 
+ * It provides data consitency by parsing data values against each property's schema when creating and updating form controls and form array elements. It is expected consumers
+ * provide valid data values that conform to the property's schema definitions as the parse methods will throw exceptions for invalid data.
+ * 
+ * All validation errors, whether by internal validators or external signal errors, are exposed by the @see getErrors method, which returns all the errors for a form control or
+ * all the errors for a form array (including it's children elements) based on the given `propertyId`.
+ * 
+ * Architecture:
+ * This service mainly deals with form controls and form arrays, not form groups. Form groups are used internally to organize controls and arrays. It is expected consumers define
+ * components that `bind` to form controls or form arrays (not elements of form arrays). The UI schema does not allow indexed properties to be specified as a `controlId` 
+ * (see `src/json-schema-renderer-core/src/lib/domain/meta-schemas/ui-schema.meta.json`), which means by definition, it cannot target individual elements of form arrays.
+ * 
+ * When a form control element is initialized, it validates the `controlId` is an instance of a form control or form array (via @see hasControl ).
+ * 
+ */
 @Injectable()
 export class FormService {
   private readonly schemaService = inject(SchemaService);
@@ -74,6 +91,11 @@ export class FormService {
 
   // #region Form details
 
+  /**
+   * Checks whether a control identifier refers to a form control or form array.
+   * @param controlId - the identifier of the control (also known as the property identifier)
+   * @returns whether the control is a form control or form array
+   */
   hasControl(controlId: string): boolean {
     if (!this.schemaUtils.isValidIndexedPropertyId(controlId)) {
       throw new InvalidPropertyIdError(InvalidControlIdMessage(controlId), controlId);
@@ -82,6 +104,11 @@ export class FormService {
     return control instanceof FormControl || control instanceof FormArray;
   }
 
+  /**
+   * Checks whether a control identifier refers to a form control.
+   * @param controlId - the identifier of the control (also known as the property identifier)
+   * @returns whether the control is a form control
+   */
   isFormControl(controlId: string): boolean {
     if (!this.hasControl(controlId)) {
       return false;
@@ -90,6 +117,11 @@ export class FormService {
     return this.getForm().get(controlId) instanceof FormControl;
   }
 
+  /**
+   * Checks whether a control identifier refers to a form array containing only form controls.
+   * @param controlId - the identifier of the control (also known as the property identifier)
+   * @returns whether the control is a form array of controls
+   */
   isFormArrayOfControls(controlId: string): boolean {
     if (!this.hasControl(controlId)) {
       return false;
@@ -103,6 +135,11 @@ export class FormService {
     return control.controls.every((entry) => entry instanceof FormControl);
   }
 
+  /**
+   * Gets the value of a control, returning null for disabled controls and an empty array for disabled form arrays.
+   * @param controlId - the identifier of the control (also known as the property identifier)
+   * @returns the control value, or null or an empty array if the control is disabled
+   */
   getValue(controlId: string): unknown {
     const control = this.getControl(controlId);
     if (control.disabled) {
@@ -112,43 +149,87 @@ export class FormService {
     return control.value;
   }
 
+  /**
+   * Gets the value changes of a control.
+   * @param controlId - the identifier of the control (also known as the property identifier)
+   * @returns an observable of the control value changes
+   */
   valueChanges(controlId: string): Observable<unknown> {
     return this.getControl(controlId).valueChanges as Observable<unknown>;
   }
 
+  /**
+   * Gets the status changes of a control.
+   * @param controlId - the identifier of the control (also known as the property identifier)
+   * @returns an observable of the control status changes
+   */
   statusChanges(controlId: string): Observable<FormControlStatus> {
     return this.getControl(controlId).statusChanges;
   }
 
+  /**
+   * Gets the events of a control.
+   * @param controlId - the identifier of the control (also known as the property identifier)
+   * @returns an observable of the control events
+   */
   events(controlId: string): Observable<unknown> {
     return this.getControl(controlId).events as Observable<unknown>;
   }
 
+  /**
+   * Gets the form submitted events.
+   * @returns an observable of the form submitted events
+   */
   formSubmittedEvents(): Observable<FormSubmittedEvent> {
     return this.formSubmittedSubject.asObservable();
   }
 
+  /**
+   * Checks whether a control is invalid.
+   * @param controlId - the identifier of the control (also known as the property identifier)
+   * @returns whether the control is invalid
+   */
   isInvalid(controlId: string): boolean {
     return this.getControl(controlId).invalid;
   }
 
+  /**
+   * Checks whether a control is touched.
+   * @param controlId - the identifier of the control (also known as the property identifier)
+   * @returns whether the control is touched
+   */
   isTouched(controlId: string): boolean {
     return this.getControl(controlId).touched;
   }
 
+  /**
+   * Checks whether a control is dirty.
+   * @param controlId - the identifier of the control (also known as the property identifier)
+   * @returns whether the control is dirty
+   */
   isDirty(controlId: string): boolean {
     return this.getControl(controlId).dirty;
   }
 
+  /**
+   * Checks whether a control is disabled.
+   * @param controlId - the identifier of the control (also known as the property identifier)
+   * @returns whether the control is disabled
+   */
   isDisabled(controlId: string): boolean {
     return this.getControl(controlId).disabled;
   }
 
+  /**
+   * Gets the status of a control.
+   * @param controlId - the identifier of the control (also known as the property identifier)
+   * @returns the control status
+   */
   getStatus(controlId: string): FormControlStatus {
     return this.getControl(controlId).status;
   }
 
-  getForm(): FormGroup {
+  private getForm(): FormGroup {
     this.ensureInitialized();
     return this.form as FormGroup;
   }
@@ -189,6 +270,11 @@ export class FormService {
 
   // #region Form actions
 
+  /**
+   * Updates a form control's value after parsing its schema definition.
+   * @param controlId - the identifier of the control
+   * @param value - the value to parse and set
+   */
   updateValue(controlId: string, value: unknown): void {
     const rootSchema = this.getRootDataSchema();
     const control = this.getFormControl(controlId);
@@ -196,6 +282,10 @@ export class FormService {
     control.setValue(parsed);
   }
 
+  /**
+   * Clears a form control's value or removes all items from a form array.
+   * @param controlId - the identifier of the control
+   */
   clearValue(controlId: string): void {
     const control = this.getControl(controlId);
     if (control instanceof FormArray) {
@@ -206,30 +296,66 @@ export class FormService {
     control.setValue(null);
   }
 
+  /**
+   * Disables a form control.
+   * @param controlId - the identifier of the control
+   * @param onlySelf - whether to disable only this control
+   */
   disable(controlId: string, onlySelf = false): void {
     this.getControl(controlId).disable({ onlySelf });
   }
 
+  /**
+   * Enables a form control.
+   * @param controlId - the identifier of the control
+   * @param onlySelf - whether to enable only this control
+   */
   enable(controlId: string, onlySelf = false): void {
     this.getControl(controlId).enable({ onlySelf });
   }
 
+  /**
+   * Marks a form control as dirty.
+   * @param controlId - the identifier of the control
+   * @param onlySelf - whether to mark only this control
+   */
   markAsDirty(controlId: string, onlySelf = false): void {
     this.getControl(controlId).markAsDirty({ onlySelf });
   }
 
+  /**
+   * Marks a form control as pristine.
+   * @param controlId - the identifier of the control
+   * @param onlySelf - whether to mark only this control
+   */
   markAsPristine(controlId: string, onlySelf = false): void {
     this.getControl(controlId).markAsPristine({ onlySelf });
   }
 
+  /**
+   * Marks a form control as touched.
+   * @param controlId - the identifier of the control
+   * @param onlySelf - whether to mark only this control
+   */
   markAsTouched(controlId: string, onlySelf = false): void {
     this.getControl(controlId).markAsTouched({ onlySelf });
   }
 
+  /**
+   * Marks a form control as untouched.
+   * @param controlId - the identifier of the control
+   * @param onlySelf - whether to mark only this control
+   */
   markAsUntouched(controlId: string, onlySelf = false): void {
     this.getControl(controlId).markAsUntouched({ onlySelf });
   }
 
+  /**
+   * Updates an item in a form array after parsing it against the item schema.
+   * @param controlId - the identifier of the array control
+   * @param index - the index of the item to update
+   * @param value - the value to parse and set
+   */
   updateArrayValue(controlId: string, index: number, value: unknown): void {
     const rootSchema = this.getRootDataSchema();
     const array = this.getFormArray(controlId);
@@ -243,6 +369,11 @@ export class FormService {
     array.setControl(index, replacement);
   }
 
+  /**
+   * Adds an item to a form array after parsing it against the item schema.
+   * @param controlId - the identifier of the array control
+   * @param value - the value to parse and add
+   */
   addArrayValue(controlId: string, value: unknown): void {
     const rootSchema = this.getRootDataSchema();
     const array = this.getFormArray(controlId);
@@ -255,6 +386,11 @@ export class FormService {
     array.push(control);
   }
 
+  /**
+   * Removes an item from a form array.
+   * @param controlId - the identifier of the array control
+   * @param index - the index of the item to remove
+   */
   removeArrayValue(controlId: string, index: number): void {
     const array = this.getFormArray(controlId);
     this.assertIndex(array, controlId, index);
@@ -295,6 +431,13 @@ export class FormService {
 
   // #region Form building
 
+  /**
+   * Initializes the form from the provided data and the root schema.
+   *
+   * @param data - the initial form data
+   * @throws {JsonSchemaRendererCoreError} if the form has already been initialized
+   * @throws {JsonSchemaParserError} if the data or root schema is not an object
+   */
   initialize(data: Record<string, unknown> | null | undefined): void {
     if (this.form !== null) {
       throw new JsonSchemaRendererCoreError(AlreadyInitializedMessage);
@@ -408,6 +551,13 @@ export class FormService {
     );
   }
 
+  /**
+   * Validates that array item properties do not contain nested objects or arrays of objects.
+   *
+   * @param rootSchema - the root schema as provided in the form or view definition
+   * @param itemSchema - the schema definition of the array items
+   * @param arrayPropertyId - the property identifier of the array
+   */
   private assertArrayItemIsValid(
     rootSchema: JsonSchema,
     itemSchema: JsonSchema,
@@ -486,7 +636,16 @@ export class FormService {
 
     return value;
   }
-
+  
+  /**
+   * Resolves the validators for a property based on the injected custom validators.
+   * The index segments in `propertyId` are stripped before passing it to the custom validators to avoid having stale indexes when array elements are added or removed.
+   * 
+   * @param rootSchema - the root schema as provided in the form or view definition
+   * @param schema - the schema definition to create validators for
+   * @param propertyId - the property identifier of the property
+   * @returns an array of validators to attach to the form control or form array
+   */
   private createValidators(
     rootSchema: JsonSchema,
     schema: JsonSchema,
@@ -541,10 +700,19 @@ export class FormService {
 
   // #region Form errors
 
+  /**
+   * Returns the custom validation errors for the specified control.
+   * @param controlId - the control identifier
+   * @returns the custom validation errors
+   */
   getErrors(controlId: string): CustomValidationError[] {
     return this.readCustomErrors(this.getControl(controlId).errors);
   }
 
+  /**
+   * Applies external validation errors to the form controls identified by their control IDs.
+   * @param errors - the external validation errors to apply to the form controls
+   */
   applyExternalErrors(errors: readonly ExternalValidationError[]): void {
     const errorsByControl = new Map<FormControl | FormArray, CustomValidationError[]>();
 
@@ -573,6 +741,12 @@ export class FormService {
     return control instanceof FormControl || control instanceof FormArray ? control : null;
   }
 
+  /**
+   * Collects custom validation errors from a control and or a form array / form group and its descendants.
+   * @param control - the control to inspect
+   * @param path - the control ID path used to identify errors
+   * @returns the collected validation errors
+   */
   private collectErrors(control: AbstractControl, path: string): FormSubmitControlError[] {
     const errors: FormSubmitControlError[] = [];
 
@@ -621,6 +795,11 @@ export class FormService {
 
   // #region Form submission
 
+  /**
+   * Submits the form after updating the validity of the entire control tree.
+   *
+   * @returns the submission result with either validation errors or the form data
+   */
   submit(): FormSubmitResult {
     const form = this.getForm();
     this.updateTreeValueAndValidity(form);
@@ -647,6 +826,11 @@ export class FormService {
     };
   }
 
+  /**
+   * Updates the value and validity of the entire control tree, from the leaves up.
+   *
+   * @param control - the control to update
+   */
   private updateTreeValueAndValidity(control: AbstractControl): void {
     if (control instanceof FormGroup) {
       Object.values(control.controls).forEach((child) => this.updateTreeValueAndValidity(child));
@@ -668,6 +852,11 @@ export class FormService {
     }
   }
 
+  /**
+   * Updates the value and validity of a control while preserving its custom validation errors.
+   *
+   * @param control - the control to update
+   */
   private updateControlValueAndValidity(control: FormControl | FormArray): void {
     const existingErrors = this.readCustomErrors(control.errors);
     control.updateValueAndValidity({
@@ -677,6 +866,12 @@ export class FormService {
     this.restoreCustomErrors(control, existingErrors);
   }
 
+  /**
+   * Restores custom validation errors that were removed during a control update.
+   *
+   * @param control - the control to restore errors on
+   * @param existingErrors - the custom validation errors to restore
+   */
   private restoreCustomErrors(
     control: FormControl | FormArray,
     existingErrors: CustomValidationError[],
@@ -712,6 +907,12 @@ export class FormService {
     return { [FormValidationErrorKey.CustomValidationErrors]: errors };
   }
 
+  /**
+   * Removes empty values (null, undefined, and empty strings) from arrays and plain objects recursively.
+   *
+   * @param value - the value to clean up
+   * @returns the cleaned value, or undefined if the value is empty
+   */
   private cleanupValue(value: unknown): unknown {
     if (this.isEmptyValue(value)) {
       return undefined;

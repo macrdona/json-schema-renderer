@@ -49,6 +49,11 @@ export class SchemaService {
   private readonly ajv = this.createAjv();
   private readonly validators = this.compileValidators();
 
+  /**
+   * Validates the schemas in a form or view definition and caches a frozen copy of the data schema for the instance.
+   * @param instanceId - the identifier of the form or view instance
+   * @param definition - the form or view definition containing the schemas to validate
+   */
   initialize(instanceId: string, definition: FormDefinition | ViewDefinition): void {
     if (this.dataSchemas.has(instanceId)) {
       throw new JsonSchemaRendererCoreError(AlreadyInitializedMessage(instanceId));
@@ -82,6 +87,11 @@ export class SchemaService {
     this.dataSchemas.set(instanceId, this.freezeSchema(structuredClone(definition.jsonSchema)));
   }
 
+  /**
+   * Returns the cached data schema for a form or view instance.
+   * @param instanceId - the identifier of the form or view instance
+   * @returns the data schema for the instance
+   */
   getDataSchema(instanceId: string): JsonSchema {
     const dataSchema = this.dataSchemas.get(instanceId);
     if (dataSchema === undefined) {
@@ -91,6 +101,12 @@ export class SchemaService {
     return dataSchema;
   }
 
+  /**
+   * Returns the schema for a property, resolving references and caching the result for the instance.
+   * @param instanceId - the identifier of the form or view instance
+   * @param propertyId - the identifier of the property
+   * @returns the resolved property schema
+   */
   getPropertySchema(instanceId: string, propertyId: string): JsonSchema {
     if (!this.schemaUtils.isValidIndexedPropertyId(propertyId)) {
       throw new InvalidPropertyIdError(InvalidPropertyIdMessage(propertyId), propertyId);
@@ -110,11 +126,22 @@ export class SchemaService {
     return resolved;
   }
 
+  /**
+   * Clears the cached schemas for a form or view instance.
+   * @param instanceId - the identifier of the form or view instance
+   */
   clear(instanceId: string): void {
     this.dataSchemas.delete(instanceId);
     this.propertySchemas.delete(instanceId);
   }
 
+  /**
+   * Validates element options against their schema, compiling and caching the validator on first use.
+   * @param registryKind - the kind of element registry
+   * @param selector - the element selector
+   * @param optionsSchema - the schema used to validate the options
+   * @param options - the options to validate
+   */
   validateElementOptions(
     registryKind: ElementRegistryKind,
     selector: string,

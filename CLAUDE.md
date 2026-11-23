@@ -61,6 +61,10 @@ npm run format:check
 npm run format:fix
 ```
 
+### JSDocs
+
+- All services and components should have JSDocs on all of their public methods. Reserve JSDocs on private methods for methods of higher complexity that could benefit from some simple description.
+
 ## Abstraction Through Services
 
 All logic lives in services. Components and custom elements stay thin: they read inputs, call services, and render. Consumers never touch the internal services directly; they go through a small set of **public API services** that delegate to the internal ones.
