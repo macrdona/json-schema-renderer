@@ -63,19 +63,18 @@ const EmptyString = '';
 /**
  * This is a per-instance service that manages a form's controls, validation, and submission, by abstracting the underlying form implementation behind a consistent API.
  * 
- * It provides data consitency by parsing data values against each property's schema when creating and updating form controls and form array elements. It is expected consumers
+ * It provides data consistency by parsing data values against each property's schema when creating and updating form controls and form array elements. It is expected consumers
  * provide valid data values that conform to the property's schema definitions as the parse methods will throw exceptions for invalid data.
- * 
- * All validation errors, whether by internal validators or external signal errors, are exposed by the @see getErrors method, which returns all the errors for a form control or
- * all the errors for a form array (including it's children elements) based on the given `propertyId`.
- * 
+ *
+ * All validation errors, whether by internal validators or external errors, are exposed by the {@link getErrors} method, which returns the errors for a form control or
+ * a form array based on the given `controlId`. Errors of form array elements are reported on the element controls and are collected on {@link submit}.
+ *
  * Architecture:
  * This service mainly deals with form controls and form arrays, not form groups. Form groups are used internally to organize controls and arrays. It is expected consumers define
- * components that `bind` to form controls or form arrays (not elements of form arrays). The UI schema does not allow indexed properties to be specified as a `controlId` 
+ * components that `bind` to form controls or form arrays (not elements of form arrays). The UI schema does not allow indexed properties to be specified as a `controlId`
  * (see `src/json-schema-renderer-core/src/lib/domain/meta-schemas/ui-schema.meta.json`), which means by definition, it cannot target individual elements of form arrays.
- * 
- * When a form control element is initialized, it validates the `controlId` is an instance of a form control or form array (via @see hasControl ).
- * 
+ *
+ * When a form control element is initialized, it validates the `controlId` is an instance of a form control or form array (via {@link hasControl}).
  */
 @Injectable()
 export class FormService {
@@ -92,9 +91,12 @@ export class FormService {
   // #region Form details
 
   /**
-   * Checks whether a control identifier refers to a form control or form array.
+   * Checks whether a control identifier refers to a form control or form array. Form groups are not considered controls.
+   *
    * @param controlId - the identifier of the control (also known as the property identifier)
    * @returns whether the control is a form control or form array
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   hasControl(controlId: string): boolean {
     if (!this.schemaUtils.isValidIndexedPropertyId(controlId)) {
@@ -106,8 +108,12 @@ export class FormService {
 
   /**
    * Checks whether a control identifier refers to a form control.
+   *
    * @param controlId - the identifier of the control (also known as the property identifier)
    * @returns whether the control is a form control
+   * @see hasControl
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   isFormControl(controlId: string): boolean {
     if (!this.hasControl(controlId)) {
@@ -118,9 +124,13 @@ export class FormService {
   }
 
   /**
-   * Checks whether a control identifier refers to a form array containing only form controls.
+   * Checks whether a control identifier refers to a form array containing only form controls (i.e. an array of primitive values).
+   *
    * @param controlId - the identifier of the control (also known as the property identifier)
    * @returns whether the control is a form array of controls
+   * @see hasControl
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   isFormArrayOfControls(controlId: string): boolean {
     if (!this.hasControl(controlId)) {
@@ -137,8 +147,12 @@ export class FormService {
 
   /**
    * Gets the value of a control, returning null for disabled controls and an empty array for disabled form arrays.
+   *
    * @param controlId - the identifier of the control (also known as the property identifier)
    * @returns the control value, or null or an empty array if the control is disabled
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {MissingControlError} when the control identifier does not refer to a form control or form array
+   * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   getValue(controlId: string): unknown {
     const control = this.getControl(controlId);
@@ -151,8 +165,12 @@ export class FormService {
 
   /**
    * Gets the value changes of a control.
+   *
    * @param controlId - the identifier of the control (also known as the property identifier)
    * @returns an observable of the control value changes
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {MissingControlError} when the control identifier does not refer to a form control or form array
+   * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   valueChanges(controlId: string): Observable<unknown> {
     return this.getControl(controlId).valueChanges as Observable<unknown>;
@@ -160,25 +178,35 @@ export class FormService {
 
   /**
    * Gets the status changes of a control.
+   *
    * @param controlId - the identifier of the control (also known as the property identifier)
    * @returns an observable of the control status changes
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {MissingControlError} when the control identifier does not refer to a form control or form array
+   * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   statusChanges(controlId: string): Observable<FormControlStatus> {
     return this.getControl(controlId).statusChanges;
   }
 
   /**
-   * Gets the events of a control.
+   * Gets the events of a control (value, status, touched, and pristine changes).
+   *
    * @param controlId - the identifier of the control (also known as the property identifier)
    * @returns an observable of the control events
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {MissingControlError} when the control identifier does not refer to a form control or form array
+   * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   events(controlId: string): Observable<unknown> {
     return this.getControl(controlId).events as Observable<unknown>;
   }
 
   /**
-   * Gets the form submitted events.
+   * Gets the form submitted events, emitted every time {@link submit} is called.
+   *
    * @returns an observable of the form submitted events
+   * @see submit
    */
   formSubmittedEvents(): Observable<FormSubmittedEvent> {
     return this.formSubmittedSubject.asObservable();
@@ -186,8 +214,12 @@ export class FormService {
 
   /**
    * Checks whether a control is invalid.
+   *
    * @param controlId - the identifier of the control (also known as the property identifier)
    * @returns whether the control is invalid
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {MissingControlError} when the control identifier does not refer to a form control or form array
+   * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   isInvalid(controlId: string): boolean {
     return this.getControl(controlId).invalid;
@@ -195,8 +227,12 @@ export class FormService {
 
   /**
    * Checks whether a control is touched.
+   *
    * @param controlId - the identifier of the control (also known as the property identifier)
    * @returns whether the control is touched
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {MissingControlError} when the control identifier does not refer to a form control or form array
+   * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   isTouched(controlId: string): boolean {
     return this.getControl(controlId).touched;
@@ -204,8 +240,12 @@ export class FormService {
 
   /**
    * Checks whether a control is dirty.
+   *
    * @param controlId - the identifier of the control (also known as the property identifier)
    * @returns whether the control is dirty
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {MissingControlError} when the control identifier does not refer to a form control or form array
+   * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   isDirty(controlId: string): boolean {
     return this.getControl(controlId).dirty;
@@ -213,8 +253,12 @@ export class FormService {
 
   /**
    * Checks whether a control is disabled.
+   *
    * @param controlId - the identifier of the control (also known as the property identifier)
    * @returns whether the control is disabled
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {MissingControlError} when the control identifier does not refer to a form control or form array
+   * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   isDisabled(controlId: string): boolean {
     return this.getControl(controlId).disabled;
@@ -222,8 +266,12 @@ export class FormService {
 
   /**
    * Gets the status of a control.
+   *
    * @param controlId - the identifier of the control (also known as the property identifier)
    * @returns the control status
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {MissingControlError} when the control identifier does not refer to a form control or form array
+   * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   getStatus(controlId: string): FormControlStatus {
     return this.getControl(controlId).status;
@@ -271,9 +319,19 @@ export class FormService {
   // #region Form actions
 
   /**
-   * Updates a form control's value after parsing its schema definition.
-   * @param controlId - the identifier of the control
+   * Updates a form control's value after parsing it against the property schema. When the control is an element of a
+   * form array of primitives, the value is parsed against the array items schema.
+   *
+   * @param controlId - the identifier of the control (also known as the property identifier)
    * @param value - the value to parse and set
+   * @see updateArrayValue
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {MissingControlError} when the control identifier does not refer to a form control
+   * @throws {JsonSchemaRendererCoreError} when the form or the schemas have not been initialized
+   * @throws {JsonSchemaParserError} when the value cannot be parsed against the property schema
+   * @throws {JsonSchemaTypeError} when the property schema has a missing or invalid type
+   * @throws {JsonSchemaPropertyError} when an array schema does not declare a single items schema
+   * @throws {JsonSchemaRefResolutionError} when a $ref in the property schema cannot be resolved or is circular
    */
   updateValue(controlId: string, value: unknown): void {
     const rootSchema = this.getRootDataSchema();
@@ -283,8 +341,12 @@ export class FormService {
   }
 
   /**
-   * Clears a form control's value or removes all items from a form array.
-   * @param controlId - the identifier of the control
+   * Clears a form control's value (sets it to null) or removes all items from a form array.
+   *
+   * @param controlId - the identifier of the control (also known as the property identifier)
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {MissingControlError} when the control identifier does not refer to a form control or form array
+   * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   clearValue(controlId: string): void {
     const control = this.getControl(controlId);
@@ -297,64 +359,98 @@ export class FormService {
   }
 
   /**
-   * Disables a form control.
-   * @param controlId - the identifier of the control
-   * @param onlySelf - whether to disable only this control
+   * Disables a form control or form array.
+   *
+   * @param controlId - the identifier of the control (also known as the property identifier)
+   * @param onlySelf - when true, the ancestors' value and validity are not updated
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {MissingControlError} when the control identifier does not refer to a form control or form array
+   * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   disable(controlId: string, onlySelf = false): void {
     this.getControl(controlId).disable({ onlySelf });
   }
 
   /**
-   * Enables a form control.
-   * @param controlId - the identifier of the control
-   * @param onlySelf - whether to enable only this control
+   * Enables a form control or form array.
+   *
+   * @param controlId - the identifier of the control (also known as the property identifier)
+   * @param onlySelf - when true, the ancestors' value and validity are not updated
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {MissingControlError} when the control identifier does not refer to a form control or form array
+   * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   enable(controlId: string, onlySelf = false): void {
     this.getControl(controlId).enable({ onlySelf });
   }
 
   /**
-   * Marks a form control as dirty.
-   * @param controlId - the identifier of the control
-   * @param onlySelf - whether to mark only this control
+   * Marks a form control or form array as dirty.
+   *
+   * @param controlId - the identifier of the control (also known as the property identifier)
+   * @param onlySelf - when true, only this control is marked and its ancestors are left unchanged
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {MissingControlError} when the control identifier does not refer to a form control or form array
+   * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   markAsDirty(controlId: string, onlySelf = false): void {
     this.getControl(controlId).markAsDirty({ onlySelf });
   }
 
   /**
-   * Marks a form control as pristine.
-   * @param controlId - the identifier of the control
-   * @param onlySelf - whether to mark only this control
+   * Marks a form control or form array as pristine.
+   *
+   * @param controlId - the identifier of the control (also known as the property identifier)
+   * @param onlySelf - when true, only this control is marked and its ancestors are left unchanged
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {MissingControlError} when the control identifier does not refer to a form control or form array
+   * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   markAsPristine(controlId: string, onlySelf = false): void {
     this.getControl(controlId).markAsPristine({ onlySelf });
   }
 
   /**
-   * Marks a form control as touched.
-   * @param controlId - the identifier of the control
-   * @param onlySelf - whether to mark only this control
+   * Marks a form control or form array as touched.
+   *
+   * @param controlId - the identifier of the control (also known as the property identifier)
+   * @param onlySelf - when true, only this control is marked and its ancestors are left unchanged
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {MissingControlError} when the control identifier does not refer to a form control or form array
+   * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   markAsTouched(controlId: string, onlySelf = false): void {
     this.getControl(controlId).markAsTouched({ onlySelf });
   }
 
   /**
-   * Marks a form control as untouched.
-   * @param controlId - the identifier of the control
-   * @param onlySelf - whether to mark only this control
+   * Marks a form control or form array as untouched.
+   *
+   * @param controlId - the identifier of the control (also known as the property identifier)
+   * @param onlySelf - when true, only this control is marked and its ancestors are left unchanged
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {MissingControlError} when the control identifier does not refer to a form control or form array
+   * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   markAsUntouched(controlId: string, onlySelf = false): void {
     this.getControl(controlId).markAsUntouched({ onlySelf });
   }
 
   /**
-   * Updates an item in a form array after parsing it against the item schema.
-   * @param controlId - the identifier of the array control
-   * @param index - the index of the item to update
+   * Replaces an item in a form array after parsing it against the array items schema.
+   *
+   * @param controlId - the identifier of the form array (also known as the property identifier)
+   * @param index - the index of the item to replace
    * @param value - the value to parse and set
+   * @see addArrayValue
+   * @see removeArrayValue
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {MissingControlError} when the control identifier does not refer to a form array, or the index is out of range
+   * @throws {JsonSchemaRendererCoreError} when the form or the schemas have not been initialized
+   * @throws {JsonSchemaParserError} when the value cannot be parsed against the property schema
+   * @throws {JsonSchemaTypeError} when the property schema has a missing or invalid type
+   * @throws {JsonSchemaPropertyError} when an array schema does not declare a single items schema
+   * @throws {JsonSchemaRefResolutionError} when a $ref in the property schema cannot be resolved or is circular
    */
   updateArrayValue(controlId: string, index: number, value: unknown): void {
     const rootSchema = this.getRootDataSchema();
@@ -370,9 +466,19 @@ export class FormService {
   }
 
   /**
-   * Adds an item to a form array after parsing it against the item schema.
-   * @param controlId - the identifier of the array control
+   * Appends an item to the end of a form array after parsing it against the array items schema.
+   *
+   * @param controlId - the identifier of the form array (also known as the property identifier)
    * @param value - the value to parse and add
+   * @see updateArrayValue
+   * @see removeArrayValue
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {MissingControlError} when the control identifier does not refer to a form array
+   * @throws {JsonSchemaRendererCoreError} when the form or the schemas have not been initialized
+   * @throws {JsonSchemaParserError} when the value cannot be parsed against the property schema
+   * @throws {JsonSchemaTypeError} when the property schema has a missing or invalid type
+   * @throws {JsonSchemaPropertyError} when an array schema does not declare a single items schema
+   * @throws {JsonSchemaRefResolutionError} when a $ref in the property schema cannot be resolved or is circular
    */
   addArrayValue(controlId: string, value: unknown): void {
     const rootSchema = this.getRootDataSchema();
@@ -388,8 +494,14 @@ export class FormService {
 
   /**
    * Removes an item from a form array.
-   * @param controlId - the identifier of the array control
+   *
+   * @param controlId - the identifier of the form array (also known as the property identifier)
    * @param index - the index of the item to remove
+   * @see addArrayValue
+   * @see updateArrayValue
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {MissingControlError} when the control identifier does not refer to a form array, or the index is out of range
+   * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   removeArrayValue(controlId: string, index: number): void {
     const array = this.getFormArray(controlId);
@@ -432,11 +544,16 @@ export class FormService {
   // #region Form building
 
   /**
-   * Initializes the form from the provided data and the root schema.
+   * Initializes the form from the provided data and the root data schema. Every property in the schema gets a control:
+   * objects become form groups, arrays become form arrays, and all other types become form controls. Missing values are
+   * initialized as null (or an empty array for arrays). Validators are attached when form data validation is enabled.
    *
    * @param data - the initial form data
-   * @throws {JsonSchemaRendererCoreError} if the form has already been initialized
-   * @throws {JsonSchemaParserError} if the data or root schema is not an object
+   * @throws {JsonSchemaRendererCoreError} when the form has already been initialized, or the schemas or system configuration have not been initialized
+   * @throws {JsonSchemaParserError} when the data or root schema is not an object, or a value cannot be parsed against its property schema
+   * @throws {JsonSchemaTypeError} when a property schema has a missing or invalid type, or an array has array or jsonb items
+   * @throws {JsonSchemaPropertyError} when an array schema does not declare a single items schema, or an array of objects contains nested objects or arrays of non-primitive items
+   * @throws {JsonSchemaRefResolutionError} when a $ref in the schema cannot be resolved or is circular
    */
   initialize(data: Record<string, unknown> | null | undefined): void {
     if (this.form !== null) {
@@ -701,17 +818,26 @@ export class FormService {
   // #region Form errors
 
   /**
-   * Returns the custom validation errors for the specified control.
-   * @param controlId - the control identifier
-   * @returns the custom validation errors
+   * Returns the custom validation errors for the specified control, including errors applied by {@link applyExternalErrors}.
+   *
+   * @param controlId - the identifier of the control (also known as the property identifier)
+   * @returns the custom validation errors, or an empty array if the control is valid
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {MissingControlError} when the control identifier does not refer to a form control or form array
+   * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   getErrors(controlId: string): CustomValidationError[] {
     return this.readCustomErrors(this.getControl(controlId).errors);
   }
 
   /**
-   * Applies external validation errors to the form controls identified by their control IDs.
+   * Applies external validation errors (e.g. errors returned by a server) to the form controls identified by their control identifiers.
+   * Indexed control identifiers are supported to target form array elements. Errors with an invalid control identifier, or one that
+   * does not match a form control or form array, are omitted and logged as warnings.
+   *
    * @param errors - the external validation errors to apply to the form controls
+   * @see getErrors
+   * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   applyExternalErrors(errors: readonly ExternalValidationError[]): void {
     const errorsByControl = new Map<FormControl | FormArray, CustomValidationError[]>();
@@ -796,9 +922,12 @@ export class FormService {
   // #region Form submission
 
   /**
-   * Submits the form after updating the validity of the entire control tree.
+   * Submits the form after updating the validity of the entire control tree, and emits a form submitted event.
+   * When the form is valid and form data cleanup is enabled, empty values (null, undefined, and empty strings) are removed from the data.
    *
-   * @returns the submission result with either validation errors or the form data
+   * @returns the submission result with either the validation errors of every invalid control or the form data
+   * @see formSubmittedEvents
+   * @throws {JsonSchemaRendererCoreError} when the form or the system configuration has not been initialized
    */
   submit(): FormSubmitResult {
     const form = this.getForm();

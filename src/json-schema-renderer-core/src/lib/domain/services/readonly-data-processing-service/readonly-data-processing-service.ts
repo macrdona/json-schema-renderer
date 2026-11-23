@@ -14,13 +14,31 @@ const ArrayParseMessage = 'Unable to parse value as array.';
 const InvalidPropertyIdMessage = (propertyId: string): string =>
   `Property id "${propertyId}" is invalid.`;
 
+/**
+ * Base class for services that parse read-only data against a schema once, and expose the parsed values by property identifier.
+ * Implementations decide how property parse errors are handled (e.g. rethrow or log) through {@link handleParseError}.
+ */
 export abstract class ReadonlyDataProcessingService {
   private readonly schemaUtils = inject(SchemaUtils);
 
   private values: Record<string, unknown> = {};
 
+  /**
+   * Handles an error thrown while parsing a property. Properties that fail to parse are omitted from the parsed values.
+   *
+   * @param propertyPath - the property path of the property that failed to parse
+   * @param error - the error thrown while parsing the property
+   */
   protected abstract handleParseError(propertyPath: string, error: unknown): void;
 
+  /**
+   * Gets a copy of the value of a property in the parsed data. Modifying the returned value does not affect the parsed data.
+   *
+   * @param propertyId - the property identifier, without array index segments
+   * @returns a copy of the property value, or undefined if the parsed data does not contain the property
+   * @see hasProperty
+   * @throws {InvalidPropertyIdError} when the property identifier is not a valid property identifier
+   */
   getValue(propertyId: string): unknown {
     if (!this.schemaUtils.isValidPropertyId(propertyId)) {
       throw new InvalidPropertyIdError(InvalidPropertyIdMessage(propertyId), propertyId);
@@ -29,6 +47,14 @@ export abstract class ReadonlyDataProcessingService {
     return value === undefined ? undefined : structuredClone(value);
   }
 
+  /**
+   * Checks whether the parsed data contains a value for the property, including null values.
+   *
+   * @param propertyId - the property identifier, without array index segments
+   * @returns whether the parsed data contains the property
+   * @see getValue
+   * @throws {InvalidPropertyIdError} when the property identifier is not a valid property identifier
+   */
   hasProperty(propertyId: string): boolean {
     if (!this.schemaUtils.isValidPropertyId(propertyId)) {
       throw new InvalidPropertyIdError(InvalidPropertyIdMessage(propertyId), propertyId);
@@ -46,6 +72,16 @@ export abstract class ReadonlyDataProcessingService {
     return true;
   }
 
+  /**
+   * Parses the data against the root schema and stores the result. Keys not declared in the schema are dropped, and properties
+   * that fail to parse are passed to {@link handleParseError}.
+   *
+   * @param rootSchema - the root schema to parse the data against
+   * @param data - the data to parse
+   * @throws {JsonSchemaParserError} when the root schema is not of type object
+   * @throws {JsonSchemaTypeError} when the root schema has a missing or invalid type
+   * @throws {JsonSchemaRefResolutionError} when a $ref in the root schema cannot be resolved or is circular
+   */
   protected parseData(rootSchema: JsonSchema, data: Record<string, unknown>): void {
     const resolved = this.schemaUtils.resolveSchema(rootSchema, rootSchema);
     if (this.schemaUtils.getPropertyType(resolved) !== JsonSchemaType.Object) {
