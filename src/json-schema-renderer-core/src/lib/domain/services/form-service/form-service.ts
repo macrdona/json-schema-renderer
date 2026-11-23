@@ -62,7 +62,7 @@ const EmptyString = '';
 
 /**
  * This is a per-instance service that manages a form's controls, validation, and submission, by abstracting the underlying form implementation behind a consistent API.
- * 
+ *
  * It provides data consistency by parsing data values against each property's schema when creating and updating form controls and form array elements. It is expected consumers
  * provide valid data values that conform to the property's schema definitions as the parse methods will throw exceptions for invalid data.
  *
@@ -753,11 +753,11 @@ export class FormService {
 
     return value;
   }
-  
+
   /**
    * Resolves the validators for a property based on the injected custom validators.
    * The index segments in `propertyId` are stripped before passing it to the custom validators to avoid having stale indexes when array elements are added or removed.
-   * 
+   *
    * @param rootSchema - the root schema as provided in the form or view definition
    * @param schema - the schema definition to create validators for
    * @param propertyId - the property identifier of the property
