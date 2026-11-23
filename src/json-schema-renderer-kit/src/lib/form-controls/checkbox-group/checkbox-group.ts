@@ -17,6 +17,33 @@ const MissingItemsTypeLabel = 'unknown';
 const IncompatibleItemsSchemaTypeMessage = (controlId: string, type: string): string =>
   `Control "${controlId}" array items have schema type "${type}" which is incompatible with [${CompatibleItemSchemaTypes.join(', ')}].`;
 
+/**
+ * Form control that displays a group of checkboxes bound to an array of strings. Checking a choice adds its value to the array,
+ * and unchecking it removes the value.
+ *
+ * Selector: `checkbox-group`
+ * Compatible schema types: array with string items
+ *
+ * Options:
+ * - `choices` (required): the choices of the group, each with a `value` and a translatable `label`, with at least one choice
+ * - `label`: the translatable label of the control. Defaults to the control identifier.
+ * - `helpText`: the translatable help text displayed below the control
+ *
+ * Properties:
+ * - `controlSelector` (public, static): the selector used in the UI schema, `checkbox-group`
+ * - `optionsSchema` (public): the schema used to validate the element options
+ * - `compatibleSchemaTypes` (protected): the schema types the control's property can have: array
+ * - `choices` (protected): a signal of the `choices` option
+ * - `selected` (protected): a signal of the selected choice values
+ *
+ * Methods:
+ * - `validateSchemaTypeCompatibility(controlId)` (protected): also checks that the array items are of type string
+ * - `isSelected(choice)` (protected): checks whether a choice value is selected
+ * - `onChange(choice, event)` (protected): marks the control as dirty and adds or removes the choice value
+ *
+ * Inherited:
+ * - every input, property, and method of {@link AbstractKitSimpleFormControl}
+ */
 @Component({
   selector: 'jsr-checkbox-group',
   imports: [TranslatePipe],

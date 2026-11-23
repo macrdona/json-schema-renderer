@@ -54,6 +54,50 @@ type RowView = {
   cells: readonly ColumnCellView[];
 };
 
+/**
+ * Form control that displays an editable table bound to an array of objects. Each row is an item of the array, and each column
+ * edits a property of the items with an input that matches its schema type (text, number, checkbox, or select).
+ * Cell errors are displayed once a cell is touched, and table errors once the table is touched and no cell is being edited.
+ *
+ * Selector: `editable-table`
+ * Compatible schema types: array with object items of primitive properties
+ *
+ * Options:
+ * - `columns` (required): the columns of the table, each with a `propertyId`, a translatable `label`, and optional `choices`
+ * - `caption`: the translatable caption of the table
+ * - `addRowLabel`: the translatable label of the add row button. Defaults to "Add row".
+ *
+ * A {@link JsonSchemaRendererKitError} is thrown when the items schema or a column definition is not supported.
+ *
+ * Properties:
+ * - `controlSelector` (public, static): the selector used in the UI schema, `editable-table`
+ * - `optionsSchema` (public): the schema used to validate the element options
+ * - `compatibleSchemaTypes` (protected): the schema types the control's property can have: array
+ * - `ActionsLabel`, `RemoveRowLabel`, `EmptyOptionLabel`, `CheckboxColumnWidth`, `EditableTableColumnKind`, `TableColumnAlign`
+ *   (protected): constants used by the template
+ * - `caption` (protected): a signal of the `caption` option
+ * - `addRowLabel` (protected): a signal of the `addRowLabel` option
+ * - `columns` (protected): a signal of the resolved columns
+ * - `columnCount` (protected): a signal of the number of columns, including the actions column
+ * - `rows` (protected): a signal of the array items
+ * - `rowViews` (protected): a signal of the rows to render, with the value and errors of each cell
+ * - `tableErrors` (protected): a signal of the table errors to display
+ * - `isTableInvalid` (protected): a signal of whether table errors are displayed
+ *
+ * Methods:
+ * - `validateSchemaTypeCompatibility(controlId)` (protected): also checks the items schema and the columns
+ * - `onFormSubmit()` (protected): marks the table and every cell as touched
+ * - `addRow()` (protected): appends an empty row
+ * - `removeRow(index)` (protected): removes a row
+ * - `onCellInput(rowIndex, propertyId, kind, event)` (protected): sets or clears the value of a text or number cell
+ * - `onCheckboxChange(rowIndex, propertyId, event)` (protected): sets the value of a checkbox cell
+ * - `onSelectChange(rowIndex, propertyId, event)` (protected): sets or clears the value of a select cell
+ * - `onCellFocus(rowIndex, propertyId)` (protected): marks a cell as untouched and active
+ * - `onCellBlur(rowIndex, propertyId)` (protected): marks a cell as touched and inactive
+ *
+ * Inherited:
+ * - every input, property, and method of {@link AbstractKitFormControl}
+ */
 @Component({
   selector: 'jsr-editable-table',
   imports: [TranslatePipe],

@@ -9,6 +9,22 @@ import { readInteger } from '../../shared';
 
 const DEFAULT_GAP = 3;
 
+/**
+ * Layout element that stacks its child elements vertically.
+ *
+ * Selector: `column-layout`
+ *
+ * Options:
+ * - `gap`: the spacing between child elements, from 0 to 5. Defaults to 3.
+ *
+ * Properties:
+ * - `layoutSelector` (public, static): the selector used in the UI schema, `column-layout`
+ * - `optionsSchema` (public): the schema used to validate the element options
+ * - `gapClass` (protected): a signal of the gap class for the `gap` option
+ *
+ * Inherited:
+ * - every input, property, and method of {@link AbstractCustomLayout}
+ */
 @Component({
   selector: 'jsr-column-layout',
   templateUrl: './column-layout.html',

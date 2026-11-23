@@ -24,6 +24,33 @@ type RowView = {
   cells: readonly CellView[];
 };
 
+/**
+ * View control that displays an array of objects as a table. Each row is an item of the array, and the first column is used as the row header.
+ *
+ * Selector: `read-only-table`
+ * Compatible schema types: array with object items of primitive properties
+ *
+ * Options:
+ * - `columns` (required): the columns of the table, each with a `propertyId`, a translatable `label`, and optional `choices`
+ * - `caption`: the translatable caption of the table
+ *
+ * A {@link JsonSchemaRendererKitError} is thrown when the items schema or a column definition is not supported.
+ *
+ * Properties:
+ * - `controlSelector` (public, static): the selector used in the UI schema, `read-only-table`
+ * - `optionsSchema` (public): the schema used to validate the element options
+ * - `compatibleSchemaTypes` (protected): the schema types the control's property can have: array
+ * - `TableColumnAlign` (protected): constants used by the template
+ * - `caption` (protected): a signal of the `caption` option
+ * - `columns` (protected): a signal of the resolved columns
+ * - `rows` (protected): a signal of the rows to render, with the display value of each cell
+ *
+ * Methods:
+ * - `validateSchemaTypeCompatibility(controlId)` (protected): also checks the items schema and the columns
+ *
+ * Inherited:
+ * - every input, property, and method of {@link AbstractKitViewControl}
+ */
 @Component({
   selector: 'jsr-read-only-table',
   imports: [TranslatePipe],

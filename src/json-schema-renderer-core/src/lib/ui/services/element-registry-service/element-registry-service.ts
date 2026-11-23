@@ -14,6 +14,10 @@ import {
 const UnresolvedComponentMessage = (kind: string, selector: string): string =>
   `Unable to resolve ${kind} component for selector "${selector}".`;
 
+/**
+ * This is an app-wide service that resolves the custom element components registered through the custom element injection tokens
+ * by their selector. The selector maps are built lazily and rebuilt when a selector is not found.
+ */
 @Injectable({ providedIn: 'root' })
 export class ElementRegistryService {
   private readonly injector = inject(Injector);
@@ -23,6 +27,13 @@ export class ElementRegistryService {
   private formControlMap: Map<string, CustomFormControlToken> | null = null;
   private viewControlMap: Map<string, CustomViewControlToken> | null = null;
 
+  /**
+   * Resolves the layout component registered with the given selector through `CUSTOM_LAYOUTS_TOKENS`.
+   *
+   * @param selector - the layout selector as declared in the UI schema
+   * @returns the layout component registered with the selector
+   * @throws {JsonSchemaRendererCoreError} when no layout component is registered with the selector
+   */
   getLayout(selector: string): CustomLayoutToken {
     return this.resolve(
       selector,
@@ -36,6 +47,13 @@ export class ElementRegistryService {
     );
   }
 
+  /**
+   * Resolves the content component registered with the given selector through `CUSTOM_CONTENTS_TOKENS`.
+   *
+   * @param selector - the content selector as declared in the UI schema
+   * @returns the content component registered with the selector
+   * @throws {JsonSchemaRendererCoreError} when no content component is registered with the selector
+   */
   getContent(selector: string): CustomContentToken {
     return this.resolve(
       selector,
@@ -49,6 +67,13 @@ export class ElementRegistryService {
     );
   }
 
+  /**
+   * Resolves the form control component registered with the given selector through `CUSTOM_FORM_CONTROLS_TOKENS`.
+   *
+   * @param selector - the form control selector as declared in the UI schema
+   * @returns the form control component registered with the selector
+   * @throws {JsonSchemaRendererCoreError} when no form control component is registered with the selector
+   */
   getFormControl(selector: string): CustomFormControlToken {
     return this.resolve(
       selector,
@@ -62,6 +87,13 @@ export class ElementRegistryService {
     );
   }
 
+  /**
+   * Resolves the view control component registered with the given selector through `CUSTOM_VIEW_CONTROLS_TOKENS`.
+   *
+   * @param selector - the view control selector as declared in the UI schema
+   * @returns the view control component registered with the selector
+   * @throws {JsonSchemaRendererCoreError} when no view control component is registered with the selector
+   */
   getViewControl(selector: string): CustomViewControlToken {
     return this.resolve(
       selector,
