@@ -8,7 +8,7 @@ import { ElementChangeService } from '../element-change-service/element-change-s
  */
 @Injectable()
 export class ElementChangeApi {
-  private readonly elementChangeService = inject(ElementChangeService);
+  readonly #elementChangeService = inject(ElementChangeService);
 
   /**
    * Gets the element change events emitted every time an element change binding is evaluated.
@@ -17,6 +17,6 @@ export class ElementChangeApi {
    * @returns an observable of the element change events
    */
   changes(): Observable<ElementChangeEvent> {
-    return this.elementChangeService.changes();
+    return this.#elementChangeService.changes();
   }
 }

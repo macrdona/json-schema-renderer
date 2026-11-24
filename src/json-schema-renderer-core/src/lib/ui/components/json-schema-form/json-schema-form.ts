@@ -5,18 +5,18 @@ import {
   effect,
   inject,
   input,
-  OnDestroy,
-  OnInit,
   output,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { InitializationStatus } from '../../constants';
 import {
   ExternalValidationErrors,
   FormDefinition,
   FormSubmitResult,
   RenderType,
   SystemConfiguration,
+  UiSchema,
 } from '../../../domain/models';
 import {
   BindingEvaluationService,
@@ -57,8 +57,6 @@ import { UiElementMap } from '../ui-element-map/ui-element-map';
  *
  * Methods:
  * - `submit()` (public): validates the form and returns its data or validation errors
- * - `ngOnInit()` (public): initializes the form from its inputs
- * - `ngOnDestroy()` (public): clears the cached schemas of the form
  */
 @Component({
   selector: 'json-schema-form',
@@ -87,7 +85,7 @@ import { UiElementMap } from '../ui-element-map/ui-element-map';
     class: 'json-schema-form',
   },
 })
-export class JsonSchemaForm implements OnInit, OnDestroy {
+export class JsonSchemaForm {
   /** The form definition containing the data, UI, view model, and supplemental data schemas. Read once on initialization. */
   readonly formDefinition = input.required<FormDefinition>();
   /** The system configuration of the form. Read once on initialization. */
@@ -101,73 +99,77 @@ export class JsonSchemaForm implements OnInit, OnDestroy {
   /** Emits once every control has been rendered and the view model bindings have started. */
   readonly formReady = output<void>();
 
-  protected readonly isInitialized = signal(false);
+  protected readonly uiSchema = signal<UiSchema | null>(null);
+  readonly #initializationStatus = signal<InitializationStatus | null>(null);
 
-  private readonly systemConfigurationService = inject(SystemConfigurationService);
-  private readonly schemaService = inject(SchemaService);
-  private readonly supplementalDataService = inject(SupplementalDataService);
-  private readonly formService = inject(FormService);
-  private readonly controlReadyService = inject(ControlReadyService);
-  private readonly bindingEvaluationService = inject(BindingEvaluationService);
-  private readonly logger = inject(LoggerService);
-  private readonly destroyRef = inject(DestroyRef);
+  readonly #systemConfigurationService = inject(SystemConfigurationService);
+  readonly #schemaService = inject(SchemaService);
+  readonly #supplementalDataService = inject(SupplementalDataService);
+  readonly #formService = inject(FormService);
+  readonly #controlReadyService = inject(ControlReadyService);
+  readonly #bindingEvaluationService = inject(BindingEvaluationService);
+  readonly #logger = inject(LoggerService);
+  readonly #destroyRef = inject(DestroyRef);
 
   constructor() {
     effect(() => {
       const payload = this.externalErrors();
-      if (!this.isInitialized() || payload === null) {
+      if (this.#initializationStatus() !== InitializationStatus.Completed || payload === null) {
         return;
       }
 
-      this.formService.applyExternalErrors(payload.errors);
+      this.#formService.applyExternalErrors(payload.errors);
     });
   }
 
-  /**
-   * Initializes the form from its inputs. Every validation error stops the form from rendering.
-   *
-   * @throws {JsonSchemaRendererCoreError} when the system configuration is invalid, or the form model bindings are invalid
-   * @throws {SchemaValidationError} when a schema in the form definition does not conform to its meta-schema
-   * @throws {JsonSchemaParserError} when the form data or supplemental data is not an object, or a form data value cannot be parsed against its property schema
-   * @throws {JsonSchemaTypeError} when a property schema has a missing or invalid type
-   * @throws {JsonSchemaPropertyError} when an array schema does not declare a single items schema
-   * @throws {JsonSchemaRefResolutionError} when a $ref in the data schema cannot be resolved or is circular
-   * @throws {InvalidPropertyIdError} when a control identifier or watched field in the view model schema is invalid
-   */
-  ngOnInit(): void {
-    this.systemConfigurationService.initialize(this.systemConfiguration(), RenderType.Form);
-    this.logger.debug('Configuration validated.');
+  protected ngOnInit(): void {
+    if (this.#initializationStatus() !== null) {
+      return;
+    }
 
-    this.schemaService.initialize(
-      this.systemConfigurationService.getInstanceId(),
-      this.formDefinition(),
-    );
-    this.logger.debug('Schemas validated.');
+    this.#initializationStatus.set(InitializationStatus.Started);
 
-    this.supplementalDataService.initialize(
-      this.formDefinition().supplementalDataSchema,
-      this.supplementalData(),
-    );
-    this.logger.debug('Supplemental data parsed.');
+    try {
+      const formDefinition = this.formDefinition();
 
-    this.formService.initialize(this.formData());
-    this.logger.debug('Form data parsed.');
+      this.#systemConfigurationService.initialize(this.systemConfiguration(), RenderType.Form);
+      this.#logger.debug('Configuration validated.');
 
-    this.bindingEvaluationService.register(this.formDefinition().viewModelSchema);
-    this.logger.debug('View model bindings registered.');
+      this.#schemaService.initialize(
+        this.#systemConfigurationService.getInstanceId(),
+        formDefinition,
+      );
+      this.#logger.debug('Schemas validated.');
 
-    this.controlReadyService.initialize(this.formDefinition().uiSchema);
-    this.controlReadyService
-      .whenAllReady()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.bindingEvaluationService.start();
-        this.logger.debug('View model bindings started.');
-        this.formReady.emit();
-      });
+      this.#supplementalDataService.initialize(
+        formDefinition.supplementalDataSchema,
+        this.supplementalData(),
+      );
+      this.#logger.debug('Supplemental data parsed.');
 
-    this.isInitialized.set(true);
-    this.logger.debug('Form initialization completed.');
+      this.#formService.initialize(this.formData());
+      this.#logger.debug('Form data parsed.');
+
+      this.#bindingEvaluationService.register(formDefinition.viewModelSchema);
+      this.#logger.debug('View model bindings registered.');
+
+      this.#controlReadyService.initialize(formDefinition.uiSchema);
+      this.#controlReadyService
+        .whenAllReady()
+        .pipe(takeUntilDestroyed(this.#destroyRef))
+        .subscribe(() => {
+          this.#bindingEvaluationService.start();
+          this.#logger.debug('View model bindings started.');
+          this.formReady.emit();
+        });
+
+      this.uiSchema.set(formDefinition.uiSchema);
+      this.#initializationStatus.set(InitializationStatus.Completed);
+      this.#logger.debug('Form initialization completed.');
+    } catch (error: unknown) {
+      this.#initializationStatus.set(InitializationStatus.Error);
+      throw error;
+    }
   }
 
   /**
@@ -178,13 +180,14 @@ export class JsonSchemaForm implements OnInit, OnDestroy {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   submit(): FormSubmitResult {
-    return this.formService.submit();
+    return this.#formService.submit();
   }
 
-  /**
-   * Clears the cached schemas of the form.
-   */
-  ngOnDestroy(): void {
-    this.schemaService.clear(this.systemConfigurationService.getInstanceId());
+  protected ngOnDestroy(): void {
+    if (this.#initializationStatus() === null) {
+      return;
+    }
+
+    this.#schemaService.clear(this.#systemConfigurationService.getInstanceId());
   }
 }

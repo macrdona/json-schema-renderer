@@ -7,7 +7,7 @@ import { ControlReadyService } from '../control-ready-service/control-ready-serv
  */
 @Injectable()
 export class ControlReadyApi {
-  private readonly controlReadyService = inject(ControlReadyService);
+  readonly #controlReadyService = inject(ControlReadyService);
 
   /**
    * Marks a control as ready. Unknown control identifiers and controls that are already marked ready are ignored.
@@ -15,6 +15,6 @@ export class ControlReadyApi {
    * @param controlId - the identifier of the control declared in the UI schema
    */
   markReady(controlId: string): void {
-    this.controlReadyService.markReady(controlId);
+    this.#controlReadyService.markReady(controlId);
   }
 }

@@ -23,6 +23,7 @@ import {
  * - `viewDataApi` (protected): the {@link ViewDataApi} used to read the view data
  * - `schemaApi` (protected): the {@link SchemaApi} of the current form or view
  * - `controlReadyApi` (protected): the {@link ControlReadyApi} used to mark the control as ready
+ * - `systemConfigurationApi` (protected): the {@link SystemConfigurationApi} of the current form or view
  * - `languageCode` (protected): a signal of the language code from the system configuration, used to resolve translations
  *
  * Methods:
@@ -39,7 +40,7 @@ export abstract class AbstractCustomViewControl implements AfterViewInit {
   protected readonly viewDataApi = inject(ViewDataApi);
   protected readonly schemaApi = inject(SchemaApi);
   protected readonly controlReadyApi = inject(ControlReadyApi);
-  private readonly systemConfigurationApi = inject(SystemConfigurationApi);
+  protected readonly systemConfigurationApi = inject(SystemConfigurationApi);
 
   protected readonly languageCode = computed(() => this.systemConfigurationApi.getLanguageCode());
 

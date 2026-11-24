@@ -1,4 +1,4 @@
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { ChangeDetectionStrategy, Component, NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
@@ -25,9 +25,20 @@ import {
 } from '../../../domain/services';
 import { JsonSchemaForm } from './json-schema-form';
 
+@Component({
+  selector: 'test-json-schema-form',
+  template: '',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class TestJsonSchemaForm extends JsonSchemaForm {
+  override ngOnInit(): void {
+    super.ngOnInit();
+  }
+}
+
 describe('JsonSchemaFormTests', () => {
-  let component: JsonSchemaForm;
-  let fixture: ComponentFixture<JsonSchemaForm>;
+  let component: TestJsonSchemaForm;
+  let fixture: ComponentFixture<TestJsonSchemaForm>;
   let systemConfigurationService: Mocked<SystemConfigurationService>;
   let schemaService: Mocked<SchemaService>;
   let supplementalDataService: Mocked<SupplementalDataService>;
@@ -128,10 +139,10 @@ describe('JsonSchemaFormTests', () => {
     } as unknown as Mocked<LoggerService>;
 
     await TestBed.configureTestingModule({
-      imports: [JsonSchemaForm],
+      imports: [TestJsonSchemaForm],
       schemas: [NO_ERRORS_SCHEMA],
     })
-      .overrideComponent(JsonSchemaForm, {
+      .overrideComponent(TestJsonSchemaForm, {
         set: {
           template: '',
           providers: [
@@ -149,7 +160,7 @@ describe('JsonSchemaFormTests', () => {
       })
       .compileComponents();
 
-    fixture = TestBed.createComponent(JsonSchemaForm);
+    fixture = TestBed.createComponent(TestJsonSchemaForm);
     component = fixture.componentInstance;
   });
 
@@ -233,6 +244,16 @@ describe('JsonSchemaFormTests', () => {
       expect(logger.error).not.toHaveBeenCalled();
     });
 
+    it('should return when the form has already been initialized', () => {
+      initialize();
+
+      component.ngOnInit();
+
+      expect(systemConfigurationService.initialize).toHaveBeenCalledTimes(1);
+      expect(schemaService.initialize).toHaveBeenCalledTimes(1);
+      expect(formService.initialize).toHaveBeenCalledTimes(1);
+    });
+
     it('should start bindings and emit formReady when all controls are ready', () => {
       const ready$ = new Subject<void>();
       controlReadyService.whenAllReady.mockReturnValue(ready$);
@@ -310,6 +331,12 @@ describe('JsonSchemaFormTests', () => {
       fixture.destroy();
 
       expect(schemaService.clear).toHaveBeenCalledWith(instanceId);
+    });
+
+    it('should return when the form has not been initialized', () => {
+      fixture.destroy();
+
+      expect(schemaService.clear).not.toHaveBeenCalled();
     });
   });
 

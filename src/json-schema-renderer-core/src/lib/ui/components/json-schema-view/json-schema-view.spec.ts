@@ -1,4 +1,4 @@
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { ChangeDetectionStrategy, Component, NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
@@ -23,9 +23,20 @@ import {
 } from '../../../domain/services';
 import { JsonSchemaView } from './json-schema-view';
 
+@Component({
+  selector: 'test-json-schema-view',
+  template: '',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class TestJsonSchemaView extends JsonSchemaView {
+  override ngOnInit(): void {
+    super.ngOnInit();
+  }
+}
+
 describe('JsonSchemaViewTests', () => {
-  let component: JsonSchemaView;
-  let fixture: ComponentFixture<JsonSchemaView>;
+  let component: TestJsonSchemaView;
+  let fixture: ComponentFixture<TestJsonSchemaView>;
   let systemConfigurationService: Mocked<SystemConfigurationService>;
   let schemaService: Mocked<SchemaService>;
   let supplementalDataService: Mocked<SupplementalDataService>;
@@ -114,10 +125,10 @@ describe('JsonSchemaViewTests', () => {
     } as unknown as Mocked<LoggerService>;
 
     await TestBed.configureTestingModule({
-      imports: [JsonSchemaView],
+      imports: [TestJsonSchemaView],
       schemas: [NO_ERRORS_SCHEMA],
     })
-      .overrideComponent(JsonSchemaView, {
+      .overrideComponent(TestJsonSchemaView, {
         set: {
           template: '',
           providers: [
@@ -135,7 +146,7 @@ describe('JsonSchemaViewTests', () => {
       })
       .compileComponents();
 
-    fixture = TestBed.createComponent(JsonSchemaView);
+    fixture = TestBed.createComponent(TestJsonSchemaView);
     component = fixture.componentInstance;
   });
 
@@ -219,6 +230,16 @@ describe('JsonSchemaViewTests', () => {
       expect(logger.error).not.toHaveBeenCalled();
     });
 
+    it('should return when the view has already been initialized', () => {
+      initialize();
+
+      component.ngOnInit();
+
+      expect(systemConfigurationService.initialize).toHaveBeenCalledTimes(1);
+      expect(schemaService.initialize).toHaveBeenCalledTimes(1);
+      expect(viewDataService.initialize).toHaveBeenCalledTimes(1);
+    });
+
     it('should start bindings and emit viewReady when all controls are ready', () => {
       const ready$ = new Subject<void>();
       controlReadyService.whenAllReady.mockReturnValue(ready$);
@@ -267,6 +288,12 @@ describe('JsonSchemaViewTests', () => {
       fixture.destroy();
 
       expect(schemaService.clear).toHaveBeenCalledWith(instanceId);
+    });
+
+    it('should return when the view has not been initialized', () => {
+      fixture.destroy();
+
+      expect(schemaService.clear).not.toHaveBeenCalled();
     });
   });
 });

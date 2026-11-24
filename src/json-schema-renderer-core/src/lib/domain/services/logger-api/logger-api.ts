@@ -7,7 +7,7 @@ import { LoggerService } from '../logger-service/logger-service';
  */
 @Injectable()
 export class LoggerApi {
-  private readonly loggerService = inject(LoggerService);
+  readonly #loggerService = inject(LoggerService);
 
   /**
    * Logs an error message. Error messages are always written.
@@ -17,7 +17,7 @@ export class LoggerApi {
    * @throws {JsonSchemaRendererCoreError} when the system configuration has not been initialized
    */
   error(message: string, correlationId?: string): void {
-    this.loggerService.error(message, correlationId);
+    this.#loggerService.error(message, correlationId);
   }
 
   /**
@@ -28,7 +28,7 @@ export class LoggerApi {
    * @throws {JsonSchemaRendererCoreError} when the system configuration has not been initialized
    */
   warn(message: string, correlationId?: string): void {
-    this.loggerService.warn(message, correlationId);
+    this.#loggerService.warn(message, correlationId);
   }
 
   /**
@@ -39,7 +39,7 @@ export class LoggerApi {
    * @throws {JsonSchemaRendererCoreError} when the system configuration has not been initialized
    */
   debug(message: string, correlationId?: string): void {
-    this.loggerService.debug(message, correlationId);
+    this.#loggerService.debug(message, correlationId);
   }
 
   /**
@@ -50,6 +50,6 @@ export class LoggerApi {
    * @throws {JsonSchemaRendererCoreError} when the system configuration has not been initialized
    */
   trace(message: string, correlationId?: string): void {
-    this.loggerService.trace(message, correlationId);
+    this.#loggerService.trace(message, correlationId);
   }
 }

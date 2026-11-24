@@ -52,6 +52,7 @@ const ControlEventHandledMessage = (controlId: string, eventType: FormControlEve
  * - `formDataApi` (protected): the {@link FormDataApi} used to read and update the form data
  * - `controlReadyApi` (protected): the {@link ControlReadyApi} used to mark the control as ready
  * - `schemaApi` (protected): the {@link SchemaApi} of the current form or view
+ * - `systemConfigurationApi` (protected): the {@link SystemConfigurationApi} of the current form or view
  * - `logger` (protected): the {@link LoggerApi} used to log messages
  * - `destroyRef` (protected): the `DestroyRef` of the component, used to clean up subscriptions
  * - `languageCode` (protected): a signal of the language code from the system configuration, used to resolve translations
@@ -76,7 +77,7 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
   protected readonly formDataApi = inject(FormDataApi);
   protected readonly controlReadyApi = inject(ControlReadyApi);
   protected readonly schemaApi = inject(SchemaApi);
-  private readonly systemConfigurationApi = inject(SystemConfigurationApi);
+  protected readonly systemConfigurationApi = inject(SystemConfigurationApi);
   protected readonly logger = inject(LoggerApi);
   protected readonly destroyRef = inject(DestroyRef);
 
@@ -85,12 +86,12 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
   protected readonly controlValue = signal<unknown>(undefined);
   protected readonly controlSynced = signal(0);
 
-  private readonly controlEventsSubject = new Subject<FormControlEvent>();
+  readonly #controlEventsSubject = new Subject<FormControlEvent>();
   protected readonly controlEvents$: Observable<FormControlEvent> =
-    this.controlEventsSubject.asObservable();
+    this.#controlEventsSubject.asObservable();
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.controlEventsSubject.complete());
+    this.destroyRef.onDestroy(() => this.#controlEventsSubject.complete());
 
     effect(() => {
       const element = this.uiElement();
@@ -115,12 +116,12 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
         return;
       }
 
-      this.syncControlValue();
-      this.syncControlErrors();
-      this.onControlUpdate();
+      this.#syncControlValue();
+      this.#syncControlErrors();
+      this.#onControlUpdate();
 
       const subscription = this.formDataApi.events(controlId).subscribe((event) => {
-        this.onControlEvent(event);
+        this.#onControlEvent(event);
       });
       onCleanup(() => subscription.unsubscribe());
     });
@@ -136,27 +137,27 @@ export abstract class AbstractCustomFormControl implements AfterViewInit {
     this.controlReadyApi.markReady(this.uiElement().controlId);
   }
 
-  private onControlEvent(event: FormControlEvent): void {
+  #onControlEvent(event: FormControlEvent): void {
     if (event.type === FormControlEventType.ValueChange) {
-      this.syncControlValue();
+      this.#syncControlValue();
     }
 
-    this.syncControlErrors();
-    this.onControlUpdate();
-    this.controlEventsSubject.next(event);
+    this.#syncControlErrors();
+    this.#onControlUpdate();
+    this.#controlEventsSubject.next(event);
     this.logger.debug(ControlEventHandledMessage(this.uiElement().controlId, event.type));
   }
 
-  private onControlUpdate(): void {
+  #onControlUpdate(): void {
     this.controlSynced.update((count) => count + 1);
   }
 
-  private syncControlValue(): void {
+  #syncControlValue(): void {
     const controlId = this.uiElement().controlId;
     this.controlValue.set(this.formDataApi.getValue(controlId));
   }
 
-  private syncControlErrors(): void {
+  #syncControlErrors(): void {
     this.controlErrors.set(this.formDataApi.getErrors(this.uiElement().controlId));
   }
 }
