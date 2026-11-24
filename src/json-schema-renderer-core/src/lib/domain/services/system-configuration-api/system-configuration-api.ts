@@ -7,7 +7,7 @@ import { SystemConfigurationService } from '../system-configuration-service/syst
  */
 @Injectable()
 export class SystemConfigurationApi {
-  private readonly systemConfigurationService = inject(SystemConfigurationService);
+  readonly #systemConfigurationService = inject(SystemConfigurationService);
 
   /**
    * Gets the language code used to resolve translations (e.g. "en" or "en-US").
@@ -16,7 +16,7 @@ export class SystemConfigurationApi {
    * @throws {JsonSchemaRendererCoreError} when the system configuration has not been initialized
    */
   getLanguageCode(): string {
-    return this.systemConfigurationService.getLanguageCode();
+    return this.#systemConfigurationService.getLanguageCode();
   }
 
   /**
@@ -26,6 +26,6 @@ export class SystemConfigurationApi {
    * @throws {JsonSchemaRendererCoreError} when the system configuration has not been initialized
    */
   getLogLevel(): LogLevel {
-    return this.systemConfigurationService.getLogLevel();
+    return this.#systemConfigurationService.getLogLevel();
   }
 }

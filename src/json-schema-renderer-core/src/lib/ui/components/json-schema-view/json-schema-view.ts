@@ -4,13 +4,18 @@ import {
   DestroyRef,
   inject,
   input,
-  OnDestroy,
-  OnInit,
   output,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RenderType, SystemConfiguration, ViewDefinition } from '../../../domain/models';
+import { InitializationStatus } from '../../constants';
+import {
+  JsonSchemaRendererCoreError,
+  RenderType,
+  SystemConfiguration,
+  UiSchema,
+  ViewDefinition,
+} from '../../../domain/models';
 import {
   BindingEvaluationService,
   ConditionEvaluationService,
@@ -30,6 +35,9 @@ import {
 } from '../../../domain/services';
 import { UiElementMap } from '../ui-element-map/ui-element-map';
 
+const UninitializedMessage = 'View has not been initialized.';
+const AlreadyInitializedMessage = 'View has already been initialized.';
+
 /**
  * Renders a read-only view from a view definition. Each instance owns its own services, so multiple views on one page never share state.
  *
@@ -45,10 +53,6 @@ import { UiElementMap } from '../ui-element-map/ui-element-map';
  *
  * Outputs:
  * - `viewReady`: emits once every control has been rendered and the view model bindings have started
- *
- * Methods:
- * - `ngOnInit()` (public): initializes the view from its inputs
- * - `ngOnDestroy()` (public): clears the cached schemas of the view
  */
 @Component({
   selector: 'json-schema-view',
@@ -76,7 +80,7 @@ import { UiElementMap } from '../ui-element-map/ui-element-map';
     class: 'json-schema-view',
   },
 })
-export class JsonSchemaView implements OnInit, OnDestroy {
+export class JsonSchemaView {
   /** The view definition containing the data, UI, view model, and supplemental data schemas. Read once on initialization. */
   readonly viewDefinition = input.required<ViewDefinition>();
   /** The system configuration of the view. Read once on initialization. */
@@ -88,68 +92,73 @@ export class JsonSchemaView implements OnInit, OnDestroy {
   /** Emits once every control has been rendered and the view model bindings have started. */
   readonly viewReady = output<void>();
 
-  protected readonly isInitialized = signal(false);
+  protected readonly uiSchema = signal<UiSchema | null>(null);
+  readonly #initializationStatus = signal<InitializationStatus | null>(null);
 
-  private readonly systemConfigurationService = inject(SystemConfigurationService);
-  private readonly schemaService = inject(SchemaService);
-  private readonly supplementalDataService = inject(SupplementalDataService);
-  private readonly viewDataService = inject(ViewDataService);
-  private readonly controlReadyService = inject(ControlReadyService);
-  private readonly bindingEvaluationService = inject(BindingEvaluationService);
-  private readonly logger = inject(LoggerService);
-  private readonly destroyRef = inject(DestroyRef);
+  readonly #systemConfigurationService = inject(SystemConfigurationService);
+  readonly #schemaService = inject(SchemaService);
+  readonly #supplementalDataService = inject(SupplementalDataService);
+  readonly #viewDataService = inject(ViewDataService);
+  readonly #controlReadyService = inject(ControlReadyService);
+  readonly #bindingEvaluationService = inject(BindingEvaluationService);
+  readonly #logger = inject(LoggerService);
+  readonly #destroyRef = inject(DestroyRef);
 
-  /**
-   * Initializes the view from its inputs. Every validation error stops the view from rendering.
-   *
-   * @throws {JsonSchemaRendererCoreError} when the system configuration is invalid, or the view model bindings are invalid
-   * @throws {SchemaValidationError} when a schema in the view definition does not conform to its meta-schema
-   * @throws {JsonSchemaParserError} when the view data or supplemental data is not an object, or a view data value cannot be parsed against its property schema
-   * @throws {JsonSchemaTypeError} when a property schema has a missing or invalid type
-   * @throws {JsonSchemaPropertyError} when an array schema does not declare a single items schema
-   * @throws {JsonSchemaRefResolutionError} when a $ref in the data schema cannot be resolved or is circular
-   * @throws {InvalidPropertyIdError} when a control identifier or watched field in the view model schema is invalid
-   */
-  ngOnInit(): void {
-    this.systemConfigurationService.initialize(this.systemConfiguration(), RenderType.View);
-    this.logger.debug('Configuration validated.');
+  protected ngOnInit(): void {
+    if (this.#initializationStatus() !== null) {
+      throw new JsonSchemaRendererCoreError(AlreadyInitializedMessage);
+    }
 
-    this.schemaService.initialize(
-      this.systemConfigurationService.getInstanceId(),
-      this.viewDefinition(),
-    );
-    this.logger.debug('Schemas validated.');
+    this.#initializationStatus.set(InitializationStatus.Started);
 
-    this.supplementalDataService.initialize(
-      this.viewDefinition().supplementalDataSchema,
-      this.supplementalData(),
-    );
-    this.logger.debug('Supplemental data parsed.');
+    try {
+      const viewDefinition = this.viewDefinition();
 
-    this.viewDataService.initialize(this.viewData());
-    this.logger.debug('View data parsed.');
+      this.#systemConfigurationService.initialize(this.systemConfiguration(), RenderType.View);
+      this.#logger.debug('Configuration validated.');
 
-    this.bindingEvaluationService.register(this.viewDefinition().viewModelSchema);
-    this.logger.debug('View model bindings registered.');
+      this.#schemaService.initialize(
+        this.#systemConfigurationService.getInstanceId(),
+        viewDefinition,
+      );
+      this.#logger.debug('Schemas validated.');
 
-    this.controlReadyService.initialize(this.viewDefinition().uiSchema);
-    this.controlReadyService
-      .whenAllReady()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.bindingEvaluationService.start();
-        this.logger.debug('View model bindings started.');
-        this.viewReady.emit();
-      });
+      this.#supplementalDataService.initialize(
+        viewDefinition.supplementalDataSchema,
+        this.supplementalData(),
+      );
+      this.#logger.debug('Supplemental data parsed.');
 
-    this.isInitialized.set(true);
-    this.logger.debug('View initialization completed.');
+      this.#viewDataService.initialize(this.viewData());
+      this.#logger.debug('View data parsed.');
+
+      this.#bindingEvaluationService.register(viewDefinition.viewModelSchema);
+      this.#logger.debug('View model bindings registered.');
+
+      this.#controlReadyService.initialize(viewDefinition.uiSchema);
+      this.#controlReadyService
+        .whenAllReady()
+        .pipe(takeUntilDestroyed(this.#destroyRef))
+        .subscribe(() => {
+          this.#bindingEvaluationService.start();
+          this.#logger.debug('View model bindings started.');
+          this.viewReady.emit();
+        });
+
+      this.uiSchema.set(viewDefinition.uiSchema);
+      this.#initializationStatus.set(InitializationStatus.Completed);
+      this.#logger.debug('View initialization completed.');
+    } catch (error: unknown) {
+      this.#initializationStatus.set(InitializationStatus.Error);
+      throw error;
+    }
   }
 
-  /**
-   * Clears the cached schemas of the view.
-   */
-  ngOnDestroy(): void {
-    this.schemaService.clear(this.systemConfigurationService.getInstanceId());
+  protected ngOnDestroy(): void {
+    if (this.#initializationStatus() === null) {
+      throw new JsonSchemaRendererCoreError(UninitializedMessage);
+    }
+
+    this.#schemaService.clear(this.#systemConfigurationService.getInstanceId());
   }
 }

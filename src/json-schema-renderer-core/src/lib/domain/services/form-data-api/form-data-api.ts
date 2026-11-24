@@ -21,7 +21,7 @@ import { FormService } from '../form-service/form-service';
  */
 @Injectable()
 export class FormDataApi {
-  private readonly formService = inject(FormService);
+  readonly #formService = inject(FormService);
 
   /**
    * Checks whether a control identifier refers to a form control or form array.
@@ -32,7 +32,7 @@ export class FormDataApi {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   hasControl(controlId: string): boolean {
-    return this.formService.hasControl(controlId);
+    return this.#formService.hasControl(controlId);
   }
 
   /**
@@ -45,7 +45,7 @@ export class FormDataApi {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   isFormControl(controlId: string): boolean {
-    return this.formService.isFormControl(controlId);
+    return this.#formService.isFormControl(controlId);
   }
 
   /**
@@ -58,7 +58,7 @@ export class FormDataApi {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   isFormArrayOfControls(controlId: string): boolean {
-    return this.formService.isFormArrayOfControls(controlId);
+    return this.#formService.isFormArrayOfControls(controlId);
   }
 
   /**
@@ -71,7 +71,7 @@ export class FormDataApi {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   getValue(controlId: string): unknown {
-    return this.formService.getValue(controlId);
+    return this.#formService.getValue(controlId);
   }
 
   /**
@@ -84,7 +84,7 @@ export class FormDataApi {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   getErrors(controlId: string): CustomValidationError[] {
-    return this.formService.getErrors(controlId);
+    return this.#formService.getErrors(controlId);
   }
 
   /**
@@ -98,8 +98,8 @@ export class FormDataApi {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   events(controlId: string): Observable<FormControlEvent> {
-    return merge(this.formService.events(controlId), this.formService.formSubmittedEvents()).pipe(
-      map((event) => this.toFormControlEvent(event)),
+    return merge(this.#formService.events(controlId), this.#formService.formSubmittedEvents()).pipe(
+      map((event) => this.#toFormControlEvent(event)),
       filter((event): event is FormControlEvent => event !== null),
     );
   }
@@ -119,7 +119,7 @@ export class FormDataApi {
    * @throws {JsonSchemaRefResolutionError} when a $ref in the property schema cannot be resolved or is circular
    */
   updateValue(controlId: string, value: unknown): void {
-    this.formService.updateValue(controlId, value);
+    this.#formService.updateValue(controlId, value);
   }
 
   /**
@@ -131,7 +131,7 @@ export class FormDataApi {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   clearValue(controlId: string): void {
-    this.formService.clearValue(controlId);
+    this.#formService.clearValue(controlId);
   }
 
   /**
@@ -144,7 +144,7 @@ export class FormDataApi {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   disable(controlId: string, onlySelf = false): void {
-    this.formService.disable(controlId, onlySelf);
+    this.#formService.disable(controlId, onlySelf);
   }
 
   /**
@@ -157,7 +157,7 @@ export class FormDataApi {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   enable(controlId: string, onlySelf = false): void {
-    this.formService.enable(controlId, onlySelf);
+    this.#formService.enable(controlId, onlySelf);
   }
 
   /**
@@ -170,7 +170,7 @@ export class FormDataApi {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   markAsDirty(controlId: string, onlySelf = false): void {
-    this.formService.markAsDirty(controlId, onlySelf);
+    this.#formService.markAsDirty(controlId, onlySelf);
   }
 
   /**
@@ -183,7 +183,7 @@ export class FormDataApi {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   markAsPristine(controlId: string, onlySelf = false): void {
-    this.formService.markAsPristine(controlId, onlySelf);
+    this.#formService.markAsPristine(controlId, onlySelf);
   }
 
   /**
@@ -196,7 +196,7 @@ export class FormDataApi {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   markAsTouched(controlId: string, onlySelf = false): void {
-    this.formService.markAsTouched(controlId, onlySelf);
+    this.#formService.markAsTouched(controlId, onlySelf);
   }
 
   /**
@@ -209,7 +209,7 @@ export class FormDataApi {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   markAsUntouched(controlId: string, onlySelf = false): void {
-    this.formService.markAsUntouched(controlId, onlySelf);
+    this.#formService.markAsUntouched(controlId, onlySelf);
   }
 
   /**
@@ -222,7 +222,7 @@ export class FormDataApi {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   isInvalid(controlId: string): boolean {
-    return this.formService.isInvalid(controlId);
+    return this.#formService.isInvalid(controlId);
   }
 
   /**
@@ -235,7 +235,7 @@ export class FormDataApi {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   isTouched(controlId: string): boolean {
-    return this.formService.isTouched(controlId);
+    return this.#formService.isTouched(controlId);
   }
 
   /**
@@ -248,7 +248,7 @@ export class FormDataApi {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   isDirty(controlId: string): boolean {
-    return this.formService.isDirty(controlId);
+    return this.#formService.isDirty(controlId);
   }
 
   /**
@@ -261,7 +261,7 @@ export class FormDataApi {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   isDisabled(controlId: string): boolean {
-    return this.formService.isDisabled(controlId);
+    return this.#formService.isDisabled(controlId);
   }
 
   /**
@@ -274,7 +274,7 @@ export class FormDataApi {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   getStatus(controlId: string): FormControlStatus {
-    return this.formService.getStatus(controlId);
+    return this.#formService.getStatus(controlId);
   }
 
   /**
@@ -294,7 +294,7 @@ export class FormDataApi {
    * @throws {JsonSchemaRefResolutionError} when a $ref in the property schema cannot be resolved or is circular
    */
   updateArrayValue(controlId: string, index: number, value: unknown): void {
-    this.formService.updateArrayValue(controlId, index, value);
+    this.#formService.updateArrayValue(controlId, index, value);
   }
 
   /**
@@ -313,7 +313,7 @@ export class FormDataApi {
    * @throws {JsonSchemaRefResolutionError} when a $ref in the property schema cannot be resolved or is circular
    */
   addArrayValue(controlId: string, value: unknown): void {
-    this.formService.addArrayValue(controlId, value);
+    this.#formService.addArrayValue(controlId, value);
   }
 
   /**
@@ -328,10 +328,10 @@ export class FormDataApi {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   removeArrayValue(controlId: string, index: number): void {
-    this.formService.removeArrayValue(controlId, index);
+    this.#formService.removeArrayValue(controlId, index);
   }
 
-  private toFormControlEvent(event: unknown): FormControlEvent | null {
+  #toFormControlEvent(event: unknown): FormControlEvent | null {
     if (event instanceof ValueChangeEvent) {
       return { type: FormControlEventType.ValueChange, value: event.value };
     }

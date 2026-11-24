@@ -6,7 +6,7 @@ import { ViewDataService } from '../view-data-service/view-data-service';
  */
 @Injectable()
 export class ViewDataApi {
-  private readonly viewDataService = inject(ViewDataService);
+  readonly #viewDataService = inject(ViewDataService);
 
   /**
    * Checks whether the view data contains a value for the property, including null values.
@@ -16,7 +16,7 @@ export class ViewDataApi {
    * @throws {InvalidPropertyIdError} when the property identifier is not a valid property identifier
    */
   hasProperty(propertyId: string): boolean {
-    return this.viewDataService.hasProperty(propertyId);
+    return this.#viewDataService.hasProperty(propertyId);
   }
 
   /**
@@ -27,6 +27,6 @@ export class ViewDataApi {
    * @throws {InvalidPropertyIdError} when the property identifier is not a valid property identifier
    */
   getValue(propertyId: string): unknown {
-    return this.viewDataService.getValue(propertyId);
+    return this.#viewDataService.getValue(propertyId);
   }
 }

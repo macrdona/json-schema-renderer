@@ -1,3 +1,3 @@
-@if (isInitialized()) {
-  <ui-element-map [uiElement]="viewDefinition().uiSchema" />
+@if (uiSchema(); as schema) {
+  <ui-element-map [uiElement]="schema" />
 }

@@ -9,8 +9,8 @@ import { SystemConfigurationService } from '../system-configuration-service/syst
  */
 @Injectable()
 export class SchemaApi {
-  private readonly schemaService = inject(SchemaService);
-  private readonly systemConfigurationService = inject(SystemConfigurationService);
+  readonly #schemaService = inject(SchemaService);
+  readonly #systemConfigurationService = inject(SystemConfigurationService);
 
   /**
    * Gets the data schema (the `jsonSchema`) of the current form or view. The returned schema is frozen and cannot be modified.
@@ -19,7 +19,7 @@ export class SchemaApi {
    * @throws {JsonSchemaRendererCoreError} when the schemas have not been initialized
    */
   getDataSchema(): JsonSchema {
-    return this.schemaService.getDataSchema(this.systemConfigurationService.getInstanceId());
+    return this.#schemaService.getDataSchema(this.#systemConfigurationService.getInstanceId());
   }
 
   /**
@@ -36,8 +36,8 @@ export class SchemaApi {
    * @throws {JsonSchemaPropertyError} when an array schema along the property path does not declare a single items schema
    */
   getPropertySchema(propertyId: string): JsonSchema {
-    return this.schemaService.getPropertySchema(
-      this.systemConfigurationService.getInstanceId(),
+    return this.#schemaService.getPropertySchema(
+      this.#systemConfigurationService.getInstanceId(),
       propertyId,
     );
   }
@@ -58,6 +58,6 @@ export class SchemaApi {
     optionsSchema: JsonSchema,
     options: unknown,
   ): void {
-    this.schemaService.validateElementOptions(registryKind, selector, optionsSchema, options);
+    this.#schemaService.validateElementOptions(registryKind, selector, optionsSchema, options);
   }
 }

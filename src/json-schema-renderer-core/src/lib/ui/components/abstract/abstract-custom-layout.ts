@@ -17,6 +17,7 @@ import { SchemaApi, SystemConfigurationApi } from '../../../domain/services';
  * Properties:
  * - `optionsSchema` (public, abstract): the schema used to validate the options of the layout element
  * - `schemaApi` (protected): the {@link SchemaApi} of the current form or view
+ * - `systemConfigurationApi` (protected): the {@link SystemConfigurationApi} of the current form or view
  * - `languageCode` (protected): a signal of the language code from the system configuration, used to resolve translations
  */
 @Directive()
@@ -28,14 +29,14 @@ export abstract class AbstractCustomLayout {
   abstract readonly optionsSchema: JsonSchema;
 
   protected readonly schemaApi = inject(SchemaApi);
-  private readonly systemConfigurationApi = inject(SystemConfigurationApi);
+  protected readonly systemConfigurationApi = inject(SystemConfigurationApi);
 
   protected readonly languageCode = computed(() => this.systemConfigurationApi.getLanguageCode());
 
   constructor() {
     effect(() => {
       const element = this.uiElement();
-      if (!this.hasOptions(element.options)) {
+      if (!this.#hasOptions(element.options)) {
         return;
       }
 
@@ -48,7 +49,7 @@ export abstract class AbstractCustomLayout {
     });
   }
 
-  private hasOptions(
+  #hasOptions(
     options: Record<string, unknown> | null | undefined,
   ): options is Record<string, unknown> {
     return options != null && Object.keys(options).length > 0;

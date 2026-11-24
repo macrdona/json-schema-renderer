@@ -16,6 +16,7 @@ import { SchemaApi, SystemConfigurationApi } from '../../../domain/services';
  * Properties:
  * - `optionsSchema` (public, abstract): the schema used to validate the options of the content element
  * - `schemaApi` (protected): the {@link SchemaApi} of the current form or view
+ * - `systemConfigurationApi` (protected): the {@link SystemConfigurationApi} of the current form or view
  * - `languageCode` (protected): a signal of the language code from the system configuration, used to resolve translations
  */
 @Directive()
@@ -27,7 +28,7 @@ export abstract class AbstractCustomContent {
   abstract readonly optionsSchema: JsonSchema;
 
   protected readonly schemaApi = inject(SchemaApi);
-  private readonly systemConfigurationApi = inject(SystemConfigurationApi);
+  protected readonly systemConfigurationApi = inject(SystemConfigurationApi);
 
   protected readonly languageCode = computed(() => this.systemConfigurationApi.getLanguageCode());
 

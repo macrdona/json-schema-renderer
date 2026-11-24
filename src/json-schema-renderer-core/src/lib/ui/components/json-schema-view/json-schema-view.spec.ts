@@ -1,10 +1,11 @@
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { ChangeDetectionStrategy, Component, NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
 import { LogLevel } from '../../../domain/constants';
 import {
   ElementType,
+  JsonSchemaRendererCoreError,
   JsonSchemaType,
   RenderType,
   SystemConfiguration,
@@ -23,9 +24,36 @@ import {
 } from '../../../domain/services';
 import { JsonSchemaView } from './json-schema-view';
 
+@Component({
+  selector: 'test-json-schema-view',
+  template: '',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class TestJsonSchemaView extends JsonSchemaView {
+  override ngOnInit(): void {
+    super.ngOnInit();
+  }
+}
+
+function expectThrownError<T extends Error>(
+  act: () => unknown,
+  errorType: abstract new (...args: never[]) => T,
+  expected: Partial<T>,
+): void {
+  let thrown: unknown;
+  try {
+    act();
+  } catch (error) {
+    thrown = error;
+  }
+
+  expect(thrown).toBeInstanceOf(errorType);
+  expect(thrown).toMatchObject(expected);
+}
+
 describe('JsonSchemaViewTests', () => {
-  let component: JsonSchemaView;
-  let fixture: ComponentFixture<JsonSchemaView>;
+  let component: TestJsonSchemaView;
+  let fixture: ComponentFixture<TestJsonSchemaView>;
   let systemConfigurationService: Mocked<SystemConfigurationService>;
   let schemaService: Mocked<SchemaService>;
   let supplementalDataService: Mocked<SupplementalDataService>;
@@ -114,10 +142,10 @@ describe('JsonSchemaViewTests', () => {
     } as unknown as Mocked<LoggerService>;
 
     await TestBed.configureTestingModule({
-      imports: [JsonSchemaView],
+      imports: [TestJsonSchemaView],
       schemas: [NO_ERRORS_SCHEMA],
     })
-      .overrideComponent(JsonSchemaView, {
+      .overrideComponent(TestJsonSchemaView, {
         set: {
           template: '',
           providers: [
@@ -135,7 +163,7 @@ describe('JsonSchemaViewTests', () => {
       })
       .compileComponents();
 
-    fixture = TestBed.createComponent(JsonSchemaView);
+    fixture = TestBed.createComponent(TestJsonSchemaView);
     component = fixture.componentInstance;
   });
 
@@ -219,6 +247,14 @@ describe('JsonSchemaViewTests', () => {
       expect(logger.error).not.toHaveBeenCalled();
     });
 
+    it('should throw when the view has already been initialized', () => {
+      initialize();
+
+      expectThrownError(() => component.ngOnInit(), JsonSchemaRendererCoreError, {
+        message: '[json-schema-renderer] View has already been initialized.',
+      });
+    });
+
     it('should start bindings and emit viewReady when all controls are ready', () => {
       const ready$ = new Subject<void>();
       controlReadyService.whenAllReady.mockReturnValue(ready$);
@@ -267,6 +303,12 @@ describe('JsonSchemaViewTests', () => {
       fixture.destroy();
 
       expect(schemaService.clear).toHaveBeenCalledWith(instanceId);
+    });
+
+    it('should throw when the view has not been initialized', () => {
+      expectThrownError(() => fixture.destroy(), JsonSchemaRendererCoreError, {
+        message: '[json-schema-renderer] View has not been initialized.',
+      });
     });
   });
 });
