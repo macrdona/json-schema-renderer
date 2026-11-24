@@ -8,7 +8,6 @@ import {
   ElementType,
   FormDefinition,
   FormSubmitResult,
-  JsonSchemaRendererCoreError,
   JsonSchemaType,
   RenderType,
   SystemConfiguration,
@@ -35,22 +34,6 @@ class TestJsonSchemaForm extends JsonSchemaForm {
   override ngOnInit(): void {
     super.ngOnInit();
   }
-}
-
-function expectThrownError<T extends Error>(
-  act: () => unknown,
-  errorType: abstract new (...args: never[]) => T,
-  expected: Partial<T>,
-): void {
-  let thrown: unknown;
-  try {
-    act();
-  } catch (error) {
-    thrown = error;
-  }
-
-  expect(thrown).toBeInstanceOf(errorType);
-  expect(thrown).toMatchObject(expected);
 }
 
 describe('JsonSchemaFormTests', () => {
@@ -261,12 +244,14 @@ describe('JsonSchemaFormTests', () => {
       expect(logger.error).not.toHaveBeenCalled();
     });
 
-    it('should throw when the form has already been initialized', () => {
+    it('should return when the form has already been initialized', () => {
       initialize();
 
-      expectThrownError(() => component.ngOnInit(), JsonSchemaRendererCoreError, {
-        message: '[json-schema-renderer] Form has already been initialized.',
-      });
+      component.ngOnInit();
+
+      expect(systemConfigurationService.initialize).toHaveBeenCalledTimes(1);
+      expect(schemaService.initialize).toHaveBeenCalledTimes(1);
+      expect(formService.initialize).toHaveBeenCalledTimes(1);
     });
 
     it('should start bindings and emit formReady when all controls are ready', () => {
@@ -348,10 +333,10 @@ describe('JsonSchemaFormTests', () => {
       expect(schemaService.clear).toHaveBeenCalledWith(instanceId);
     });
 
-    it('should throw when the form has not been initialized', () => {
-      expectThrownError(() => fixture.destroy(), JsonSchemaRendererCoreError, {
-        message: '[json-schema-renderer] Form has not been initialized.',
-      });
+    it('should return when the form has not been initialized', () => {
+      fixture.destroy();
+
+      expect(schemaService.clear).not.toHaveBeenCalled();
     });
   });
 

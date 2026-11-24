@@ -9,13 +9,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { InitializationStatus } from '../../constants';
-import {
-  JsonSchemaRendererCoreError,
-  RenderType,
-  SystemConfiguration,
-  UiSchema,
-  ViewDefinition,
-} from '../../../domain/models';
+import { RenderType, SystemConfiguration, UiSchema, ViewDefinition } from '../../../domain/models';
 import {
   BindingEvaluationService,
   ConditionEvaluationService,
@@ -34,9 +28,6 @@ import {
   ViewDataService,
 } from '../../../domain/services';
 import { UiElementMap } from '../ui-element-map/ui-element-map';
-
-const UninitializedMessage = 'View has not been initialized.';
-const AlreadyInitializedMessage = 'View has already been initialized.';
 
 /**
  * Renders a read-only view from a view definition. Each instance owns its own services, so multiple views on one page never share state.
@@ -106,7 +97,7 @@ export class JsonSchemaView {
 
   protected ngOnInit(): void {
     if (this.#initializationStatus() !== null) {
-      throw new JsonSchemaRendererCoreError(AlreadyInitializedMessage);
+      return;
     }
 
     this.#initializationStatus.set(InitializationStatus.Started);
@@ -156,7 +147,7 @@ export class JsonSchemaView {
 
   protected ngOnDestroy(): void {
     if (this.#initializationStatus() === null) {
-      throw new JsonSchemaRendererCoreError(UninitializedMessage);
+      return;
     }
 
     this.#schemaService.clear(this.#systemConfigurationService.getInstanceId());

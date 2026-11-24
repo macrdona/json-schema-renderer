@@ -14,7 +14,6 @@ import {
   ExternalValidationErrors,
   FormDefinition,
   FormSubmitResult,
-  JsonSchemaRendererCoreError,
   RenderType,
   SystemConfiguration,
   UiSchema,
@@ -38,9 +37,6 @@ import {
   SystemConfigurationService,
 } from '../../../domain/services';
 import { UiElementMap } from '../ui-element-map/ui-element-map';
-
-const UninitializedMessage = 'Form has not been initialized.';
-const AlreadyInitializedMessage = 'Form has already been initialized.';
 
 /**
  * Renders a form from a form definition. Each instance owns its own services, so multiple forms on one page never share state.
@@ -128,7 +124,7 @@ export class JsonSchemaForm {
 
   protected ngOnInit(): void {
     if (this.#initializationStatus() !== null) {
-      throw new JsonSchemaRendererCoreError(AlreadyInitializedMessage);
+      return;
     }
 
     this.#initializationStatus.set(InitializationStatus.Started);
@@ -189,7 +185,7 @@ export class JsonSchemaForm {
 
   protected ngOnDestroy(): void {
     if (this.#initializationStatus() === null) {
-      throw new JsonSchemaRendererCoreError(UninitializedMessage);
+      return;
     }
 
     this.#schemaService.clear(this.#systemConfigurationService.getInstanceId());

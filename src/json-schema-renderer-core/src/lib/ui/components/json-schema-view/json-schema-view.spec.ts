@@ -5,7 +5,6 @@ import { type Mocked, vi } from 'vitest';
 import { LogLevel } from '../../../domain/constants';
 import {
   ElementType,
-  JsonSchemaRendererCoreError,
   JsonSchemaType,
   RenderType,
   SystemConfiguration,
@@ -33,22 +32,6 @@ class TestJsonSchemaView extends JsonSchemaView {
   override ngOnInit(): void {
     super.ngOnInit();
   }
-}
-
-function expectThrownError<T extends Error>(
-  act: () => unknown,
-  errorType: abstract new (...args: never[]) => T,
-  expected: Partial<T>,
-): void {
-  let thrown: unknown;
-  try {
-    act();
-  } catch (error) {
-    thrown = error;
-  }
-
-  expect(thrown).toBeInstanceOf(errorType);
-  expect(thrown).toMatchObject(expected);
 }
 
 describe('JsonSchemaViewTests', () => {
@@ -247,12 +230,14 @@ describe('JsonSchemaViewTests', () => {
       expect(logger.error).not.toHaveBeenCalled();
     });
 
-    it('should throw when the view has already been initialized', () => {
+    it('should return when the view has already been initialized', () => {
       initialize();
 
-      expectThrownError(() => component.ngOnInit(), JsonSchemaRendererCoreError, {
-        message: '[json-schema-renderer] View has already been initialized.',
-      });
+      component.ngOnInit();
+
+      expect(systemConfigurationService.initialize).toHaveBeenCalledTimes(1);
+      expect(schemaService.initialize).toHaveBeenCalledTimes(1);
+      expect(viewDataService.initialize).toHaveBeenCalledTimes(1);
     });
 
     it('should start bindings and emit viewReady when all controls are ready', () => {
@@ -305,10 +290,10 @@ describe('JsonSchemaViewTests', () => {
       expect(schemaService.clear).toHaveBeenCalledWith(instanceId);
     });
 
-    it('should throw when the view has not been initialized', () => {
-      expectThrownError(() => fixture.destroy(), JsonSchemaRendererCoreError, {
-        message: '[json-schema-renderer] View has not been initialized.',
-      });
+    it('should return when the view has not been initialized', () => {
+      fixture.destroy();
+
+      expect(schemaService.clear).not.toHaveBeenCalled();
     });
   });
 });
