@@ -12,11 +12,28 @@ const PrimitiveFormControlWarning = (controlId: string): string =>
 const PrimitiveFormArrayWarning = (controlId: string): string =>
   `Unable to setValue on "${controlId}" because it is not a form array of form controls.`;
 
+/**
+ * This is a per-instance service that executes the control actions of view model bindings (clear, disable, enable, set, and copy values)
+ * on the form controls.
+ */
 @Injectable()
 export class ControlActionService {
   private readonly formService = inject(FormService);
   private readonly logger = inject(LoggerService);
 
+  /**
+   * Executes the control action of a binding on a form control. The setValue and copyValue actions only support primitive values for
+   * form controls and arrays of primitive values for form arrays of controls; unsupported values are omitted and logged as warnings.
+   *
+   * @param controlId - the identifier of the control the action is executed on
+   * @param binding - the control action binding to execute
+   * @param correlationId - the identifier used to correlate the log messages of the binding execution
+   * @throws {JsonSchemaRendererCoreError} when the action is not supported, a setValue action has no payload value, a copyValue action
+   * has no payload control identifier, or the form has not been initialized
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {MissingControlError} when the control identifier does not refer to a form control or form array of the expected kind
+   * @throws {JsonSchemaParserError} when a value cannot be parsed against the property schema
+   */
   execute(controlId: string, binding: ControlActionBinding, correlationId: string): void {
     switch (binding.action) {
       case ControlAction.ClearValue:

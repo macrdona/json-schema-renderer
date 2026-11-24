@@ -60,6 +60,12 @@ const BindingExecutionErrorMessage = (
 const AlreadyRegisteredMessage = 'View model bindings have already been registered.';
 const AlreadyStartedMessage = 'View model bindings have already been started.';
 
+/**
+ * This is a per-instance service that registers the view model bindings and executes them when their trigger fires.
+ *
+ * Bindings with an onInit or always trigger are executed once when the bindings are started. Bindings with an onChange or always trigger
+ * are executed every time one of their watched fields changes. Views do not support control action bindings or onChange triggers.
+ */
 @Injectable()
 export class BindingEvaluationService {
   private readonly conditionEvaluationService = inject(ConditionEvaluationService);
@@ -77,6 +83,16 @@ export class BindingEvaluationService {
   private registered = false;
   private started = false;
 
+  /**
+   * Registers the bindings of the view model schema. Bindings for controls that do not exist are omitted and logged as warnings, and
+   * bindings that are not supported in a view are omitted and logged as debug messages.
+   *
+   * @param schema - the view model schema as provided in the form or view definition
+   * @see start
+   * @throws {JsonSchemaRendererCoreError} when the bindings have already been registered, the system configuration has not been initialized,
+   * a control action binding watches its own control, or a watched field is not a control in the form
+   * @throws {InvalidPropertyIdError} when a control identifier or watched field is invalid
+   */
   register(schema: ViewModelSchema | undefined): void {
     if (this.registered) {
       throw new JsonSchemaRendererCoreError(AlreadyRegisteredMessage);
@@ -124,6 +140,13 @@ export class BindingEvaluationService {
     }
   }
 
+  /**
+   * Starts watching the value changes of the watched fields, and executes the initial bindings. Errors thrown while executing a binding
+   * are logged and do not stop other bindings from executing.
+   *
+   * @see register
+   * @throws {JsonSchemaRendererCoreError} when the bindings have already been started, or the system configuration has not been initialized
+   */
   start(): void {
     if (this.started) {
       throw new JsonSchemaRendererCoreError(AlreadyStartedMessage);

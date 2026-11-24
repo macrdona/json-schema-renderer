@@ -65,6 +65,45 @@ type FieldCardFieldView = {
   spanClass: string;
 };
 
+/**
+ * View control that displays the properties of an object as labeled fields in a card. Empty values are displayed as "Not provided".
+ *
+ * Selector: `read-only-card`
+ * Compatible schema types: object
+ *
+ * Options:
+ * - `fields` (required): the fields of the card, each with a `propertyId`, a translatable `label`, and optional `monospace`, `multiline`,
+ *   and `span` settings
+ * - `title`: the title of the card
+ * - `layout`: one of columns or rows. Defaults to columns.
+ * - `columns`: the number of columns of the columns layout, from 1 to 4. Defaults to 3.
+ * - `actionLabel`: the label of the action link displayed in the card header
+ * - `actionHref`: the URL of the action link. Defaults to "#".
+ *
+ * A {@link JsonSchemaRendererKitError} is thrown when a field does not match a property of the object schema.
+ *
+ * Properties:
+ * - `controlSelector` (public, static): the selector used in the UI schema, `read-only-card`
+ * - `optionsSchema` (public): the schema used to validate the element options
+ * - `compatibleSchemaTypes` (protected): the schema types the control's property can have: object
+ * - `title` (protected): a signal of the `title` option
+ * - `layout` (protected): a signal of the `layout` option
+ * - `columnCount` (protected): a signal of the `columns` option
+ * - `mediumColumnCount` (protected): a signal of the number of columns on medium screens (at most 2)
+ * - `actionLabel` (protected): a signal of the `actionLabel` option
+ * - `actionHref` (protected): a signal of the `actionHref` option
+ * - `hasHeader` (protected): a signal of whether the card has a title or an action
+ * - `layoutClass` (protected): a signal of the class for the layout
+ * - `useColumns` (protected): a signal of whether the columns layout is used
+ * - `cardFields` (protected): a signal of the resolved fields
+ * - `fields` (protected): a signal of the fields to render, with their display values
+ *
+ * Methods:
+ * - `validateSchemaTypeCompatibility(controlId)` (protected): also checks the fields against the object schema
+ *
+ * Inherited:
+ * - every input, property, and method of {@link AbstractKitViewControl}
+ */
 @Component({
   selector: 'jsr-read-only-card',
   imports: [TranslatePipe],

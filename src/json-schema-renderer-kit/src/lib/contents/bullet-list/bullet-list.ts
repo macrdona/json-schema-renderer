@@ -12,6 +12,22 @@ const ItemsOption = 'items';
 const EMPTY_ITEMS: readonly Translatable[] = [];
 const MIN_ITEMS = 1;
 
+/**
+ * Content element that displays an unordered list of items.
+ *
+ * Selector: `bullet-list`
+ *
+ * Options:
+ * - `items` (required): the translatable items of the list, with at least one item
+ *
+ * Properties:
+ * - `contentSelector` (public, static): the selector used in the UI schema, `bullet-list`
+ * - `optionsSchema` (public): the schema used to validate the element options
+ * - `items` (protected): a signal of the `items` option
+ *
+ * Inherited:
+ * - every input, property, and method of {@link AbstractCustomContent}
+ */
 @Component({
   selector: 'jsr-bullet-list',
   imports: [TranslatePipe],

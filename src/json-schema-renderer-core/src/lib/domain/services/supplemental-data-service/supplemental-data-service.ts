@@ -15,11 +15,26 @@ const EmptyPropertyId = '';
 const ParseWarningMessage = (propertyPath: string): string =>
   `Unable to parse supplemental data at property path "${propertyPath}".`;
 
+/**
+ * This is a per-instance service that parses and stores the supplemental data of a form or view. Supplemental data is read-only
+ * data that is not rendered, but can be referenced by view model conditions. Values that fail to parse against their property schema
+ * are omitted and logged as warnings.
+ */
 @Injectable()
 export class SupplementalDataService extends ReadonlyDataProcessingService {
   private readonly logger = inject(LoggerService);
   private initialized = false;
 
+  /**
+   * Parses the supplemental data against the supplemental data schema. Nothing is parsed when no data is provided.
+   *
+   * @param schema - the supplemental data schema as provided in the form or view definition
+   * @param data - the supplemental data
+   * @throws {JsonSchemaRendererCoreError} when the supplemental data has already been initialized, or data is provided without a schema
+   * @throws {JsonSchemaParserError} when the data or the root of the schema is not an object
+   * @throws {JsonSchemaTypeError} when the root of the schema has a missing or invalid type
+   * @throws {JsonSchemaRefResolutionError} when a $ref at the root of the schema cannot be resolved or is circular
+   */
   initialize(
     schema: JsonSchema | undefined,
     data: Record<string, unknown> | null | undefined,

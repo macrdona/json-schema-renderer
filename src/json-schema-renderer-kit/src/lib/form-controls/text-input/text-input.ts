@@ -7,6 +7,34 @@ import { TEXT_INPUT_TYPES, TextInputType } from './text-input-type';
 const EmptyString = '';
 const TypeOption = 'type';
 
+/**
+ * Form control that displays a text input bound to a string, number, or integer property. Clearing the input clears the value,
+ * and number inputs only update the value when the input holds a valid number.
+ *
+ * Selector: `text-input`
+ * Compatible schema types: string, number, integer
+ *
+ * Options:
+ * - `label`: the translatable label of the control. Defaults to the control identifier.
+ * - `helpText`: the translatable help text displayed below the control
+ * - `placeholder`: the translatable placeholder of the input
+ * - `type`: one of text, number, email, tel, or url. Defaults to text.
+ *
+ * Properties:
+ * - `controlSelector` (public, static): the selector used in the UI schema, `text-input`
+ * - `optionsSchema` (public): the schema used to validate the element options
+ * - `compatibleSchemaTypes` (protected): the schema types the control's property can have: string, number, integer
+ * - `placeholder` (protected): a signal of the `placeholder` option
+ * - `inputType` (protected): a signal of the `type` option
+ * - `isNumberInput` (protected): a signal of whether the input type is number
+ * - `displayValue` (protected): a signal of the control value as a string
+ *
+ * Methods:
+ * - `onInput(event)` (protected): marks the control as dirty and sets or clears its value
+ *
+ * Inherited:
+ * - every input, property, and method of {@link AbstractKitSimpleFormControl}
+ */
 @Component({
   selector: 'jsr-text-input',
   imports: [TranslatePipe],

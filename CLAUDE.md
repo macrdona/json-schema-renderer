@@ -61,6 +61,25 @@ npm run format:check
 npm run format:fix
 ```
 
+### JSDocs
+
+All services and components, in the `json-schema-renderer-core` and `json-schema-renderer-kit` libraries, should have JSDocs on all of their public methods. Reserve JSDocs on private methods for methods of higher complexity that could benefit from some simple description.
+
+Every JSDoc block should follow this pattern:
+```xml
+/**
+  * {Simple description of what the function is doing. Use @link to reference other relevant functions as needed in the description. Do not reference classes or functions the consumer 
+  * is unable to access}
+  *
+  * 
+  * @param - {for every param in the function with a description of the parameter as applicable}
+  * @returns - {applicable if the function has a return type}
+  * @see - {to reference other relevant classes or functions as needed. Do not reference classes or functions the consumer 
+  * is unable to access}
+  * @throws - {every exception thrown inside the function or a function that is called within the current function, with a brief description of what causes the exception to occur}
+  */
+```
+
 ## Abstraction Through Services
 
 All logic lives in services. Components and custom elements stay thin: they read inputs, call services, and render. Consumers never touch the internal services directly; they go through a small set of **public API services** that delegate to the internal ones.
@@ -82,6 +101,8 @@ Internal-only operations are **not** surfaced on the API, so consumers cannot pu
 - **Stateless or app-wide services** use `@Injectable({ providedIn: 'root' })`.
 
 ## File Structure
+
+> This is the file structure for the `json-schema-renderer-core` library.
 
 ```
 lib/

@@ -40,10 +40,25 @@ const MissingPropertySchemaMessage = (propertyId: string): string =>
 const ObjectParseMessage = 'Unable to parse value as object.';
 const JsonbParseMessage = 'Unable to parse value as jsonb.';
 
+/**
+ * This service standardizes how the library traverses JSON schemas and parses values according to their schema types. It provides an implementation both the library and consumers
+ * can agree on when interpreting schemas and parsing values.
+ */
 @Injectable({ providedIn: 'root' })
 export class SchemaUtils {
   // #region Schema traversal
 
+  /**
+   * Resolves a local $ref by traversing the schema's definitions. It expects the reference to use the #/definitions/ prefix.
+   * Nested definitions are supported (e.g. #/definitions/address/definitions/street).
+   *
+   * @param schema - the root schema as provided in the form or view definition
+   * @param ref - the local $ref to resolve
+   * @param propertyId - the property identifier of the property schema that started the reference resolution
+   * @returns the schema referenced by the $ref
+   * @see resolveSchema
+   * @throws {JsonSchemaRefResolutionError} when the $ref is not a local definition reference, is malformed, or points to a definition that does not exist
+   */
   resolveRef(schema: JsonSchema, ref: string, propertyId = EmptyPropertyId): JsonSchema {
     if (!ref.startsWith(LOCAL_REF_PREFIX)) {
       throw new JsonSchemaRefResolutionError(UnsupportedRefMessage(ref), propertyId, ref);
@@ -74,6 +89,16 @@ export class SchemaUtils {
     return current;
   }
 
+  /**
+   * Resolves all $ref references in a property schema, including chained references, using {@link resolveRef}.
+   * It throws an error if a circular reference is detected. A schema without a $ref is returned as is.
+   *
+   * @param rootSchema - the root schema as provided in the form or view definition
+   * @param schema - a property schema that may contain a $ref to resolve
+   * @param propertyId - the property identifier of the property schema
+   * @returns the schema with all $ref references resolved
+   * @throws {JsonSchemaRefResolutionError} when a circular $ref is detected, or a $ref in the chain cannot be resolved
+   */
   resolveSchema(
     rootSchema: JsonSchema,
     schema: JsonSchema,
@@ -98,6 +123,15 @@ export class SchemaUtils {
     return current;
   }
 
+  /**
+   * Returns the property type, excluding null from union types (e.g. ["string", "null"] returns "string").
+   * It throws an error if the type is missing, null, or contains multiple non-null types.
+   *
+   * @param schema - the property schema
+   * @param propertyId - the property identifier of the property schema
+   * @returns the non-null property type
+   * @throws {JsonSchemaTypeError} when the type is missing, is null, or does not resolve to a single non-null type
+   */
   getPropertyType(schema: JsonSchema, propertyId = EmptyPropertyId): JsonSchemaType {
     const type = schema.type;
 
@@ -121,6 +155,12 @@ export class SchemaUtils {
     return type;
   }
 
+  /**
+   * Removes array index segments from a property identifier (e.g. "items.0.name" returns "items.name").
+   *
+   * @param propertyId - the property identifier
+   * @returns the property identifier without array index segments
+   */
   stripIndexSegments(propertyId: string): string {
     return propertyId
       .split(PropertyPathSeparator)
@@ -128,6 +168,17 @@ export class SchemaUtils {
       .join(PropertyPathSeparator);
   }
 
+  /**
+   * Resolves the items schema of an array property using {@link resolveSchema}.
+   * It throws an error if the items schema is missing or is an array (tuple validation is not supported).
+   *
+   * @param rootSchema - the root schema as provided in the form or view definition
+   * @param schema - the array property schema
+   * @param propertyId - the property identifier of the array schema
+   * @returns the resolved items schema
+   * @throws {JsonSchemaPropertyError} when the items schema is missing or is an array of schemas
+   * @throws {JsonSchemaRefResolutionError} when a $ref in the items schema cannot be resolved or is circular
+   */
   resolveItemsSchema(
     rootSchema: JsonSchema,
     schema: JsonSchema,
@@ -141,6 +192,23 @@ export class SchemaUtils {
     return this.resolveSchema(rootSchema, items, propertyId);
   }
 
+  /**
+   * Resolves the schema of a property identified by its property path, including any $ref references.
+   * It throws an error if the property identifier is invalid or a property schema is missing.
+   *
+   * Array index segments in the property path are ignored when traversing array items (see {@link stripIndexSegments}).
+   * When a segment traverses a schema of type 'array', its items schema is expected to be of type 'object'.
+   * For example, "items.0.name" resolves to the "name" property of the array items schema.
+   *
+   * @param rootSchema - the root schema as provided in the form or view definition
+   * @param propertyId - the property identifier of the property schema
+   * @returns the schema definition of the last segment in the property path
+   * @see resolveParentPropertySchema
+   * @throws {InvalidPropertyIdError} when the property identifier contains an empty segment, or a segment does not match a property in the schema
+   * @throws {JsonSchemaRefResolutionError} when a $ref along the property path cannot be resolved or is circular
+   * @throws {JsonSchemaTypeError} when a schema along the property path has a missing or invalid type
+   * @throws {JsonSchemaPropertyError} when an array schema along the property path does not declare a single items schema
+   */
   resolvePropertySchema(rootSchema: JsonSchema, propertyId: string): JsonSchema {
     const segments = this.stripIndexSegments(propertyId).split(PropertyPathSeparator);
     let current = rootSchema;
@@ -166,6 +234,21 @@ export class SchemaUtils {
     return this.resolveSchema(rootSchema, current, propertyId);
   }
 
+  /**
+   * Resolves the schema of the parent property identified by its property path, including any $ref references.
+   * Array index segments in the property path are ignored when traversing array items. When the parent is an array,
+   * its items schema is returned. When the property is at the root level, the root schema is returned.
+   * For example, "items.0.name" resolves to the items schema of the "items" array.
+   *
+   * @param rootSchema - the root schema as provided in the form or view definition
+   * @param propertyId - the property identifier of the property schema
+   * @returns the resolved parent property schema
+   * @see resolvePropertySchema
+   * @throws {InvalidPropertyIdError} when the property identifier contains an empty segment, or a parent segment does not match a property in the schema
+   * @throws {JsonSchemaRefResolutionError} when a $ref along the property path cannot be resolved or is circular
+   * @throws {JsonSchemaTypeError} when a schema along the property path has a missing or invalid type
+   * @throws {JsonSchemaPropertyError} when an array schema along the property path does not declare a single items schema
+   */
   resolveParentPropertySchema(rootSchema: JsonSchema, propertyId: string): JsonSchema {
     const segments = this.stripIndexSegments(propertyId).split(PropertyPathSeparator);
     if (segments.some((segment) => segment.length === 0)) {
@@ -197,6 +280,22 @@ export class SchemaUtils {
 
   // #region Value parsing
 
+  /**
+   * Parses a value according to its schema definition. Values are coerced where it is safe to do so
+   * (e.g. "42" to 42 for numbers, "true" to true for booleans, and numbers or booleans to strings).
+   * Arrays are parsed element by element and must contain primitive items. Objects are parsed key by key,
+   * and keys not declared in the schema are dropped.
+   *
+   * @param rootSchema - the root schema as provided in the form or view definition
+   * @param schema - the property schema to parse the value against
+   * @param value - the value to parse
+   * @param propertyId - the property identifier of the property schema
+   * @returns the parsed value
+   * @throws {JsonSchemaParserError} when the value cannot be parsed as the schema type, null is given for a non-nullable schema, or the schema type is not supported
+   * @throws {JsonSchemaTypeError} when the schema type is missing or invalid, or an array schema has object or jsonb items
+   * @throws {JsonSchemaPropertyError} when an array schema does not declare a single items schema
+   * @throws {JsonSchemaRefResolutionError} when a $ref in the schema cannot be resolved or is circular
+   */
   parseValue(
     rootSchema: JsonSchema,
     schema: JsonSchema,
@@ -316,6 +415,15 @@ export class SchemaUtils {
     throw new JsonSchemaParserError(BooleanParseMessage, propertyId, JsonSchemaType.Boolean);
   }
 
+  /**
+   * Parses every element in the array value according to the provided schema.
+   *
+   * @param rootSchema - the root schema as provided in the form or view definition
+   * @param schema - the array property schema to parse the value against
+   * @param value - the value to parse
+   * @param propertyId - the property identifier of the property schema
+   * @returns the parsed array
+   */
   private parseArray(
     rootSchema: JsonSchema,
     schema: JsonSchema,
@@ -342,6 +450,15 @@ export class SchemaUtils {
     );
   }
 
+  /**
+   * Parses every key of the object value according to the provided schema.
+   *
+   * @param rootSchema - the root schema as provided in the form or view definition
+   * @param schema - the object property schema to parse the value against
+   * @param value - the value to parse
+   * @param propertyId - the property identifier of the property schema
+   * @returns the parsed object
+   */
   private parseObject(
     rootSchema: JsonSchema,
     schema: JsonSchema,
@@ -389,10 +506,24 @@ export class SchemaUtils {
 
   // #region Input validation
 
+  /**
+   * Checks whether a property identifier is a valid property path without index segments (e.g. "address.street").
+   *
+   * @param propertyId - the property identifier
+   * @returns whether the property identifier is valid
+   * @see isValidIndexedPropertyId
+   */
   isValidPropertyId(propertyId: string): boolean {
     return PropertyIdPattern.test(propertyId);
   }
 
+  /**
+   * Checks whether a property identifier is a valid property path that may contain index segments (e.g. "items.0.name").
+   *
+   * @param propertyId - the property identifier
+   * @returns whether the indexed property identifier is valid
+   * @see isValidPropertyId
+   */
   isValidIndexedPropertyId(propertyId: string): boolean {
     return IndexedPropertyIdPattern.test(propertyId);
   }

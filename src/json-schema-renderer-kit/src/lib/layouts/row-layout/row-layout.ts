@@ -9,6 +9,22 @@ import { readInteger } from '../../shared';
 
 const DEFAULT_GUTTER = 3;
 
+/**
+ * Layout element that places its child elements side by side in a responsive row.
+ *
+ * Selector: `row-layout`
+ *
+ * Options:
+ * - `gutter`: the spacing between child elements, from 0 to 5. Defaults to 3.
+ *
+ * Properties:
+ * - `layoutSelector` (public, static): the selector used in the UI schema, `row-layout`
+ * - `optionsSchema` (public): the schema used to validate the element options
+ * - `gutterClass` (protected): a signal of the gutter class for the `gutter` option
+ *
+ * Inherited:
+ * - every input, property, and method of {@link AbstractCustomLayout}
+ */
 @Component({
   selector: 'jsr-row-layout',
   templateUrl: './row-layout.html',
