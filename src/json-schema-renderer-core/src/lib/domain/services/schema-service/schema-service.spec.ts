@@ -6,8 +6,10 @@ import {
   FormDefinition,
   InvalidPropertyIdError,
   JsonSchema,
+  JsonSchemaRefResolutionError,
   JsonSchemaRendererCoreError,
   JsonSchemaType,
+  JsonSchemaTypeError,
   SchemaValidationError,
 } from '../../models';
 
@@ -34,7 +36,7 @@ describe('SchemaServiceTests', () => {
   const instanceId = 'instance-1';
 
   const validDefinition: FormDefinition = {
-    jsonSchema: {
+    formDataSchema: {
       type: JsonSchemaType.Object,
       properties: {
         firstName: { type: JsonSchemaType.String },
@@ -65,13 +67,13 @@ describe('SchemaServiceTests', () => {
     it('should accept a valid form definition', () => {
       service.initialize(instanceId, validDefinition);
 
-      expect(service.getDataSchema(instanceId)).toEqual(validDefinition.jsonSchema);
+      expect(service.getDataSchema(instanceId)).toEqual(validDefinition.formDataSchema);
     });
 
     it('should accept boolean subschemas such as additionalProperties false', () => {
       service.initialize(instanceId, {
         ...validDefinition,
-        jsonSchema: {
+        formDataSchema: {
           type: JsonSchemaType.Object,
           additionalProperties: false,
           properties: {
@@ -90,7 +92,7 @@ describe('SchemaServiceTests', () => {
     });
 
     it('should store an owned copy of the data schema per instance id', () => {
-      const jsonSchema = {
+      const formDataSchema = {
         type: JsonSchemaType.Object,
         properties: {
           firstName: { type: JsonSchemaType.String as string },
@@ -98,10 +100,10 @@ describe('SchemaServiceTests', () => {
       };
       service.initialize(instanceId, {
         ...validDefinition,
-        jsonSchema: jsonSchema as FormDefinition['jsonSchema'],
+        formDataSchema: formDataSchema as FormDefinition['formDataSchema'],
       });
 
-      jsonSchema.properties.firstName.type = JsonSchemaType.Number;
+      formDataSchema.properties.firstName.type = JsonSchemaType.Number;
 
       expect(service.getDataSchema(instanceId)).toEqual({
         type: JsonSchemaType.Object,
@@ -116,7 +118,7 @@ describe('SchemaServiceTests', () => {
       service.initialize(instanceId, validDefinition);
       service.initialize(otherInstanceId, {
         ...validDefinition,
-        jsonSchema: {
+        formDataSchema: {
           type: JsonSchemaType.Object,
           properties: {
             lastName: { type: JsonSchemaType.String },
@@ -124,7 +126,7 @@ describe('SchemaServiceTests', () => {
         },
       });
 
-      expect(service.getDataSchema(instanceId)).toEqual(validDefinition.jsonSchema);
+      expect(service.getDataSchema(instanceId)).toEqual(validDefinition.formDataSchema);
       expect(service.getDataSchema(otherInstanceId)).toEqual({
         type: JsonSchemaType.Object,
         properties: {
@@ -151,7 +153,7 @@ describe('SchemaServiceTests', () => {
 
       service.initialize(instanceId, validDefinition);
 
-      expect(service.getDataSchema(instanceId)).toEqual(validDefinition.jsonSchema);
+      expect(service.getDataSchema(instanceId)).toEqual(validDefinition.formDataSchema);
     });
 
     it('should accept optional supplemental and view model schemas', () => {
@@ -182,7 +184,7 @@ describe('SchemaServiceTests', () => {
         },
       });
 
-      expect(service.getDataSchema(instanceId)).toEqual(validDefinition.jsonSchema);
+      expect(service.getDataSchema(instanceId)).toEqual(validDefinition.formDataSchema);
     });
 
     it('should reject an invalid ui schema', () => {
@@ -218,9 +220,9 @@ describe('SchemaServiceTests', () => {
       expect(() =>
         service.initialize(instanceId, {
           ...validDefinition,
-          jsonSchema: { type: JsonSchemaType.String },
+          formDataSchema: { type: JsonSchemaType.String },
         }),
-      ).toThrow(new SchemaValidationError('jsonSchema (root) must have type "object"'));
+      ).toThrow(new SchemaValidationError('formDataSchema (root) must have type "object"'));
     });
 
     it('should reject a supplemental schema whose root type is not object', () => {
@@ -236,7 +238,7 @@ describe('SchemaServiceTests', () => {
       expect(() =>
         service.initialize(instanceId, {
           ...validDefinition,
-          jsonSchema: {
+          formDataSchema: {
             type: JsonSchemaType.Object,
             required: ['customerName', 'lines'],
             properties: {
@@ -279,7 +281,7 @@ describe('SchemaServiceTests', () => {
       const action = (): void =>
         service.initialize(instanceId, {
           ...validDefinition,
-          jsonSchema: {
+          formDataSchema: {
             type: JsonSchemaType.Object,
             properties: {
               lines: {
@@ -320,7 +322,7 @@ describe('SchemaServiceTests', () => {
       const action = (): void =>
         service.initialize(instanceId, {
           ...validDefinition,
-          jsonSchema: {
+          formDataSchema: {
             type: JsonSchemaType.Object,
             properties: {
               address: {
@@ -334,14 +336,14 @@ describe('SchemaServiceTests', () => {
         });
 
       expect(action).toThrow(SchemaValidationError);
-      expect(action).toThrow('jsonSchema /properties/address/properties/street must be object');
+      expect(action).toThrow('formDataSchema /properties/address/properties/street must be object');
     });
 
     it('should reject data schemas with boolean array item schemas', () => {
       const action = (): void =>
         service.initialize(instanceId, {
           ...validDefinition,
-          jsonSchema: {
+          formDataSchema: {
             type: JsonSchemaType.Object,
             properties: {
               tags: {
@@ -353,7 +355,7 @@ describe('SchemaServiceTests', () => {
         });
 
       expect(action).toThrow(SchemaValidationError);
-      expect(action).toThrow('jsonSchema /properties/tags/items must be object');
+      expect(action).toThrow('formDataSchema /properties/tags/items must be object');
     });
 
     test.each([
@@ -366,7 +368,7 @@ describe('SchemaServiceTests', () => {
         const action = (): void =>
           service.initialize(instanceId, {
             ...validDefinition,
-            jsonSchema: {
+            formDataSchema: {
               type: JsonSchemaType.Object,
               properties: {
                 [propertyName]: { type: JsonSchemaType.String },
@@ -375,7 +377,7 @@ describe('SchemaServiceTests', () => {
           });
 
         expect(action).toThrow(SchemaValidationError);
-        expect(action).toThrow(`jsonSchema ${path} must match pattern`);
+        expect(action).toThrow(`formDataSchema ${path} must match pattern`);
       },
     );
 
@@ -383,7 +385,7 @@ describe('SchemaServiceTests', () => {
       const action = (): void =>
         service.initialize(instanceId, {
           ...validDefinition,
-          jsonSchema: {
+          formDataSchema: {
             type: JsonSchemaType.Object,
             properties: {
               lines: {
@@ -400,13 +402,15 @@ describe('SchemaServiceTests', () => {
         });
 
       expect(action).toThrow(SchemaValidationError);
-      expect(action).toThrow('jsonSchema /properties/lines/items/properties must match pattern');
+      expect(action).toThrow(
+        'formDataSchema /properties/lines/items/properties must match pattern',
+      );
     });
 
     it('should accept a property whose type is a single type, a one-element type array, or that type and null', () => {
       const definition: FormDefinition = {
         ...validDefinition,
-        jsonSchema: {
+        formDataSchema: {
           type: JsonSchemaType.Object,
           properties: {
             name: { type: JsonSchemaType.String },
@@ -419,13 +423,13 @@ describe('SchemaServiceTests', () => {
 
       service.initialize(instanceId, definition);
 
-      expect(service.getDataSchema(instanceId)).toEqual(definition.jsonSchema);
+      expect(service.getDataSchema(instanceId)).toEqual(definition.formDataSchema);
     });
 
     it('should accept assertion-only keywords that omit type', () => {
       const definition: FormDefinition = {
         ...validDefinition,
-        jsonSchema: {
+        formDataSchema: {
           type: JsonSchemaType.Object,
           properties: {
             name: { type: JsonSchemaType.String },
@@ -449,13 +453,13 @@ describe('SchemaServiceTests', () => {
 
       service.initialize(instanceId, definition);
 
-      expect(service.getDataSchema(instanceId)).toEqual(definition.jsonSchema);
+      expect(service.getDataSchema(instanceId)).toEqual(definition.formDataSchema);
     });
 
     it('should accept nested definitions that declare a type on every schema', () => {
       const definition: FormDefinition = {
         ...validDefinition,
-        jsonSchema: {
+        formDataSchema: {
           type: JsonSchemaType.Object,
           properties: {
             city: { $ref: '#/definitions/person/definitions/address/definitions/city' },
@@ -484,14 +488,149 @@ describe('SchemaServiceTests', () => {
 
       service.initialize(instanceId, definition);
 
-      expect(service.getDataSchema(instanceId)).toEqual(definition.jsonSchema);
+      const dataSchema = service.getDataSchema(instanceId);
+      const city =
+        dataSchema.definitions?.['person']?.definitions?.['address']?.definitions?.['city'];
+
+      expect(dataSchema.properties?.['city']).toBe(city);
+      expect(dataSchema).toEqual({
+        type: JsonSchemaType.Object,
+        properties: {
+          city: { type: JsonSchemaType.String },
+        },
+        definitions: {
+          person: {
+            type: JsonSchemaType.Object,
+            properties: {
+              name: { type: JsonSchemaType.String },
+            },
+            definitions: {
+              address: {
+                type: JsonSchemaType.Object,
+                properties: {
+                  city: { type: JsonSchemaType.String },
+                },
+                definitions: {
+                  city: { type: JsonSchemaType.String },
+                },
+              },
+            },
+          },
+        },
+      });
+    });
+
+    it('should freeze a data schema with every $ref resolved', () => {
+      const definition: FormDefinition = {
+        ...validDefinition,
+        formDataSchema: {
+          type: JsonSchemaType.Object,
+          definitions: {
+            name: { type: JsonSchemaType.String, title: 'Name' },
+            line: {
+              type: JsonSchemaType.Object,
+              properties: {
+                sku: { $ref: '#/definitions/name' },
+              },
+            },
+          },
+          properties: {
+            firstName: { $ref: '#/definitions/name' },
+            lines: {
+              type: JsonSchemaType.Array,
+              items: { $ref: '#/definitions/line' },
+            },
+          },
+        },
+      };
+
+      service.initialize(instanceId, definition);
+
+      const dataSchema = service.getDataSchema(instanceId);
+      const name = dataSchema.definitions?.['name'];
+      const line = dataSchema.definitions?.['line'];
+
+      expect(Object.isFrozen(dataSchema)).toBe(true);
+      expect(dataSchema.properties?.['firstName']).toBe(name);
+      expect(dataSchema.properties?.['lines']?.items).toBe(line);
+      expect(line?.properties?.['sku']).toBe(name);
+      expect(dataSchema).toEqual({
+        type: JsonSchemaType.Object,
+        definitions: {
+          name: { type: JsonSchemaType.String, title: 'Name' },
+          line: {
+            type: JsonSchemaType.Object,
+            properties: {
+              sku: { type: JsonSchemaType.String, title: 'Name' },
+            },
+          },
+        },
+        properties: {
+          firstName: { type: JsonSchemaType.String, title: 'Name' },
+          lines: {
+            type: JsonSchemaType.Array,
+            items: {
+              type: JsonSchemaType.Object,
+              properties: {
+                sku: { type: JsonSchemaType.String, title: 'Name' },
+              },
+            },
+          },
+        },
+      });
+    });
+
+    it('should throw when a $ref in the data schema cannot be resolved', () => {
+      expectThrownError(
+        () =>
+          service.initialize(instanceId, {
+            ...validDefinition,
+            formDataSchema: {
+              type: JsonSchemaType.Object,
+              properties: {
+                firstName: { $ref: '#/definitions/missing' },
+              },
+            },
+          }),
+        JsonSchemaRefResolutionError,
+        {
+          propertyId: '',
+          $ref: '#/definitions/missing',
+          message: '[json-schema-renderer] Unable to resolve $ref: #/definitions/missing',
+        },
+      );
+    });
+
+    it('should throw when a $ref in the data schema is circular', () => {
+      expectThrownError(
+        () =>
+          service.initialize(instanceId, {
+            ...validDefinition,
+            formDataSchema: {
+              type: JsonSchemaType.Object,
+              definitions: {
+                a: { $ref: '#/definitions/b' },
+                b: { $ref: '#/definitions/a' },
+              },
+              properties: {
+                value: { $ref: '#/definitions/a' },
+              },
+            },
+          }),
+        JsonSchemaRefResolutionError,
+        {
+          propertyId: '',
+          $ref: '#/definitions/a',
+          message: '[json-schema-renderer] Circular $ref detected: #/definitions/a',
+        },
+      );
     });
 
     it('should reject nested definitions that omit type', () => {
       const action = (): void =>
         service.initialize(instanceId, {
           ...validDefinition,
-          jsonSchema: {
+          formDataSchema: {
             type: JsonSchemaType.Object,
             properties: {
               city: { $ref: '#/definitions/person/definitions/address/definitions/city' },
@@ -511,14 +650,16 @@ describe('SchemaServiceTests', () => {
         });
 
       expect(action).toThrow(SchemaValidationError);
-      expect(action).toThrow("jsonSchema /definitions/person must have required property 'type'");
+      expect(action).toThrow(
+        "formDataSchema /definitions/person must have required property 'type'",
+      );
     });
 
     it('should reject a definition property that omits type', () => {
       const action = (): void =>
         service.initialize(instanceId, {
           ...validDefinition,
-          jsonSchema: {
+          formDataSchema: {
             type: JsonSchemaType.Object,
             properties: {
               person: { $ref: '#/definitions/person' },
@@ -536,7 +677,7 @@ describe('SchemaServiceTests', () => {
 
       expect(action).toThrow(SchemaValidationError);
       expect(action).toThrow(
-        "jsonSchema /definitions/person/properties/name must have required property 'type'",
+        "formDataSchema /definitions/person/properties/name must have required property 'type'",
       );
     });
 
@@ -544,7 +685,7 @@ describe('SchemaServiceTests', () => {
       const action = (): void =>
         service.initialize(instanceId, {
           ...validDefinition,
-          jsonSchema: {
+          formDataSchema: {
             type: JsonSchemaType.Object,
             properties: {
               name: { $ref: '#/definitions/name', minLength: 3 } as JsonSchema,
@@ -556,14 +697,14 @@ describe('SchemaServiceTests', () => {
         });
 
       expect(action).toThrow(SchemaValidationError);
-      expect(action).toThrow('jsonSchema /properties/name must NOT have additional properties');
+      expect(action).toThrow('formDataSchema /properties/name must NOT have additional properties');
     });
 
     it('should reject a property schema that does not declare a type', () => {
       const action = (): void =>
         service.initialize(instanceId, {
           ...validDefinition,
-          jsonSchema: {
+          formDataSchema: {
             type: JsonSchemaType.Object,
             properties: {
               name: { minLength: 3 } as JsonSchema,
@@ -572,14 +713,14 @@ describe('SchemaServiceTests', () => {
         });
 
       expect(action).toThrow(SchemaValidationError);
-      expect(action).toThrow("jsonSchema /properties/name must have required property 'type'");
+      expect(action).toThrow("formDataSchema /properties/name must have required property 'type'");
     });
 
     it('should reject a property whose type is only null', () => {
       const action = (): void =>
         service.initialize(instanceId, {
           ...validDefinition,
-          jsonSchema: {
+          formDataSchema: {
             type: JsonSchemaType.Object,
             properties: {
               name: { type: JsonSchemaType.Null },
@@ -589,7 +730,7 @@ describe('SchemaServiceTests', () => {
 
       expect(action).toThrow(SchemaValidationError);
       expect(action).toThrow(
-        'jsonSchema /properties/name/type must be equal to one of the allowed values',
+        'formDataSchema /properties/name/type must be equal to one of the allowed values',
       );
     });
 
@@ -597,7 +738,7 @@ describe('SchemaServiceTests', () => {
       const action = (): void =>
         service.initialize(instanceId, {
           ...validDefinition,
-          jsonSchema: {
+          formDataSchema: {
             type: JsonSchemaType.Object,
             properties: {
               name: { type: [JsonSchemaType.Null] },
@@ -607,7 +748,7 @@ describe('SchemaServiceTests', () => {
 
       expect(action).toThrow(SchemaValidationError);
       expect(action).toThrow(
-        'jsonSchema /properties/name/type/0 must be equal to one of the allowed values',
+        'formDataSchema /properties/name/type/0 must be equal to one of the allowed values',
       );
     });
 
@@ -615,7 +756,7 @@ describe('SchemaServiceTests', () => {
       const action = (): void =>
         service.initialize(instanceId, {
           ...validDefinition,
-          jsonSchema: {
+          formDataSchema: {
             type: JsonSchemaType.Object,
             properties: {
               value: { type: [JsonSchemaType.String, JsonSchemaType.Number] },
@@ -624,7 +765,7 @@ describe('SchemaServiceTests', () => {
         });
 
       expect(action).toThrow(SchemaValidationError);
-      expect(action).toThrow('jsonSchema /properties/value/type must match a schema in anyOf');
+      expect(action).toThrow('formDataSchema /properties/value/type must match a schema in anyOf');
     });
   });
 
@@ -646,7 +787,7 @@ describe('SchemaServiceTests', () => {
       expect(() => {
         first.properties!['firstName'] = { type: JsonSchemaType.Number };
       }).toThrow();
-      expect(service.getDataSchema(instanceId)).toEqual(validDefinition.jsonSchema);
+      expect(service.getDataSchema(instanceId)).toEqual(validDefinition.formDataSchema);
     });
   });
 
@@ -671,7 +812,7 @@ describe('SchemaServiceTests', () => {
       expectThrownError(() => service.getDataSchema(instanceId), JsonSchemaRendererCoreError, {
         message: '[json-schema-renderer] Schemas have not been initialized.',
       });
-      expect(service.getDataSchema(otherInstanceId)).toEqual(validDefinition.jsonSchema);
+      expect(service.getDataSchema(otherInstanceId)).toEqual(validDefinition.formDataSchema);
     });
   });
 
@@ -850,9 +991,57 @@ describe('SchemaServiceTests', () => {
     });
   });
 
+  describe('cloneAndDereferenceSchema', () => {
+    it('should clone and inline $refs without mutating the source schema', () => {
+      const name: JsonSchema = { type: JsonSchemaType.String, title: 'Name' };
+      const schema: JsonSchema = {
+        type: JsonSchemaType.Object,
+        definitions: {
+          name,
+        },
+        properties: {
+          firstName: { $ref: '#/definitions/name' },
+        },
+      };
+
+      const result = service.cloneAndDereferenceSchema(schema);
+
+      expect(result).not.toBe(schema);
+      expect(schema.properties?.['firstName']).toEqual({ $ref: '#/definitions/name' });
+      expect(result.properties?.['firstName']).toBe(result.definitions?.['name']);
+      expect(result).toEqual({
+        type: JsonSchemaType.Object,
+        definitions: {
+          name: { type: JsonSchemaType.String, title: 'Name' },
+        },
+        properties: {
+          firstName: { type: JsonSchemaType.String, title: 'Name' },
+        },
+      });
+    });
+
+    it('should throw when a $ref cannot be resolved', () => {
+      expectThrownError(
+        () =>
+          service.cloneAndDereferenceSchema({
+            type: JsonSchemaType.Object,
+            properties: {
+              firstName: { $ref: '#/definitions/missing' },
+            },
+          }),
+        JsonSchemaRefResolutionError,
+        {
+          propertyId: '',
+          $ref: '#/definitions/missing',
+          message: '[json-schema-renderer] Unable to resolve $ref: #/definitions/missing',
+        },
+      );
+    });
+  });
+
   describe('getPropertySchema', () => {
     const definition: FormDefinition = {
-      jsonSchema: {
+      formDataSchema: {
         type: JsonSchemaType.Object,
         definitions: {
           name: { type: JsonSchemaType.String, title: 'Name' },
@@ -895,7 +1084,7 @@ describe('SchemaServiceTests', () => {
       });
     });
 
-    it('should return a frozen cached property schema', () => {
+    it('should return a frozen property schema from the dereferenced data schema', () => {
       service.initialize(instanceId, definition);
 
       const first = service.getPropertySchema(instanceId, 'personalInfo.firstName');
@@ -958,13 +1147,27 @@ describe('SchemaServiceTests', () => {
       });
     });
 
+    it('should return the same property schema instance across index-stripped keys', () => {
+      service.initialize(instanceId, definition);
+
+      const unindexed = service.getPropertySchema(instanceId, 'orders.total');
+      const indexed = service.getPropertySchema(instanceId, 'orders.0.total');
+      const otherIndex = service.getPropertySchema(instanceId, 'orders.10.total');
+      const arraySchema = service.getPropertySchema(instanceId, 'orders');
+      const indexedArraySchema = service.getPropertySchema(instanceId, 'orders.0');
+
+      expect(indexed).toBe(unindexed);
+      expect(otherIndex).toBe(unindexed);
+      expect(indexedArraySchema).toBe(arraySchema);
+    });
+
     it('should treat an index on a non-array property as a stripped no-op', () => {
       service.initialize(instanceId, definition);
 
       expect(service.getPropertySchema(instanceId, 'personalInfo.0')).toEqual({
         type: JsonSchemaType.Object,
         properties: {
-          firstName: { $ref: '#/definitions/name' },
+          firstName: { type: JsonSchemaType.String, title: 'Name' },
         },
       });
     });
@@ -1009,22 +1212,43 @@ describe('SchemaServiceTests', () => {
       );
     });
 
-    test.each([
-      { propertyId: 'personalInfo.firstName.extra' },
-      { propertyId: 'personalInfo.lastName' },
-      { propertyId: 'unknown' },
-    ])('should throw when "$propertyId" is not declared in the schema', ({ propertyId }) => {
-      service.initialize(instanceId, definition);
+    test.each([{ propertyId: 'personalInfo.lastName' }, { propertyId: 'unknown' }])(
+      'should throw when "$propertyId" is not declared in the schema',
+      ({ propertyId }) => {
+        service.initialize(instanceId, definition);
 
-      expectThrownError(
-        () => service.getPropertySchema(instanceId, propertyId),
-        InvalidPropertyIdError,
-        {
-          propertyId,
-          message: `[json-schema-renderer] Unable to find property schema for "${propertyId}".`,
-        },
-      );
-    });
+        expectThrownError(
+          () => service.getPropertySchema(instanceId, propertyId),
+          InvalidPropertyIdError,
+          {
+            propertyId,
+            message: `[json-schema-renderer] Unable to find property schema for "${propertyId}".`,
+          },
+        );
+      },
+    );
+
+    test.each([
+      { propertyId: 'personalInfo.firstName.extra', type: JsonSchemaType.String },
+      { propertyId: 'tags.0.name', type: JsonSchemaType.String },
+      { propertyId: 'orders.0.total.extra', type: JsonSchemaType.Number },
+    ])(
+      'should throw when "$propertyId" is looked up on a non-object schema',
+      ({ propertyId, type }) => {
+        service.initialize(instanceId, definition);
+
+        expectThrownError(
+          () => service.getPropertySchema(instanceId, propertyId),
+          JsonSchemaTypeError,
+          {
+            propertyId,
+            type,
+            message:
+              '[json-schema-renderer] Property schema must have type "object" to have properties.',
+          },
+        );
+      },
+    );
 
     test.each([
       { propertyId: '' },

@@ -3,7 +3,7 @@ import { UiSchema } from './ui-schema';
 import { ViewModelSchema } from './view-model-schema';
 
 export interface ViewDefinition {
-  jsonSchema: JsonSchema;
+  viewDataSchema: JsonSchema;
   supplementalDataSchema?: JsonSchema;
   uiSchema: UiSchema;
   viewModelSchema?: ViewModelSchema;

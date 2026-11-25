@@ -116,7 +116,6 @@ export class FormDataApi {
    * @throws {JsonSchemaParserError} when the value cannot be parsed against the property schema
    * @throws {JsonSchemaTypeError} when the property schema has a missing or invalid type
    * @throws {JsonSchemaPropertyError} when an array schema does not declare a single items schema
-   * @throws {JsonSchemaRefResolutionError} when a $ref in the property schema cannot be resolved or is circular
    */
   updateValue(controlId: string, value: unknown): void {
     this.#formService.updateValue(controlId, value);
@@ -291,7 +290,6 @@ export class FormDataApi {
    * @throws {JsonSchemaParserError} when the value cannot be parsed against the property schema
    * @throws {JsonSchemaTypeError} when the property schema has a missing or invalid type
    * @throws {JsonSchemaPropertyError} when an array schema does not declare a single items schema
-   * @throws {JsonSchemaRefResolutionError} when a $ref in the property schema cannot be resolved or is circular
    */
   updateArrayValue(controlId: string, index: number, value: unknown): void {
     this.#formService.updateArrayValue(controlId, index, value);
@@ -310,7 +308,6 @@ export class FormDataApi {
    * @throws {JsonSchemaParserError} when the value cannot be parsed against the property schema
    * @throws {JsonSchemaTypeError} when the property schema has a missing or invalid type
    * @throws {JsonSchemaPropertyError} when an array schema does not declare a single items schema
-   * @throws {JsonSchemaRefResolutionError} when a $ref in the property schema cannot be resolved or is circular
    */
   addArrayValue(controlId: string, value: unknown): void {
     this.#formService.addArrayValue(controlId, value);

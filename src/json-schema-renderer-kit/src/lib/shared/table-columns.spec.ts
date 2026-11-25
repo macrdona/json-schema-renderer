@@ -1,4 +1,4 @@
-import { JsonSchemaType, TranslatableType } from '@macrdona/json-schema-renderer-core';
+import { JsonSchemaType, SchemaUtils, TranslatableType } from '@macrdona/json-schema-renderer-core';
 import { JsonSchemaRendererKitError } from '../errors';
 import {
   assertTableItemsSchema,
@@ -17,7 +17,7 @@ describe('TableColumnsTests', () => {
     it('should return undefined when items are missing', () => {
       const schema = { type: JsonSchemaType.Array };
 
-      expect(resolveItemProperties(schema, schema)).toBeUndefined();
+      expect(resolveItemProperties(schema)).toBeUndefined();
     });
 
     it('should return undefined when items is a tuple schema', () => {
@@ -26,7 +26,7 @@ describe('TableColumnsTests', () => {
         items: [{ type: JsonSchemaType.String }],
       };
 
-      expect(resolveItemProperties(schema, schema)).toBeUndefined();
+      expect(resolveItemProperties(schema)).toBeUndefined();
     });
 
     it('should return the item properties when defined', () => {
@@ -39,15 +39,15 @@ describe('TableColumnsTests', () => {
         items: { type: JsonSchemaType.Object, properties },
       };
 
-      expect(resolveItemProperties(schema, schema)).toEqual(properties);
+      expect(resolveItemProperties(schema)).toEqual(properties);
     });
 
-    it('should resolve item properties through items $ref', () => {
+    it('should return item properties after the root schema is dereferenced', () => {
       const properties = {
         item: { type: JsonSchemaType.String },
         quantity: { type: JsonSchemaType.Integer },
       };
-      const rootSchema = {
+      const root = {
         type: JsonSchemaType.Object,
         definitions: {
           lineItem: {
@@ -62,8 +62,10 @@ describe('TableColumnsTests', () => {
           },
         },
       };
+      const rootSchema = structuredClone(root);
+      new SchemaUtils().dereferenceSchema(rootSchema);
 
-      expect(resolveItemProperties(rootSchema.properties.items, rootSchema)).toEqual(properties);
+      expect(resolveItemProperties(rootSchema.properties.items)).toEqual(properties);
     });
   });
 
@@ -81,7 +83,6 @@ describe('TableColumnsTests', () => {
 
     it('should map UI column definitions onto schema properties', () => {
       const result = requireTableColumns(
-        schema,
         schema,
         [
           { propertyId: 'quantity', label: translationKey('Qty') },
@@ -106,8 +107,8 @@ describe('TableColumnsTests', () => {
       ]);
     });
 
-    it('should resolve item and column schemas through $ref', () => {
-      const rootSchema = {
+    it('should resolve item and column schemas after the root schema is dereferenced', () => {
+      const root = {
         type: JsonSchemaType.Object,
         definitions: {
           lineItem: {
@@ -126,10 +127,11 @@ describe('TableColumnsTests', () => {
           },
         },
       };
+      const rootSchema = structuredClone(root);
+      new SchemaUtils().dereferenceSchema(rootSchema);
 
       const result = requireTableColumns(
         rootSchema.properties.items,
-        rootSchema,
         [
           { propertyId: 'item', label: translationKey('Item') },
           { propertyId: 'quantity', label: translationKey('Qty') },
@@ -155,20 +157,20 @@ describe('TableColumnsTests', () => {
 
     it('should throw when the schema defines no columns', () => {
       expect(() =>
-        requireTableColumns({ type: JsonSchemaType.Array }, {}, [], 'read-only-table'),
+        requireTableColumns({ type: JsonSchemaType.Array }, [], 'read-only-table'),
       ).toThrow(JsonSchemaRendererKitError);
       expect(() =>
-        requireTableColumns({ type: JsonSchemaType.Array }, {}, [], 'read-only-table'),
+        requireTableColumns({ type: JsonSchemaType.Array }, [], 'read-only-table'),
       ).toThrow(
         '[json-schema-renderer-kit] read-only-table requires at least one column defined on the array item properties in the schema.',
       );
     });
 
     it('should throw when UI options define no columns', () => {
-      expect(() => requireTableColumns(schema, schema, [], 'editable-table')).toThrow(
+      expect(() => requireTableColumns(schema, [], 'editable-table')).toThrow(
         JsonSchemaRendererKitError,
       );
-      expect(() => requireTableColumns(schema, schema, [], 'editable-table')).toThrow(
+      expect(() => requireTableColumns(schema, [], 'editable-table')).toThrow(
         '[json-schema-renderer-kit] editable-table requires at least one column defined in the UI schema options.',
       );
     });
@@ -177,14 +179,12 @@ describe('TableColumnsTests', () => {
       expect(() =>
         requireTableColumns(
           schema,
-          schema,
           [{ propertyId: 'missing', label: translationKey('Missing') }],
           'editable-table',
         ),
       ).toThrow(JsonSchemaRendererKitError);
       expect(() =>
         requireTableColumns(
-          schema,
           schema,
           [{ propertyId: 'missing', label: translationKey('Missing') }],
           'editable-table',
@@ -212,9 +212,7 @@ describe('TableColumnsTests', () => {
         },
       };
 
-      expect(() =>
-        assertTableItemsSchema(schema, schema, controlId, controlSelector),
-      ).not.toThrow();
+      expect(() => assertTableItemsSchema(schema, controlId, controlSelector)).not.toThrow();
     });
 
     it('should throw when array items are not objects', () => {
@@ -223,10 +221,10 @@ describe('TableColumnsTests', () => {
         items: { type: JsonSchemaType.String },
       };
 
-      expect(() => assertTableItemsSchema(schema, schema, controlId, controlSelector)).toThrow(
+      expect(() => assertTableItemsSchema(schema, controlId, controlSelector)).toThrow(
         JsonSchemaRendererKitError,
       );
-      expect(() => assertTableItemsSchema(schema, schema, controlId, controlSelector)).toThrow(
+      expect(() => assertTableItemsSchema(schema, controlId, controlSelector)).toThrow(
         `[json-schema-renderer-kit] Control "${controlId}" array items have schema type "${JsonSchemaType.String}" which is incompatible with [${JsonSchemaType.Object}].`,
       );
     });
@@ -238,7 +236,7 @@ describe('TableColumnsTests', () => {
         items: { type: itemType },
       };
 
-      expect(() => assertTableItemsSchema(schema, schema, controlId, controlSelector)).toThrow(
+      expect(() => assertTableItemsSchema(schema, controlId, controlSelector)).toThrow(
         `[json-schema-renderer-kit] Control "${controlId}" array items have schema type "${String(itemType)}" which is incompatible with [${JsonSchemaType.Object}].`,
       );
     });
@@ -254,10 +252,10 @@ describe('TableColumnsTests', () => {
         },
       };
 
-      expect(() => assertTableItemsSchema(schema, schema, controlId, controlSelector)).toThrow(
+      expect(() => assertTableItemsSchema(schema, controlId, controlSelector)).toThrow(
         JsonSchemaRendererKitError,
       );
-      expect(() => assertTableItemsSchema(schema, schema, controlId, controlSelector)).toThrow(
+      expect(() => assertTableItemsSchema(schema, controlId, controlSelector)).toThrow(
         '[json-schema-renderer-kit] editable-table column "tags" has unsupported type "array". Only string, number, integer, and boolean columns are supported.',
       );
     });
@@ -275,7 +273,7 @@ describe('TableColumnsTests', () => {
       };
 
       expect(() =>
-        assertTableItemsSchema(schema, schema, controlId, controlSelector, ['item']),
+        assertTableItemsSchema(schema, controlId, controlSelector, ['item']),
       ).not.toThrow();
     });
   });

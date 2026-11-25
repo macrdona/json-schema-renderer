@@ -165,7 +165,6 @@ export class ReadOnlyCard extends AbstractKitViewControl {
   protected readonly cardFields = computed(() =>
     requireCardFields(
       this.schemaApi.getPropertySchema(this.uiElement().controlId),
-      this.schemaApi.getDataSchema(),
       readCardFieldOptions(this.uiElement().options, FieldCardOption.Fields),
       ReadOnlyCard.controlSelector,
     ),
@@ -180,7 +179,6 @@ export class ReadOnlyCard extends AbstractKitViewControl {
 
     assertCardFieldsSchema(
       this.schemaApi.getPropertySchema(controlId),
-      this.schemaApi.getDataSchema(),
       ReadOnlyCard.controlSelector,
       readCardFieldOptions(this.uiElement().options, FieldCardOption.Fields).map(
         (field) => field.propertyId,

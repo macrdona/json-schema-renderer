@@ -31,7 +31,7 @@ export const ControlActionDemoValue = {
 } as const;
 
 export const controlActionsFormDefinition: FormDefinition = {
-  jsonSchema: {
+  formDataSchema: {
     type: JsonSchemaType.Object,
     title: 'Control actions',
     properties: {

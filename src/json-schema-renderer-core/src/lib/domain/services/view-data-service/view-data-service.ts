@@ -31,7 +31,6 @@ export class ViewDataService extends ReadonlyDataProcessingService {
    * @throws {JsonSchemaParserError} when the data or root schema is not an object, or a value cannot be parsed against its property schema
    * @throws {JsonSchemaTypeError} when a property schema has a missing or invalid type
    * @throws {JsonSchemaPropertyError} when an array schema does not declare a single items schema
-   * @throws {JsonSchemaRefResolutionError} when a $ref in the schema cannot be resolved or is circular
    */
   initialize(data: Record<string, unknown> | null | undefined): void {
     if (this.initialized) {

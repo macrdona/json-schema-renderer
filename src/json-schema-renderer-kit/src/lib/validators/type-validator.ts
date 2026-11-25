@@ -36,7 +36,7 @@ function matchesType(value: unknown, expectedType: JsonSchemaType): boolean {
 
 export const typeValidator = asCustomValidatorToken(
   ValidationErrorType.Type,
-  ({ schema, rootSchema }): CustomValidatorFn => {
+  ({ schema }): CustomValidatorFn => {
     const type = primaryType(schema);
     const applies =
       type === JsonSchemaType.String ||
@@ -44,7 +44,7 @@ export const typeValidator = asCustomValidatorToken(
       type === JsonSchemaType.Integer ||
       type === JsonSchemaType.Boolean ||
       type === JsonSchemaType.Jsonb ||
-      isPrimitiveArraySchema(schema, rootSchema);
+      isPrimitiveArraySchema(schema);
 
     return (value) => {
       if (!applies || type === null || isEmptyValue(value)) {

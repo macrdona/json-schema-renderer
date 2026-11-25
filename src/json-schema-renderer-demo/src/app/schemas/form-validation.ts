@@ -50,7 +50,7 @@ export const ValidationSupplier = {
 export type ValidationSupplier = (typeof ValidationSupplier)[keyof typeof ValidationSupplier];
 
 export const formValidationDefinition: FormDefinition = {
-  jsonSchema: {
+  formDataSchema: {
     type: JsonSchemaType.Object,
     title: 'Form validation',
     properties: {

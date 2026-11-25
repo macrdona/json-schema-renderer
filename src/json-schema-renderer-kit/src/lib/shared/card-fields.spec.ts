@@ -21,13 +21,13 @@ describe('CardFieldsTests', () => {
         age: { type: JsonSchemaType.Integer },
       };
 
-      expect(resolveObjectProperties({ type: JsonSchemaType.Object, properties }, {})).toEqual(
+      expect(resolveObjectProperties({ type: JsonSchemaType.Object, properties })).toEqual(
         properties,
       );
     });
 
     it('should return undefined for non-object schemas', () => {
-      expect(resolveObjectProperties({ type: JsonSchemaType.String }, {})).toBeUndefined();
+      expect(resolveObjectProperties({ type: JsonSchemaType.String })).toBeUndefined();
     });
   });
 
@@ -42,7 +42,6 @@ describe('CardFieldsTests', () => {
 
     it('should resolve fields from the schema and options', () => {
       const result = requireCardFields(
-        schema,
         schema,
         [field('name', 'Name'), field('age', 'Age')],
         'read-only-card',
@@ -72,7 +71,6 @@ describe('CardFieldsTests', () => {
       expect(() =>
         requireCardFields(
           { type: JsonSchemaType.String },
-          {},
           [field('name', 'Name')],
           'read-only-card',
         ),
@@ -80,7 +78,6 @@ describe('CardFieldsTests', () => {
       expect(() =>
         requireCardFields(
           { type: JsonSchemaType.String },
-          {},
           [field('name', 'Name')],
           'read-only-card',
         ),
@@ -90,14 +87,14 @@ describe('CardFieldsTests', () => {
     });
 
     it('should throw when option fields are empty', () => {
-      expect(() => requireCardFields(schema, schema, [], 'read-only-card')).toThrow(
+      expect(() => requireCardFields(schema, [], 'read-only-card')).toThrow(
         JsonSchemaRendererKitError,
       );
     });
 
     it('should throw when a field is missing from the schema', () => {
       expect(() =>
-        requireCardFields(schema, schema, [field('missing', 'Missing')], 'read-only-card'),
+        requireCardFields(schema, [field('missing', 'Missing')], 'read-only-card'),
       ).toThrow(JsonSchemaRendererKitError);
     });
   });
@@ -112,9 +109,7 @@ describe('CardFieldsTests', () => {
         },
       };
 
-      expect(() =>
-        assertCardFieldsSchema(schema, schema, 'read-only-card', ['name', 'age']),
-      ).not.toThrow();
+      expect(() => assertCardFieldsSchema(schema, 'read-only-card', ['name', 'age'])).not.toThrow();
     });
 
     it('should throw when a field has an unsupported type', () => {
@@ -125,10 +120,10 @@ describe('CardFieldsTests', () => {
         },
       };
 
-      expect(() => assertCardFieldsSchema(schema, schema, 'read-only-card', ['tags'])).toThrow(
+      expect(() => assertCardFieldsSchema(schema, 'read-only-card', ['tags'])).toThrow(
         JsonSchemaRendererKitError,
       );
-      expect(() => assertCardFieldsSchema(schema, schema, 'read-only-card', ['tags'])).toThrow(
+      expect(() => assertCardFieldsSchema(schema, 'read-only-card', ['tags'])).toThrow(
         '[json-schema-renderer-kit] read-only-card field "tags" has unsupported type "array". Only string, number, integer, and boolean fields are supported.',
       );
     });
@@ -142,9 +137,7 @@ describe('CardFieldsTests', () => {
         },
       };
 
-      expect(() =>
-        assertCardFieldsSchema(schema, schema, 'read-only-card', ['name']),
-      ).not.toThrow();
+      expect(() => assertCardFieldsSchema(schema, 'read-only-card', ['name'])).not.toThrow();
     });
   });
 });

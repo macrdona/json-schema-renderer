@@ -41,8 +41,6 @@ const InvalidControlIdMessage = (controlId: string): string =>
   `Control id "${controlId}" is invalid.`;
 const ArrayItemObjectDepthMessage = (propertyKey: string): string =>
   `Array item property "${propertyKey}" exceeds the supported object depth.`;
-const ArrayItemItemsSchemaMessage = (propertyKey: string): string =>
-  `Array item property "${propertyKey}" must declare a single items schema.`;
 const ArrayItemPrimitiveMessage = (propertyKey: string): string =>
   `Array item property "${propertyKey}" must be an array of primitive types.`;
 const ArrayIndexMessage = (controlId: string, index: number): string =>
@@ -331,12 +329,10 @@ export class FormService {
    * @throws {JsonSchemaParserError} when the value cannot be parsed against the property schema
    * @throws {JsonSchemaTypeError} when the property schema has a missing or invalid type
    * @throws {JsonSchemaPropertyError} when an array schema does not declare a single items schema
-   * @throws {JsonSchemaRefResolutionError} when a $ref in the property schema cannot be resolved or is circular
    */
   updateValue(controlId: string, value: unknown): void {
-    const rootSchema = this.getRootDataSchema();
     const control = this.getFormControl(controlId);
-    const parsed = this.parsePropertyValue(rootSchema, controlId, value);
+    const parsed = this.parsePropertyValue(controlId, value);
     control.setValue(parsed);
   }
 
@@ -450,18 +446,11 @@ export class FormService {
    * @throws {JsonSchemaParserError} when the value cannot be parsed against the property schema
    * @throws {JsonSchemaTypeError} when the property schema has a missing or invalid type
    * @throws {JsonSchemaPropertyError} when an array schema does not declare a single items schema
-   * @throws {JsonSchemaRefResolutionError} when a $ref in the property schema cannot be resolved or is circular
    */
   updateArrayValue(controlId: string, index: number, value: unknown): void {
-    const rootSchema = this.getRootDataSchema();
     const array = this.getFormArray(controlId);
     this.assertIndex(array, controlId, index);
-    const replacement = this.createArrayItem(
-      rootSchema,
-      this.arrayItemSchema(rootSchema, controlId),
-      value,
-      this.joinIndexedPropertyId(controlId, index),
-    );
+    const replacement = this.createArrayItem(value, this.joinIndexedPropertyId(controlId, index));
     array.setControl(index, replacement);
   }
 
@@ -478,14 +467,10 @@ export class FormService {
    * @throws {JsonSchemaParserError} when the value cannot be parsed against the property schema
    * @throws {JsonSchemaTypeError} when the property schema has a missing or invalid type
    * @throws {JsonSchemaPropertyError} when an array schema does not declare a single items schema
-   * @throws {JsonSchemaRefResolutionError} when a $ref in the property schema cannot be resolved or is circular
    */
   addArrayValue(controlId: string, value: unknown): void {
-    const rootSchema = this.getRootDataSchema();
     const array = this.getFormArray(controlId);
     const control = this.createArrayItem(
-      rootSchema,
-      this.arrayItemSchema(rootSchema, controlId),
       value,
       this.joinIndexedPropertyId(controlId, array.length),
     );
@@ -509,21 +494,17 @@ export class FormService {
     array.removeAt(index);
   }
 
-  private parsePropertyValue(rootSchema: JsonSchema, propertyId: string, value: unknown): unknown {
+  private parsePropertyValue(propertyId: string, value: unknown): unknown {
     let schema = this.propertySchema(propertyId);
     if (this.schemaUtils.getPropertyType(schema, propertyId) === JsonSchemaType.Array) {
-      schema = this.schemaUtils.resolveItemsSchema(rootSchema, schema, propertyId);
+      schema = this.schemaUtils.getItemsSchema(schema, propertyId);
     }
 
-    return this.schemaUtils.parseValue(rootSchema, schema, value, propertyId);
+    return this.schemaUtils.parseValue(schema, value, propertyId);
   }
 
-  private arrayItemSchema(rootSchema: JsonSchema, controlId: string): JsonSchema {
-    return this.schemaUtils.resolveItemsSchema(
-      rootSchema,
-      this.propertySchema(controlId),
-      controlId,
-    );
+  private arrayItemSchema(controlId: string): JsonSchema {
+    return this.schemaUtils.getItemsSchema(this.propertySchema(controlId), controlId);
   }
 
   private assertIndex(array: FormArray, controlId: string, index: number): void {
@@ -533,10 +514,7 @@ export class FormService {
   }
 
   private propertySchema(propertyId: string): JsonSchema {
-    return this.schemaService.getPropertySchema(
-      this.systemConfigurationService.getInstanceId(),
-      propertyId,
-    );
+    return this.schemaUtils.resolvePropertySchema(this.getRootDataSchema(), propertyId);
   }
 
   // #endregion
@@ -551,9 +529,8 @@ export class FormService {
    * @param data - the initial form data
    * @throws {JsonSchemaRendererCoreError} when the form has already been initialized, or the schemas or system configuration have not been initialized
    * @throws {JsonSchemaParserError} when the data or root schema is not an object, or a value cannot be parsed against its property schema
-   * @throws {JsonSchemaTypeError} when a property schema has a missing or invalid type, or an array has array or jsonb items
+   * @throws {JsonSchemaTypeError} when a property schema has a missing or invalid type, is not of type object when looking up a nested property, or an array has array or jsonb items
    * @throws {JsonSchemaPropertyError} when an array schema does not declare a single items schema, or an array of objects contains nested objects or arrays of non-primitive items
-   * @throws {JsonSchemaRefResolutionError} when a $ref in the schema cannot be resolved or is circular
    */
   initialize(data: Record<string, unknown> | null | undefined): void {
     if (this.form !== null) {
@@ -566,123 +543,87 @@ export class FormService {
     }
 
     const rootSchema = this.getRootDataSchema();
-    const resolved = this.schemaUtils.resolveSchema(rootSchema, rootSchema);
-    if (this.schemaUtils.getPropertyType(resolved) !== JsonSchemaType.Object) {
+    if (this.schemaUtils.getPropertyType(rootSchema) !== JsonSchemaType.Object) {
       throw new JsonSchemaParserError(ObjectParseMessage, EmptyString, JsonSchemaType.Object);
     }
 
-    this.form = this.buildGroup(rootSchema, resolved, source, EmptyString);
+    this.form = this.buildGroup(rootSchema, source, EmptyString);
   }
 
-  private buildGroup(
-    rootSchema: JsonSchema,
-    schema: JsonSchema,
-    value: unknown,
-    propertyIdPrefix: string,
-  ): FormGroup {
-    const data = this.readObjectValue(rootSchema, schema, value, propertyIdPrefix);
+  private buildGroup(schema: JsonSchema, value: unknown, propertyIdPrefix: string): FormGroup {
+    const data = this.readObjectValue(schema, value, propertyIdPrefix);
     const controls: Record<string, FormControl | FormGroup | FormArray> = {};
 
-    for (const [key, propertySchema] of Object.entries(schema.properties ?? {})) {
+    for (const key of Object.keys(schema.properties ?? {})) {
       const childValue = Object.prototype.hasOwnProperty.call(data, key) ? data[key] : undefined;
       const propertyId = this.joinPropertyId(propertyIdPrefix, key);
-      controls[key] = this.buildProperty(rootSchema, propertySchema, childValue, propertyId);
+      controls[key] = this.buildProperty(childValue, propertyId);
     }
 
     return new FormGroup(controls);
   }
 
-  private buildProperty(
-    rootSchema: JsonSchema,
-    schema: JsonSchema,
-    value: unknown,
-    propertyId: string,
-  ): FormControl | FormGroup | FormArray {
-    const resolved = this.schemaUtils.resolveSchema(rootSchema, schema, propertyId);
+  private buildProperty(value: unknown, propertyId: string): FormControl | FormGroup | FormArray {
+    const resolved = this.propertySchema(propertyId);
     const type = this.schemaUtils.getPropertyType(resolved, propertyId);
 
     if (type === JsonSchemaType.Object) {
-      return this.buildGroup(rootSchema, resolved, value, propertyId);
+      return this.buildGroup(resolved, value, propertyId);
     }
 
     if (type === JsonSchemaType.Array) {
-      return this.buildArray(rootSchema, resolved, value, propertyId);
+      return this.buildArray(resolved, value, propertyId);
     }
 
     const parsed =
-      value === undefined
-        ? null
-        : this.schemaUtils.parseValue(rootSchema, resolved, value, propertyId);
+      value === undefined ? null : this.schemaUtils.parseValue(resolved, value, propertyId);
     return new FormControl(parsed, {
-      validators: this.createValidators(rootSchema, resolved, propertyId),
+      validators: this.createValidators(resolved, propertyId),
     });
   }
 
-  private buildArray(
-    rootSchema: JsonSchema,
-    schema: JsonSchema,
-    value: unknown,
-    propertyId: string,
-  ): FormArray {
-    const entries = this.readArrayValue(rootSchema, schema, value, propertyId);
-    const itemSchema = this.schemaUtils.resolveItemsSchema(rootSchema, schema, propertyId);
+  private buildArray(schema: JsonSchema, value: unknown, propertyId: string): FormArray {
+    const entries = this.readArrayValue(schema, value, propertyId);
+    const itemSchema = this.arrayItemSchema(propertyId);
     const itemType = this.schemaUtils.getPropertyType(itemSchema, propertyId);
 
     if (itemType === JsonSchemaType.Object) {
-      this.assertArrayItemIsValid(rootSchema, itemSchema, propertyId);
+      this.assertArrayItemIsValid(itemSchema, propertyId);
     } else if (itemType === JsonSchemaType.Array || itemType === JsonSchemaType.Jsonb) {
       throw new JsonSchemaTypeError(UnsupportedArrayItemsMessage, propertyId, itemType);
     }
 
     return new FormArray(
       entries.map((entry, index) =>
-        this.createArrayItem(
-          rootSchema,
-          itemSchema,
-          entry,
-          this.joinIndexedPropertyId(propertyId, index),
-        ),
+        this.createArrayItem(entry, this.joinIndexedPropertyId(propertyId, index)),
       ),
-      { validators: this.createValidators(rootSchema, schema, propertyId) },
+      { validators: this.createValidators(schema, propertyId) },
     );
   }
 
-  private createArrayItem(
-    rootSchema: JsonSchema,
-    itemSchema: JsonSchema,
-    value: unknown,
-    itemPropertyId: string,
-  ): FormControl | FormGroup {
-    const resolved = this.schemaUtils.resolveSchema(rootSchema, itemSchema, itemPropertyId);
+  private createArrayItem(value: unknown, itemPropertyId: string): FormControl | FormGroup {
+    const resolved = this.arrayItemSchema(itemPropertyId);
     const type = this.schemaUtils.getPropertyType(resolved, itemPropertyId);
 
     if (type === JsonSchemaType.Object) {
-      return this.buildGroup(rootSchema, resolved, value, itemPropertyId);
+      return this.buildGroup(resolved, value, itemPropertyId);
     }
 
-    return new FormControl(
-      this.schemaUtils.parseValue(rootSchema, resolved, value, itemPropertyId),
-      {
-        validators: this.createValidators(rootSchema, resolved, itemPropertyId),
-      },
-    );
+    return new FormControl(this.schemaUtils.parseValue(resolved, value, itemPropertyId), {
+      validators: this.createValidators(resolved, itemPropertyId),
+    });
   }
 
   /**
    * Validates that array item properties do not contain nested objects or arrays of objects.
    *
-   * @param rootSchema - the root schema as provided in the form or view definition
    * @param itemSchema - the schema definition of the array items
    * @param arrayPropertyId - the property identifier of the array
    */
-  private assertArrayItemIsValid(
-    rootSchema: JsonSchema,
-    itemSchema: JsonSchema,
-    arrayPropertyId: string,
-  ): void {
-    for (const [key, propertySchema] of Object.entries(itemSchema.properties ?? {})) {
+  private assertArrayItemIsValid(itemSchema: JsonSchema, arrayPropertyId: string): void {
+    for (const key of Object.keys(itemSchema.properties ?? {})) {
       const propertyId = this.joinPropertyId(arrayPropertyId, key);
-      const resolved = this.schemaUtils.resolveSchema(rootSchema, propertySchema, propertyId);
+      const resolved = this.propertySchema(propertyId);
       const type = this.schemaUtils.getPropertyType(resolved, propertyId);
 
       if (type === JsonSchemaType.Object) {
@@ -693,12 +634,7 @@ export class FormService {
         continue;
       }
 
-      const items = resolved.items;
-      if (items === undefined || Array.isArray(items)) {
-        throw new JsonSchemaPropertyError(ArrayItemItemsSchemaMessage(propertyId), propertyId);
-      }
-
-      const resolvedItems = this.schemaUtils.resolveSchema(rootSchema, items, propertyId);
+      const resolvedItems = this.schemaUtils.getItemsSchema(resolved, propertyId);
       const itemType = this.schemaUtils.getPropertyType(resolvedItems, propertyId);
       if (
         itemType === JsonSchemaType.Object ||
@@ -711,7 +647,6 @@ export class FormService {
   }
 
   private readObjectValue(
-    rootSchema: JsonSchema,
     schema: JsonSchema,
     value: unknown,
     propertyId = EmptyString,
@@ -721,7 +656,7 @@ export class FormService {
     }
 
     if (value === null) {
-      this.schemaUtils.parseValue(rootSchema, schema, null, propertyId);
+      this.schemaUtils.parseValue(schema, null, propertyId);
       return {};
     }
 
@@ -732,18 +667,13 @@ export class FormService {
     return value;
   }
 
-  private readArrayValue(
-    rootSchema: JsonSchema,
-    schema: JsonSchema,
-    value: unknown,
-    propertyId = EmptyString,
-  ): unknown[] {
+  private readArrayValue(schema: JsonSchema, value: unknown, propertyId = EmptyString): unknown[] {
     if (value === undefined) {
       return [];
     }
 
     if (value === null) {
-      this.schemaUtils.parseValue(rootSchema, schema, null, propertyId);
+      this.schemaUtils.parseValue(schema, null, propertyId);
       return [];
     }
 
@@ -758,16 +688,11 @@ export class FormService {
    * Resolves the validators for a property based on the injected custom validators.
    * The index segments in `propertyId` are stripped before passing it to the custom validators to avoid having stale indexes when array elements are added or removed.
    *
-   * @param rootSchema - the root schema as provided in the form or view definition
    * @param schema - the schema definition to create validators for
    * @param propertyId - the property identifier of the property
    * @returns an array of validators to attach to the form control or form array
    */
-  private createValidators(
-    rootSchema: JsonSchema,
-    schema: JsonSchema,
-    propertyId: string,
-  ): ValidatorFn[] {
+  private createValidators(schema: JsonSchema, propertyId: string): ValidatorFn[] {
     if (!this.systemConfigurationService.getEnableFormDataValidation()) {
       return [];
     }
@@ -778,6 +703,7 @@ export class FormService {
     }
 
     const validatorPropertyId = this.schemaUtils.stripIndexSegments(propertyId);
+    const rootSchema = this.getRootDataSchema();
     const customValidators = validators.map((validator) =>
       validator.func({
         schema,

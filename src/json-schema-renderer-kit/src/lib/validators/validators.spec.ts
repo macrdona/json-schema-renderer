@@ -1,4 +1,9 @@
-import { JsonSchema, JsonSchemaType, TranslatableType } from '@macrdona/json-schema-renderer-core';
+import {
+  JsonSchema,
+  JsonSchemaType,
+  SchemaUtils,
+  TranslatableType,
+} from '@macrdona/json-schema-renderer-core';
 import { describe, expect, test } from 'vitest';
 import {
   constValidator,
@@ -172,19 +177,22 @@ describe('KitValidatorsTests', () => {
     });
 
     test('should resolve a $ref parent when checking nested required properties', () => {
+      const root = {
+        type: JsonSchemaType.Object,
+        definitions: {
+          profile: {
+            type: JsonSchemaType.Object,
+            required: ['city'],
+            properties: { city: { type: JsonSchemaType.String } },
+          },
+        },
+        properties: { profile: { $ref: '#/definitions/profile' } },
+      };
+      const rootSchema = structuredClone(root);
+      new SchemaUtils().dereferenceSchema(rootSchema);
       const validate = requiredValidator.func({
         schema: { type: JsonSchemaType.String },
-        rootSchema: {
-          type: JsonSchemaType.Object,
-          definitions: {
-            profile: {
-              type: JsonSchemaType.Object,
-              required: ['city'],
-              properties: { city: { type: JsonSchemaType.String } },
-            },
-          },
-          properties: { profile: { $ref: '#/definitions/profile' } },
-        },
+        rootSchema,
         propertyId: 'profile.city',
       });
 
@@ -344,12 +352,12 @@ describe('KitValidatorsTests', () => {
       },
     );
 
-    test('should skip when the parent $ref cannot be resolved', () => {
+    test('should skip when the parent property cannot be walked', () => {
       const validate = requiredValidator.func({
         schema: { type: JsonSchemaType.String },
         rootSchema: {
           type: JsonSchemaType.Object,
-          properties: { profile: { $ref: '#/definitions/missing' } },
+          properties: {},
         },
         propertyId: 'profile.city',
       });

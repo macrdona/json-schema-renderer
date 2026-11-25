@@ -73,7 +73,6 @@ export class ReadOnlyTable extends AbstractKitViewControl {
   protected readonly columns = computed(() =>
     requireTableColumns(
       this.schemaApi.getPropertySchema(this.uiElement().controlId),
-      this.schemaApi.getDataSchema(),
       readTableColumnOptions(this.uiElement().options, ColumnsOption),
       ReadOnlyTable.controlSelector,
     ),
@@ -104,7 +103,6 @@ export class ReadOnlyTable extends AbstractKitViewControl {
 
     assertTableItemsSchema(
       this.schemaApi.getPropertySchema(controlId),
-      this.schemaApi.getDataSchema(),
       controlId,
       ReadOnlyTable.controlSelector,
       readTableColumnOptions(this.uiElement().options, ColumnsOption).map(

@@ -1,4 +1,4 @@
-import { JsonSchemaType, TranslatableType } from '@macrdona/json-schema-renderer-core';
+import { JsonSchemaType, SchemaUtils, TranslatableType } from '@macrdona/json-schema-renderer-core';
 import { JsonSchemaRendererKitError } from '../../errors';
 import { ValidationFormat } from '../../validators/validation-format';
 import { TextInputType } from '../text-input/text-input-type';
@@ -41,7 +41,7 @@ describe('EditableTableColumnTests', () => {
     };
 
     it('should resolve string, number, integer, select, and boolean columns', () => {
-      const result = resolveEditableTableColumns(schema, schema, [
+      const result = resolveEditableTableColumns(schema, [
         { propertyId: 'item', label: translationKey('Item') },
         { propertyId: 'quantity', label: translationKey('Qty') },
         { propertyId: 'email', label: translationKey('Email') },
@@ -148,7 +148,7 @@ describe('EditableTableColumnTests', () => {
         { value: 'globex', label: translationKey('Globex') },
       ];
 
-      const result = resolveEditableTableColumns(schema, schema, [
+      const result = resolveEditableTableColumns(schema, [
         { propertyId: 'supplier', label: translationKey('Supplier'), choices },
       ]);
 
@@ -170,7 +170,7 @@ describe('EditableTableColumnTests', () => {
         },
       };
 
-      const result = resolveEditableTableColumns(nullableEnumSchema, nullableEnumSchema, [
+      const result = resolveEditableTableColumns(nullableEnumSchema, [
         { propertyId: 'supplier', label: translationKey('Supplier') },
       ]);
 
@@ -182,7 +182,7 @@ describe('EditableTableColumnTests', () => {
     });
 
     it('should resolve item and column schemas through $ref', () => {
-      const rootSchema = {
+      const root = {
         type: JsonSchemaType.Object,
         definitions: {
           lineItem: {
@@ -205,8 +205,10 @@ describe('EditableTableColumnTests', () => {
           },
         },
       };
+      const rootSchema = structuredClone(root);
+      new SchemaUtils().dereferenceSchema(rootSchema);
 
-      const result = resolveEditableTableColumns(rootSchema.properties.items, rootSchema, [
+      const result = resolveEditableTableColumns(rootSchema.properties.items, [
         { propertyId: 'supplier', label: translationKey('Supplier') },
         { propertyId: 'quantity', label: translationKey('Qty') },
       ]);
@@ -253,7 +255,7 @@ describe('EditableTableColumnTests', () => {
         },
       };
 
-      const result = resolveEditableTableColumns(defaultSchema, defaultSchema, [
+      const result = resolveEditableTableColumns(defaultSchema, [
         { propertyId: 'quantity', label: translationKey('Qty') },
       ]);
 
@@ -271,7 +273,7 @@ describe('EditableTableColumnTests', () => {
         },
       };
 
-      const result = resolveEditableTableColumns(amountSchema, amountSchema, [
+      const result = resolveEditableTableColumns(amountSchema, [
         { propertyId: 'amount', label: translationKey('Amount') },
       ]);
 
@@ -283,14 +285,10 @@ describe('EditableTableColumnTests', () => {
       { propertyId: 'tags', type: 'array' },
     ])('should reject $type columns', ({ propertyId, type }) => {
       expect(() =>
-        resolveEditableTableColumns(schema, schema, [
-          { propertyId, label: translationKey(propertyId) },
-        ]),
+        resolveEditableTableColumns(schema, [{ propertyId, label: translationKey(propertyId) }]),
       ).toThrow(JsonSchemaRendererKitError);
       expect(() =>
-        resolveEditableTableColumns(schema, schema, [
-          { propertyId, label: translationKey(propertyId) },
-        ]),
+        resolveEditableTableColumns(schema, [{ propertyId, label: translationKey(propertyId) }]),
       ).toThrow(
         `[json-schema-renderer-kit] editable-table column "${propertyId}" has unsupported type "${type}". Only string, number, integer, and boolean columns are supported.`,
       );
@@ -367,12 +365,12 @@ describe('EditableTableColumnTests', () => {
       };
 
       expect(() =>
-        resolveEditableTableColumns(unsupportedSchema, unsupportedSchema, [
+        resolveEditableTableColumns(unsupportedSchema, [
           { propertyId: 'tags', label: translationKey('Tags') },
         ]),
       ).toThrow(JsonSchemaRendererKitError);
       expect(() =>
-        resolveEditableTableColumns(unsupportedSchema, unsupportedSchema, [
+        resolveEditableTableColumns(unsupportedSchema, [
           { propertyId: 'tags', label: translationKey('Tags') },
         ]),
       ).toThrow(

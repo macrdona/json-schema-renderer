@@ -48,7 +48,7 @@ describe('JsonSchemaViewTests', () => {
   const instanceId = 'instance-1';
 
   const viewDefinition: ViewDefinition = {
-    jsonSchema: {
+    viewDataSchema: {
       type: JsonSchemaType.Object,
       properties: {
         name: { type: JsonSchemaType.String },

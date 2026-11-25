@@ -22,6 +22,7 @@ import {
 import { CUSTOM_VALIDATORS_TOKENS } from '../../tokens';
 import { LoggerService } from '../logger-service/logger-service';
 import { SchemaService } from '../schema-service/schema-service';
+import { SchemaUtils } from '../schema-utils/schema-utils';
 import { SystemConfigurationService } from '../system-configuration-service/system-configuration-service';
 import { FormService } from './form-service';
 
@@ -154,7 +155,7 @@ async function createValidatedService(options: {
     RenderType.Form,
   );
   schemaService.initialize(systemConfigurationService.getInstanceId(), {
-    jsonSchema: options.schema ?? validatedSchema,
+    formDataSchema: options.schema ?? validatedSchema,
     uiSchema: {
       elementType: ElementType.Layout,
       layoutSelector: 'column-layout',
@@ -244,7 +245,7 @@ describe('FormServiceTests', () => {
     );
     instanceId = systemConfigurationService.getInstanceId();
     schemaService.initialize(instanceId, {
-      jsonSchema: schema,
+      formDataSchema: schema,
       uiSchema: {
         elementType: ElementType.Layout,
         layoutSelector: 'column-layout',
@@ -276,6 +277,26 @@ describe('FormServiceTests', () => {
       expect(service.hasControl('Property')).toBe(false);
       expect(service.hasControl('Property.ChildProperty')).toBe(false);
       expect(service.isFormControl('Property.ChildProperty.ChildProperty')).toBe(true);
+    });
+
+    it('should resolve property schemas through SchemaUtils when initializing', () => {
+      const schemaUtils = TestBed.inject(SchemaUtils);
+      const rootSchema = schemaService.getDataSchema(instanceId);
+      const getDataSchema = vi.spyOn(schemaService, 'getDataSchema');
+      const resolvePropertySchema = vi.spyOn(schemaUtils, 'resolvePropertySchema');
+      const getPropertySchema = vi.spyOn(schemaService, 'getPropertySchema');
+
+      service.initialize(data);
+
+      expect(getDataSchema).toHaveBeenCalledWith(instanceId);
+      expect(resolvePropertySchema).toHaveBeenCalledWith(rootSchema, 'name');
+      expect(resolvePropertySchema).toHaveBeenCalledWith(rootSchema, 'profile.city');
+      expect(resolvePropertySchema).toHaveBeenCalledWith(rootSchema, 'items.0.title');
+      expect(resolvePropertySchema).toHaveBeenCalledWith(
+        rootSchema,
+        'Property.ChildProperty.ChildProperty',
+      );
+      expect(getPropertySchema).not.toHaveBeenCalled();
     });
 
     it('should create empty controls when form data is not provided', () => {
@@ -361,7 +382,7 @@ describe('FormServiceTests', () => {
 
       schemaService.clear(instanceId);
       schemaService.initialize(instanceId, {
-        jsonSchema: invalidSchema,
+        formDataSchema: invalidSchema,
         uiSchema: {
           elementType: ElementType.Layout,
           layoutSelector: 'column-layout',
@@ -397,7 +418,7 @@ describe('FormServiceTests', () => {
 
       schemaService.clear(instanceId);
       schemaService.initialize(instanceId, {
-        jsonSchema: invalidSchema,
+        formDataSchema: invalidSchema,
         uiSchema: {
           elementType: ElementType.Layout,
           layoutSelector: 'column-layout',
@@ -431,7 +452,7 @@ describe('FormServiceTests', () => {
 
       schemaService.clear(instanceId);
       schemaService.initialize(instanceId, {
-        jsonSchema: invalidSchema,
+        formDataSchema: invalidSchema,
         uiSchema: {
           elementType: ElementType.Layout,
           layoutSelector: 'column-layout',
@@ -441,8 +462,7 @@ describe('FormServiceTests', () => {
 
       expectThrownError(() => service.initialize({}), JsonSchemaPropertyError, {
         propertyId: 'items.tags',
-        message:
-          '[json-schema-renderer] Array item property "items.tags" must declare a single items schema.',
+        message: '[json-schema-renderer] Array schema items must be a single schema.',
       });
     });
 
@@ -462,7 +482,7 @@ describe('FormServiceTests', () => {
 
       schemaService.clear(instanceId);
       schemaService.initialize(instanceId, {
-        jsonSchema: invalidSchema,
+        formDataSchema: invalidSchema,
         uiSchema: {
           elementType: ElementType.Layout,
           layoutSelector: 'column-layout',

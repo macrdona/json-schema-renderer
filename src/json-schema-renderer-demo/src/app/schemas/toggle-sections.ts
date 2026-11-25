@@ -48,7 +48,7 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
     id: ToggleSectionId.Profile,
     title: ToggleSectionTitle.Profile,
     viewDefinition: {
-      jsonSchema: {
+      viewDataSchema: {
         type: JsonSchemaType.Object,
         properties: {
           details: {
@@ -104,7 +104,7 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
       },
     },
     formDefinition: {
-      jsonSchema: {
+      formDataSchema: {
         type: JsonSchemaType.Object,
         properties: {
           firstName: { type: JsonSchemaType.String },
@@ -153,7 +153,7 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
     id: ToggleSectionId.Preferences,
     title: ToggleSectionTitle.Preferences,
     viewDefinition: {
-      jsonSchema: {
+      viewDataSchema: {
         type: JsonSchemaType.Object,
         properties: {
           detailsRows: {
@@ -202,7 +202,7 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
       },
     },
     formDefinition: {
-      jsonSchema: {
+      formDataSchema: {
         type: JsonSchemaType.Object,
         properties: {
           channel: { type: JsonSchemaType.String },
@@ -251,7 +251,7 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
     id: ToggleSectionId.LineItems,
     title: ToggleSectionTitle.LineItems,
     viewDefinition: {
-      jsonSchema: {
+      viewDataSchema: {
         type: JsonSchemaType.Object,
         properties: {
           summary: {
@@ -294,7 +294,7 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
       ],
     },
     formDefinition: {
-      jsonSchema: {
+      formDataSchema: {
         type: JsonSchemaType.Object,
         properties: {
           country: { type: JsonSchemaType.String },

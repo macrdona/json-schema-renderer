@@ -59,7 +59,7 @@ const BulletListItem = {
 } as const;
 
 export const translationsFormDefinition: FormDefinition = {
-  jsonSchema: {
+  formDataSchema: {
     type: JsonSchemaType.Object,
     title: 'Translations',
     properties: {
