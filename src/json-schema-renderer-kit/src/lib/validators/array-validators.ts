@@ -66,8 +66,8 @@ export const maxItemsValidator = asCustomValidatorToken(
 
 export const uniqueItemsValidator = asCustomValidatorToken(
   ValidationErrorType.UniqueItems,
-  ({ schema, rootSchema }): CustomValidatorFn => {
-    const applies = isPrimitiveArraySchema(schema, rootSchema) && schema.uniqueItems === true;
+  ({ schema }): CustomValidatorFn => {
+    const applies = isPrimitiveArraySchema(schema) && schema.uniqueItems === true;
 
     return (value) => {
       if (!applies || isEmptyValue(value) || !Array.isArray(value)) {

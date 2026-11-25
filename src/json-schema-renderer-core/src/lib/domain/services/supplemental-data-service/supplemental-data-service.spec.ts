@@ -5,6 +5,7 @@ import {
   InvalidPropertyIdError,
   JsonSchema,
   JsonSchemaParserError,
+  JsonSchemaRefResolutionError,
   JsonSchemaRendererCoreError,
   JsonSchemaType,
 } from '../../models';
@@ -25,24 +26,23 @@ function expectThrownError<T extends Error>(
   expect(thrown).toMatchObject(expected);
 }
 import { LoggerService } from '../logger-service/logger-service';
+import { SchemaService } from '../schema-service/schema-service';
 import { SupplementalDataService } from './supplemental-data-service';
 
 describe('SupplementalDataServiceTests', () => {
   let service: SupplementalDataService;
   let logger: Mocked<LoggerService>;
+  let schemaService: Mocked<SchemaService>;
 
   const schema: JsonSchema = {
     type: JsonSchemaType.Object,
-    definitions: {
-      city: { type: JsonSchemaType.String },
-    },
     properties: {
       name: { type: JsonSchemaType.String },
       age: { type: JsonSchemaType.Integer },
       profile: {
         type: JsonSchemaType.Object,
         properties: {
-          city: { $ref: '#/definitions/city' },
+          city: { type: JsonSchemaType.String },
           active: { type: JsonSchemaType.Boolean },
         },
       },
@@ -69,10 +69,17 @@ describe('SupplementalDataServiceTests', () => {
       debug: vi.fn(),
       trace: vi.fn(),
     } as unknown as Mocked<LoggerService>;
+    schemaService = {
+      cloneAndDereferenceSchema: vi.fn((value: JsonSchema) => value),
+    } as unknown as Mocked<SchemaService>;
 
     await TestBed.configureTestingModule({
       schemas: [NO_ERRORS_SCHEMA],
-      providers: [SupplementalDataService, { provide: LoggerService, useValue: logger }],
+      providers: [
+        SupplementalDataService,
+        { provide: LoggerService, useValue: logger },
+        { provide: SchemaService, useValue: schemaService },
+      ],
     }).compileComponents();
 
     service = TestBed.inject(SupplementalDataService);
@@ -100,6 +107,7 @@ describe('SupplementalDataServiceTests', () => {
         expect(service.getValue('name')).toBeUndefined();
         expect(service.hasProperty('name')).toBe(false);
         expect(logger.warn).not.toHaveBeenCalled();
+        expect(schemaService.cloneAndDereferenceSchema).not.toHaveBeenCalled();
       },
     );
 
@@ -152,6 +160,41 @@ describe('SupplementalDataServiceTests', () => {
           propertyId: '',
           type: JsonSchemaType.Object,
           message: '[json-schema-renderer] Unable to parse value as object.',
+        },
+      );
+    });
+
+    it('should parse using the schema returned by cloneAndDereferenceSchema', () => {
+      const dereferenced: JsonSchema = {
+        type: JsonSchemaType.Object,
+        properties: {
+          name: { type: JsonSchemaType.Integer },
+        },
+      };
+      schemaService.cloneAndDereferenceSchema.mockReturnValue(dereferenced);
+
+      service.initialize(schema, { name: '9' });
+
+      expect(schemaService.cloneAndDereferenceSchema).toHaveBeenCalledWith(schema);
+      expect(service.getValue('name')).toBe(9);
+    });
+
+    it('should throw when cloneAndDereferenceSchema cannot resolve a $ref', () => {
+      schemaService.cloneAndDereferenceSchema.mockImplementation(() => {
+        throw new JsonSchemaRefResolutionError(
+          'Unable to resolve $ref: #/definitions/missing',
+          '',
+          '#/definitions/missing',
+        );
+      });
+
+      expectThrownError(
+        () => service.initialize(schema, { name: 'Ada' }),
+        JsonSchemaRefResolutionError,
+        {
+          propertyId: '',
+          $ref: '#/definitions/missing',
+          message: '[json-schema-renderer] Unable to resolve $ref: #/definitions/missing',
         },
       );
     });

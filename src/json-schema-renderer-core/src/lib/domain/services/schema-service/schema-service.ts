@@ -16,7 +16,8 @@ import viewModelSchemaMeta from '../../meta-schemas/view-model-schema.meta.json'
 import { SchemaUtils } from '../schema-utils/schema-utils';
 
 const SchemaName = {
-  JsonSchema: 'jsonSchema',
+  FormDataSchema: 'formDataSchema',
+  ViewDataSchema: 'viewDataSchema',
   SupplementalDataSchema: 'supplementalDataSchema',
   UiSchema: 'uiSchema',
   ViewModelSchema: 'viewModelSchema',
@@ -42,34 +43,38 @@ const RootObjectTypeMessage = (schemaName: string): string =>
 
 /**
  * This is an app-wide service that validates form and view definition schemas against the library meta-schemas, and caches the
- * data schema and resolved property schemas of each form or view instance by its instance identifier.
+ * dereferenced data schema of each form or view instance by its instance identifier.
  */
 @Injectable({ providedIn: 'root' })
 export class SchemaService {
   private readonly schemaUtils = inject(SchemaUtils);
   private readonly dataSchemas = new Map<string, JsonSchema>();
-  private readonly propertySchemas = new Map<string, Map<string, JsonSchema>>();
   private readonly optionValidators = new Map<ElementRegistryKind, Map<string, ValidateFunction>>();
   private readonly ajv = this.createAjv();
   private readonly validators = this.compileValidators();
 
   /**
    * Validates the schemas in a form or view definition and caches a frozen copy of the data schema for the instance.
-   * The data schema and supplemental data schema must have a root of type object.
+   * Every $ref in the data schema is resolved before the schema is frozen, so the cached schema is an acyclic tree that
+   * does not require further $ref resolution. Recursive definitions are rejected. The data schema and supplemental data
+   * schema must have a root of type object.
    *
    * @param instanceId - the identifier of the form or view instance
    * @param definition - the form or view definition containing the schemas to validate
    * @see clear
+   * @see SchemaUtils
    * @throws {JsonSchemaRendererCoreError} when the schemas for the instance have already been initialized
    * @throws {SchemaValidationError} when a schema does not conform to its meta-schema, or the data schema or supplemental data schema root is not of type object
+   * @throws {JsonSchemaRefResolutionError} when a $ref in the data schema cannot be resolved, is circular, or is recursive
    */
   initialize(instanceId: string, definition: FormDefinition | ViewDefinition): void {
     if (this.dataSchemas.has(instanceId)) {
       throw new JsonSchemaRendererCoreError(AlreadyInitializedMessage(instanceId));
     }
 
-    this.validateSchema(SchemaName.JsonSchema, definition.jsonSchema, this.validators.jsonSchema);
-    this.assertRootObjectType(SchemaName.JsonSchema, definition.jsonSchema);
+    const { dataSchema, schemaName } = this.getDataSchemaFromDefinition(definition);
+    this.validateSchema(schemaName, dataSchema, this.validators.jsonSchema);
+    this.assertRootObjectType(schemaName, dataSchema);
 
     if (definition.supplementalDataSchema !== undefined) {
       this.validateSchema(
@@ -93,11 +98,25 @@ export class SchemaService {
       );
     }
 
-    this.dataSchemas.set(instanceId, this.freezeSchema(structuredClone(definition.jsonSchema)));
+    this.dataSchemas.set(instanceId, this.freezeSchema(dataSchema));
   }
 
   /**
-   * Returns the cached data schema for a form or view instance. The returned schema is frozen.
+   * Returns a cloned, fully dereferenced copy of the schema without mutating the caller's schema.
+   * The result is an acyclic tree; recursive definitions throw.
+   *
+   * @param schema - the schema to clone and dereference
+   * @returns a cloned schema with every $ref inlined
+   * @see SchemaUtils.dereferenceSchema
+   * @throws {JsonSchemaRefResolutionError} when a $ref cannot be resolved, is circular, or is recursive
+   */
+  cloneAndDereferenceSchema(schema: JsonSchema): JsonSchema {
+    return this.schemaUtils.dereferenceSchema(structuredClone(schema));
+  }
+
+  /**
+   * Returns the cached data schema for a form or view instance. The returned schema is frozen, acyclic, and has all
+   * $ref references resolved.
    *
    * @param instanceId - the identifier of the form or view instance
    * @returns the data schema for the instance
@@ -113,17 +132,16 @@ export class SchemaService {
   }
 
   /**
-   * Returns the schema for a property, resolving references and caching the result for the instance.
+   * Returns the schema for a property from the cached dereferenced data schema.
    * Array index segments in the property identifier are ignored when traversing array items.
    *
    * @param instanceId - the identifier of the form or view instance
    * @param propertyId - the identifier of the property
-   * @returns the resolved property schema
+   * @returns the property schema
    * @see SchemaUtils
    * @throws {InvalidPropertyIdError} when the property identifier is invalid or does not match a property in the data schema
    * @throws {JsonSchemaRendererCoreError} when the schemas for the instance have not been initialized
-   * @throws {JsonSchemaRefResolutionError} when a $ref along the property path cannot be resolved or is circular
-   * @throws {JsonSchemaTypeError} when a schema along the property path has a missing or invalid type
+   * @throws {JsonSchemaTypeError} when a schema along the property path has a missing or invalid type, or is not of type object when looking up a nested property
    * @throws {JsonSchemaPropertyError} when an array schema along the property path does not declare a single items schema
    */
   getPropertySchema(instanceId: string, propertyId: string): JsonSchema {
@@ -131,18 +149,7 @@ export class SchemaService {
       throw new InvalidPropertyIdError(InvalidPropertyIdMessage(propertyId), propertyId);
     }
 
-    const cache = this.getPropertySchemaCache(instanceId);
-    const cached = cache.get(propertyId);
-    if (cached !== undefined) {
-      return cached;
-    }
-
-    const resolved = this.schemaUtils.resolvePropertySchema(
-      this.getDataSchema(instanceId),
-      propertyId,
-    );
-    cache.set(propertyId, resolved);
-    return resolved;
+    return this.schemaUtils.resolvePropertySchema(this.getDataSchema(instanceId), propertyId);
   }
 
   /**
@@ -153,7 +160,6 @@ export class SchemaService {
    */
   clear(instanceId: string): void {
     this.dataSchemas.delete(instanceId);
-    this.propertySchemas.delete(instanceId);
   }
 
   /**
@@ -188,21 +194,33 @@ export class SchemaService {
     this.validateSchema(`options(${selector})`, options, validate);
   }
 
-  private getPropertySchemaCache(instanceId: string): Map<string, JsonSchema> {
-    this.getDataSchema(instanceId);
-    const existing = this.propertySchemas.get(instanceId);
-    if (existing !== undefined) {
-      return existing;
-    }
-
-    const cache = new Map<string, JsonSchema>();
-    this.propertySchemas.set(instanceId, cache);
-    return cache;
+  private freezeSchema(schema: JsonSchema): JsonSchema {
+    const dereferenced = this.cloneAndDereferenceSchema(schema);
+    this.deepFreeze(dereferenced);
+    return dereferenced;
   }
 
-  private freezeSchema(schema: JsonSchema): JsonSchema {
-    this.deepFreeze(schema);
-    return schema;
+  private getDataSchemaFromDefinition(definition: FormDefinition | ViewDefinition): {
+    dataSchema: JsonSchema;
+    schemaName: SchemaName;
+  } {
+    if (this.isFormDefinition(definition)) {
+      return {
+        dataSchema: definition.formDataSchema,
+        schemaName: SchemaName.FormDataSchema,
+      };
+    }
+
+    return {
+      dataSchema: definition.viewDataSchema,
+      schemaName: SchemaName.ViewDataSchema,
+    };
+  }
+
+  private isFormDefinition(
+    definition: FormDefinition | ViewDefinition,
+  ): definition is FormDefinition {
+    return SchemaName.FormDataSchema in definition;
   }
 
   private deepFreeze(value: unknown, visited: WeakSet<object> = new WeakSet<object>()): void {

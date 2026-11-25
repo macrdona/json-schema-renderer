@@ -73,22 +73,20 @@ export abstract class ReadonlyDataProcessingService {
   }
 
   /**
-   * Parses the data against the root schema and stores the result. Keys not declared in the schema are dropped, and properties
-   * that fail to parse are passed to {@link handleParseError}.
+   * Parses the data against a fully dereferenced root schema and stores the result. Keys not declared in the schema are
+   * dropped, and properties that fail to parse are passed to {@link handleParseError}.
    *
-   * @param rootSchema - the root schema to parse the data against
+   * @param rootSchema - the fully dereferenced root schema to parse the data against
    * @param data - the data to parse
    * @throws {JsonSchemaParserError} when the root schema is not of type object
    * @throws {JsonSchemaTypeError} when the root schema has a missing or invalid type
-   * @throws {JsonSchemaRefResolutionError} when a $ref in the root schema cannot be resolved or is circular
    */
   protected parseData(rootSchema: JsonSchema, data: Record<string, unknown>): void {
-    const resolved = this.schemaUtils.resolveSchema(rootSchema, rootSchema);
-    if (this.schemaUtils.getPropertyType(resolved) !== JsonSchemaType.Object) {
+    if (this.schemaUtils.getPropertyType(rootSchema) !== JsonSchemaType.Object) {
       throw new JsonSchemaParserError(ObjectParseMessage, EmptyPropertyId, JsonSchemaType.Object);
     }
 
-    this.values = this.parseObject(rootSchema, resolved, data, EmptyPropertyId);
+    this.values = this.parseObject(rootSchema, data, EmptyPropertyId);
   }
 
   protected isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -96,7 +94,6 @@ export abstract class ReadonlyDataProcessingService {
   }
 
   private parseObject(
-    rootSchema: JsonSchema,
     schema: JsonSchema,
     data: Record<string, unknown>,
     path: string,
@@ -110,7 +107,7 @@ export abstract class ReadonlyDataProcessingService {
 
       const propertyPath = this.joinPath(path, key);
       try {
-        result[key] = this.parseProperty(rootSchema, propertySchema, data[key], propertyPath);
+        result[key] = this.parseProperty(propertySchema, data[key], propertyPath);
       } catch (error) {
         this.handleParseError(propertyPath, error);
       }
@@ -119,51 +116,39 @@ export abstract class ReadonlyDataProcessingService {
     return result;
   }
 
-  private parseProperty(
-    rootSchema: JsonSchema,
-    schema: JsonSchema,
-    value: unknown,
-    path: string,
-  ): unknown {
-    const resolved = this.schemaUtils.resolveSchema(rootSchema, schema, path);
-
+  private parseProperty(schema: JsonSchema, value: unknown, path: string): unknown {
     if (value === null) {
-      return this.schemaUtils.parseValue(rootSchema, resolved, null, path);
+      return this.schemaUtils.parseValue(schema, null, path);
     }
 
-    const type = this.schemaUtils.getPropertyType(resolved, path);
+    const type = this.schemaUtils.getPropertyType(schema, path);
     if (type === JsonSchemaType.Object) {
       if (!this.isPlainObject(value)) {
         throw new JsonSchemaParserError(ObjectParseMessage, path, JsonSchemaType.Object);
       }
 
-      return this.parseObject(rootSchema, resolved, value, path);
+      return this.parseObject(schema, value, path);
     }
 
     if (type === JsonSchemaType.Array) {
-      return this.parseArray(rootSchema, resolved, value, path);
+      return this.parseArray(schema, value, path);
     }
 
-    return this.schemaUtils.parseValue(rootSchema, resolved, value, path);
+    return this.schemaUtils.parseValue(schema, value, path);
   }
 
-  private parseArray(
-    rootSchema: JsonSchema,
-    schema: JsonSchema,
-    value: unknown,
-    path: string,
-  ): unknown[] {
+  private parseArray(schema: JsonSchema, value: unknown, path: string): unknown[] {
     if (!Array.isArray(value)) {
       throw new JsonSchemaParserError(ArrayParseMessage, path, JsonSchemaType.Array);
     }
 
-    const itemSchema = this.schemaUtils.resolveItemsSchema(rootSchema, schema, path);
+    const itemSchema = this.schemaUtils.getItemsSchema(schema, path);
     const result: unknown[] = [];
 
     value.forEach((entry, index) => {
       const entryPath = this.joinPath(path, String(index));
       try {
-        result.push(this.parseProperty(rootSchema, itemSchema, entry, entryPath));
+        result.push(this.parseProperty(itemSchema, entry, entryPath));
       } catch (error) {
         this.handleParseError(entryPath, error);
       }

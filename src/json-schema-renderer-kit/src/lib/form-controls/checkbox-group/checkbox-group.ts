@@ -7,7 +7,7 @@ import {
   TranslatableOptionSchema,
   type KitChoice,
 } from '../../shared';
-import { primaryType, resolveItemsSchema } from '../../validators/validator-utils';
+import { getItemsSchema, primaryType } from '../../validators/validator-utils';
 import { AbstractKitSimpleFormControl, KitFormControlOption } from '../abstract';
 
 const EMPTY_CHOICES: readonly KitChoice[] = [];
@@ -92,7 +92,7 @@ export class CheckboxGroup extends AbstractKitSimpleFormControl {
     super.validateSchemaTypeCompatibility(controlId);
 
     const schema = this.schemaApi.getPropertySchema(controlId);
-    const items = resolveItemsSchema(schema, this.schemaApi.getDataSchema());
+    const items = getItemsSchema(schema);
     const itemType = items === null ? null : primaryType(items);
     if (
       itemType === null ||

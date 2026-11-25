@@ -13,7 +13,8 @@ export class SchemaApi {
   readonly #systemConfigurationService = inject(SystemConfigurationService);
 
   /**
-   * Gets the data schema (the `jsonSchema`) of the current form or view. The returned schema is frozen and cannot be modified.
+   * Gets the data schema of the current form (`formDataSchema`) or view (`viewDataSchema`). The returned schema is
+   * frozen, cannot be modified, and has all $ref references resolved.
    *
    * @returns the data schema of the current form or view
    * @throws {JsonSchemaRendererCoreError} when the schemas have not been initialized
@@ -23,16 +24,16 @@ export class SchemaApi {
   }
 
   /**
-   * Gets the schema of a property in the data schema, with all $ref references resolved. Array index segments in the
-   * property identifier are ignored (e.g. "items.0.name" resolves to the "name" property of the array items schema).
+   * Gets the schema of a property in the data schema. The data schema is frozen and has all $ref references resolved.
+   * Array index segments in the property identifier are ignored (e.g. "items.0.name" resolves to the "name" property
+   * of the array items schema).
    *
    * @param propertyId - the property identifier
-   * @returns the resolved property schema
+   * @returns the property schema
    * @see SchemaUtils
    * @throws {InvalidPropertyIdError} when the property identifier is invalid or does not match a property in the data schema
    * @throws {JsonSchemaRendererCoreError} when the schemas have not been initialized
-   * @throws {JsonSchemaRefResolutionError} when a $ref along the property path cannot be resolved or is circular
-   * @throws {JsonSchemaTypeError} when a schema along the property path has a missing or invalid type
+   * @throws {JsonSchemaTypeError} when a schema along the property path has a missing or invalid type, or is not of type object when looking up a nested property
    * @throws {JsonSchemaPropertyError} when an array schema along the property path does not declare a single items schema
    */
   getPropertySchema(propertyId: string): JsonSchema {

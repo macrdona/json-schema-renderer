@@ -50,16 +50,13 @@ describe('ReadonlyDataProcessingServiceTests', () => {
 
   const schema: JsonSchema = {
     type: JsonSchemaType.Object,
-    definitions: {
-      city: { type: JsonSchemaType.String },
-    },
     properties: {
       name: { type: JsonSchemaType.String },
       nickname: { type: [JsonSchemaType.String, JsonSchemaType.Null] },
       profile: {
         type: JsonSchemaType.Object,
         properties: {
-          city: { $ref: '#/definitions/city' },
+          city: { type: JsonSchemaType.String },
           address: {
             type: JsonSchemaType.Object,
             properties: {
@@ -109,7 +106,7 @@ describe('ReadonlyDataProcessingServiceTests', () => {
       expect(service.getValue('nickname')).toBeNull();
     });
 
-    it('should resolve $ref property schemas when loading nested data', () => {
+    it('should parse inlined nested property schemas when loading nested data', () => {
       service.load(schema, { profile: { city: 12 } });
 
       expect(service.getValue('profile.city')).toBe('12');

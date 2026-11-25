@@ -14,9 +14,9 @@ import {
 import { ValidationFormat } from '../../validators/validation-format';
 import {
   allowsNull,
+  getItemsSchema,
   isPrimitiveType,
   primaryType,
-  resolveItemsSchema,
 } from '../../validators/validator-utils';
 import { TextInputType } from '../text-input/text-input-type';
 
@@ -57,35 +57,37 @@ const SelectRequiresStringMessage = (propertyId: string): string =>
 const SelectRequiresChoicesMessage = (propertyId: string): string =>
   `${ControlSelector} column "${propertyId}" is a select column but has no choices or string enum values.`;
 
+/**
+ * Maps UI column definitions onto editable table columns derived from the array item schema.
+ *
+ * @param schema - the dereferenced array property schema
+ * @param columnDefinitions - the column definitions from the UI schema options
+ * @returns the resolved editable table columns
+ * @throws {JsonSchemaRendererKitError} when a column is missing, is not a primitive type, or has invalid select choices
+ */
 export function resolveEditableTableColumns(
   schema: JsonSchema,
-  rootSchema: JsonSchema,
   columnDefinitions: readonly TableColumnOption[],
 ): readonly EditableTableColumn[] {
-  const requiredProperties = resolveRequiredItemProperties(schema, rootSchema);
-  return requireTableColumns(schema, rootSchema, columnDefinitions, ControlSelector).map(
-    (column) => {
-      const definition = columnDefinitions.find((entry) => entry.propertyId === column.propertyId);
-      return toColumn(
-        column.propertyId,
-        column.schema,
-        column.label,
-        definition?.choices,
-        requiredProperties.has(column.propertyId),
-      );
-    },
-  );
+  const requiredProperties = resolveRequiredItemProperties(schema);
+  return requireTableColumns(schema, columnDefinitions, ControlSelector).map((column) => {
+    const definition = columnDefinitions.find((entry) => entry.propertyId === column.propertyId);
+    return toColumn(
+      column.propertyId,
+      column.schema,
+      column.label,
+      definition?.choices,
+      requiredProperties.has(column.propertyId),
+    );
+  });
 }
 
 export function createEmptyRow(columns: readonly EditableTableColumn[]): Record<string, unknown> {
   return Object.fromEntries(columns.map((column) => [column.propertyId, column.emptyValue]));
 }
 
-function resolveRequiredItemProperties(
-  schema: JsonSchema,
-  rootSchema: JsonSchema,
-): ReadonlySet<string> {
-  const items = resolveItemsSchema(schema, rootSchema);
+function resolveRequiredItemProperties(schema: JsonSchema): ReadonlySet<string> {
+  const items = getItemsSchema(schema);
   if (items === null || !Array.isArray(items.required)) {
     return new Set();
   }

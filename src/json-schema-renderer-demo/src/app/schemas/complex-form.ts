@@ -46,7 +46,7 @@ export const ComplexFormChoice = {
 } as const;
 
 export const complexFormDefinition: FormDefinition = {
-  jsonSchema: {
+  formDataSchema: {
     type: JsonSchemaType.Object,
     title: 'Account intake',
     properties: {

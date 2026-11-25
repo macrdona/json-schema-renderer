@@ -62,7 +62,7 @@ describe('ViewDataServiceTests', () => {
     const schemaService = TestBed.inject(SchemaService);
     const systemConfigurationService = TestBed.inject(SystemConfigurationService);
     schemaService.initialize(systemConfigurationService.getInstanceId(), {
-      jsonSchema: schema,
+      viewDataSchema: schema,
       uiSchema: {
         elementType: ElementType.Layout,
         layoutSelector: 'column-layout',

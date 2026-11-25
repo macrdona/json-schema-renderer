@@ -97,39 +97,32 @@ export function isSingleItemsArraySchema(schema: JsonSchema): boolean {
   return items !== undefined && !Array.isArray(items);
 }
 
-export function isPrimitiveArraySchema(schema: JsonSchema, rootSchema: JsonSchema): boolean {
-  if (!isSingleItemsArraySchema(schema)) {
-    return false;
-  }
-
-  const items = schema.items;
-  if (items === undefined || Array.isArray(items)) {
-    return false;
-  }
-
+/**
+ * Returns the items schema of an array property, or null when items are missing or a tuple schema.
+ *
+ * @param schema - the array property schema, expected to already have $ref references inlined
+ * @returns the items schema, or null when {@link SchemaUtils.getItemsSchema} throws
+ */
+export function getItemsSchema(schema: JsonSchema): JsonSchema | null {
   try {
-    const resolvedItems = schemaUtils.resolveSchema(rootSchema, items);
-    const itemType = schemaUtils.getPropertyType(resolvedItems);
-    return isPrimitiveType(itemType);
-  } catch {
-    return false;
-  }
-}
-
-export function resolveSchema(schema: JsonSchema, rootSchema: JsonSchema): JsonSchema | null {
-  try {
-    return schemaUtils.resolveSchema(rootSchema, schema);
+    return schemaUtils.getItemsSchema(schema);
   } catch {
     return null;
   }
 }
 
-export function resolveItemsSchema(schema: JsonSchema, rootSchema: JsonSchema): JsonSchema | null {
-  try {
-    return schemaUtils.resolveItemsSchema(rootSchema, schema);
-  } catch {
-    return null;
+export function isPrimitiveArraySchema(schema: JsonSchema): boolean {
+  if (primaryType(schema) !== JsonSchemaType.Array) {
+    return false;
   }
+
+  const items = getItemsSchema(schema);
+  if (items === null) {
+    return false;
+  }
+
+  const itemType = primaryType(items);
+  return itemType !== null && isPrimitiveType(itemType);
 }
 
 export function asCustomValidatorToken(

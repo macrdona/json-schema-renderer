@@ -50,7 +50,7 @@ describe('JsonSchemaFormTests', () => {
   const instanceId = 'instance-1';
 
   const formDefinition: FormDefinition = {
-    jsonSchema: {
+    formDataSchema: {
       type: JsonSchemaType.Object,
       properties: {
         name: { type: JsonSchemaType.String },

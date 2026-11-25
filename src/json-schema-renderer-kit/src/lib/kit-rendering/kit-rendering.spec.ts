@@ -155,7 +155,7 @@ describe('KitRenderingTests', () => {
     formData: Record<string, unknown> | null = null,
   ): ComponentFixture<FormHost> {
     const fixture = TestBed.createComponent(FormHost);
-    fixture.componentInstance.definition = { jsonSchema, uiSchema };
+    fixture.componentInstance.definition = { formDataSchema: jsonSchema, uiSchema };
     fixture.componentInstance.formData = formData;
     fixture.detectChanges();
     return fixture;
@@ -166,7 +166,7 @@ describe('KitRenderingTests', () => {
     viewData: Record<string, unknown> | null = null,
   ): ComponentFixture<ViewHost> {
     const fixture = TestBed.createComponent(ViewHost);
-    fixture.componentInstance.definition = { jsonSchema, uiSchema };
+    fixture.componentInstance.definition = { viewDataSchema: jsonSchema, uiSchema };
     fixture.componentInstance.viewData = viewData;
     fixture.detectChanges();
     return fixture;
@@ -260,7 +260,7 @@ describe('KitRenderingTests', () => {
   it('should fail to load the form when the form definition is invalid', () => {
     const fixture = TestBed.createComponent(FormHost);
     fixture.componentInstance.definition = {
-      jsonSchema,
+      formDataSchema: jsonSchema,
       uiSchema: {
         elementType: ElementType.Control,
         controlId: 'bad id',

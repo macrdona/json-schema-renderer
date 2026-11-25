@@ -4,10 +4,10 @@ import { ValidationErrorType } from './validation-error-type';
 import {
   asCustomValidatorToken,
   createError,
+  getItemsSchema,
   isEmptyValue,
   isPrimitiveArraySchema,
   primaryType,
-  resolveItemsSchema,
   valuesEqual,
   type ValidatorTranslation,
 } from './validator-utils';
@@ -54,9 +54,9 @@ function createPrimitiveArrayEnumValidator(enumValues: readonly unknown[]): Cust
 
 export const enumValidator = asCustomValidatorToken(
   ValidationErrorType.Enum,
-  ({ schema, rootSchema }): CustomValidatorFn => {
-    if (isPrimitiveArraySchema(schema, rootSchema)) {
-      const itemsSchema = resolveItemsSchema(schema, rootSchema);
+  ({ schema }): CustomValidatorFn => {
+    if (isPrimitiveArraySchema(schema)) {
+      const itemsSchema = getItemsSchema(schema);
       const enumValues = schema.enum ?? itemsSchema?.enum;
       if (enumValues === undefined) {
         return () => null;

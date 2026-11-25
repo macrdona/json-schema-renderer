@@ -22,6 +22,8 @@ const UnsupportedRefMessage = (ref: string): string =>
   `Only local definition $ref lookups are supported: ${ref}`;
 const UnresolvedRefMessage = (ref: string): string => `Unable to resolve $ref: ${ref}`;
 const CircularRefMessage = (ref: string): string => `Circular $ref detected: ${ref}`;
+const RecursiveRefMessage = (ref: string): string => `Recursive $ref is not supported: ${ref}`;
+const RecursiveSchemaMessage = 'Recursive schema definition is not supported.';
 const UnsupportedPropertyTypeMessage = (type: string): string =>
   `Unsupported property type: ${type}`;
 const MissingPropertyTypeMessage = 'Property schema is missing a type.';
@@ -37,6 +39,7 @@ const ArrayItemsSchemaMessage = 'Array schema items must be a single schema.';
 const PrimitiveArrayItemsMessage = 'Array items type must be primitive.';
 const MissingPropertySchemaMessage = (propertyId: string): string =>
   `Unable to find property schema for "${propertyId}".`;
+const ObjectPropertySchemaMessage = 'Property schema must have type "object" to have properties.';
 const ObjectParseMessage = 'Unable to parse value as object.';
 const JsonbParseMessage = 'Unable to parse value as jsonb.';
 
@@ -59,7 +62,7 @@ export class SchemaUtils {
    * @see resolveSchema
    * @throws {JsonSchemaRefResolutionError} when the $ref is not a local definition reference, is malformed, or points to a definition that does not exist
    */
-  resolveRef(schema: JsonSchema, ref: string, propertyId = EmptyPropertyId): JsonSchema {
+  private resolveRef(schema: JsonSchema, ref: string, propertyId = EmptyPropertyId): JsonSchema {
     if (!ref.startsWith(LOCAL_REF_PREFIX)) {
       throw new JsonSchemaRefResolutionError(UnsupportedRefMessage(ref), propertyId, ref);
     }
@@ -90,13 +93,15 @@ export class SchemaUtils {
   }
 
   /**
-   * Resolves all $ref references in a property schema, including chained references, using {@link resolveRef}.
+   * Resolves all $ref references in a property schema, including chained references.
    * It throws an error if a circular reference is detected. A schema without a $ref is returned as is.
+   * Intended for {@link dereferenceSchema}; callers working from a cached data schema should not need this.
    *
    * @param rootSchema - the root schema as provided in the form or view definition
    * @param schema - a property schema that may contain a $ref to resolve
    * @param propertyId - the property identifier of the property schema
    * @returns the schema with all $ref references resolved
+   * @see dereferenceSchema
    * @throws {JsonSchemaRefResolutionError} when a circular $ref is detected, or a $ref in the chain cannot be resolved
    */
   resolveSchema(
@@ -169,44 +174,38 @@ export class SchemaUtils {
   }
 
   /**
-   * Resolves the items schema of an array property using {@link resolveSchema}.
-   * It throws an error if the items schema is missing or is an array (tuple validation is not supported).
+   * Returns the items schema of an array property. Tuple items schemas are not supported.
+   * The provided schema is expected to already have $ref references resolved.
    *
-   * @param rootSchema - the root schema as provided in the form or view definition
    * @param schema - the array property schema
    * @param propertyId - the property identifier of the array schema
-   * @returns the resolved items schema
+   * @returns the items schema
    * @throws {JsonSchemaPropertyError} when the items schema is missing or is an array of schemas
-   * @throws {JsonSchemaRefResolutionError} when a $ref in the items schema cannot be resolved or is circular
    */
-  resolveItemsSchema(
-    rootSchema: JsonSchema,
-    schema: JsonSchema,
-    propertyId = EmptyPropertyId,
-  ): JsonSchema {
+  getItemsSchema(schema: JsonSchema, propertyId = EmptyPropertyId): JsonSchema {
     const items = schema.items;
     if (items === undefined || Array.isArray(items)) {
       throw new JsonSchemaPropertyError(ArrayItemsSchemaMessage, propertyId);
     }
 
-    return this.resolveSchema(rootSchema, items, propertyId);
+    return items;
   }
 
   /**
-   * Resolves the schema of a property identified by its property path, including any $ref references.
-   * It throws an error if the property identifier is invalid or a property schema is missing.
+   * Resolves the schema of a property identified by its property path. The provided root schema is expected to already
+   * have $ref references resolved. It throws an error if the property identifier is invalid or a property schema is missing.
    *
    * Array index segments in the property path are ignored when traversing array items (see {@link stripIndexSegments}).
-   * When a segment traverses a schema of type 'array', its items schema is expected to be of type 'object'.
+   * When a segment traverses a schema of type 'array', its items schema is used. The schema that properties are
+   * looked up on must be of type 'object', otherwise an error is thrown.
    * For example, "items.0.name" resolves to the "name" property of the array items schema.
    *
-   * @param rootSchema - the root schema as provided in the form or view definition
+   * @param rootSchema - the dereferenced root schema
    * @param propertyId - the property identifier of the property schema
    * @returns the schema definition of the last segment in the property path
    * @see resolveParentPropertySchema
    * @throws {InvalidPropertyIdError} when the property identifier contains an empty segment, or a segment does not match a property in the schema
-   * @throws {JsonSchemaRefResolutionError} when a $ref along the property path cannot be resolved or is circular
-   * @throws {JsonSchemaTypeError} when a schema along the property path has a missing or invalid type
+   * @throws {JsonSchemaTypeError} when a schema along the property path has a missing or invalid type, or is not of type object when looking up a nested property
    * @throws {JsonSchemaPropertyError} when an array schema along the property path does not declare a single items schema
    */
   resolvePropertySchema(rootSchema: JsonSchema, propertyId: string): JsonSchema {
@@ -218,9 +217,14 @@ export class SchemaUtils {
         throw new InvalidPropertyIdError(MissingPropertySchemaMessage(propertyId), propertyId);
       }
 
-      current = this.resolveSchema(rootSchema, current, propertyId);
-      if (this.getPropertyType(current, propertyId) === JsonSchemaType.Array) {
-        current = this.resolveItemsSchema(rootSchema, current, propertyId);
+      let type = this.getPropertyType(current, propertyId);
+      if (type === JsonSchemaType.Array) {
+        current = this.getItemsSchema(current, propertyId);
+        type = this.getPropertyType(current, propertyId);
+      }
+
+      if (type !== JsonSchemaType.Object) {
+        throw new JsonSchemaTypeError(ObjectPropertySchemaMessage, propertyId, type);
       }
 
       const properties = current.properties;
@@ -231,21 +235,20 @@ export class SchemaUtils {
       current = properties[segment]!;
     }
 
-    return this.resolveSchema(rootSchema, current, propertyId);
+    return current;
   }
 
   /**
-   * Resolves the schema of the parent property identified by its property path, including any $ref references.
-   * Array index segments in the property path are ignored when traversing array items. When the parent is an array,
-   * its items schema is returned. When the property is at the root level, the root schema is returned.
-   * For example, "items.0.name" resolves to the items schema of the "items" array.
+   * Resolves the schema of the parent property identified by its property path. The provided root schema is expected
+   * to already have $ref references resolved. Array index segments in the property path are ignored when traversing
+   * array items. When the parent is an array, its items schema is returned. When the property is at the root level,
+   * the root schema is returned. For example, "items.0.name" resolves to the items schema of the "items" array.
    *
-   * @param rootSchema - the root schema as provided in the form or view definition
+   * @param rootSchema - the dereferenced root schema
    * @param propertyId - the property identifier of the property schema
-   * @returns the resolved parent property schema
+   * @returns the parent property schema
    * @see resolvePropertySchema
    * @throws {InvalidPropertyIdError} when the property identifier contains an empty segment, or a parent segment does not match a property in the schema
-   * @throws {JsonSchemaRefResolutionError} when a $ref along the property path cannot be resolved or is circular
    * @throws {JsonSchemaTypeError} when a schema along the property path has a missing or invalid type
    * @throws {JsonSchemaPropertyError} when an array schema along the property path does not declare a single items schema
    */
@@ -258,11 +261,11 @@ export class SchemaUtils {
     const parentPropertyId = segments.slice(0, -1).join(PropertyPathSeparator);
     const parent =
       parentPropertyId.length === 0
-        ? this.resolveSchema(rootSchema, rootSchema, parentPropertyId)
+        ? rootSchema
         : this.resolvePropertySchema(rootSchema, parentPropertyId);
 
     if (this.getPropertyType(parent, parentPropertyId) === JsonSchemaType.Array) {
-      return this.resolveItemsSchema(rootSchema, parent, parentPropertyId);
+      return this.getItemsSchema(parent, parentPropertyId);
     }
 
     return parent;
@@ -278,50 +281,321 @@ export class SchemaUtils {
 
   // #endregion
 
+  // #region Schema dereference
+
+  /**
+   * Replaces every $ref in the schema tree with the referenced schema, including chained references, using {@link resolveSchema}.
+   * Nested schema keywords are walked so the result does not require further $ref resolution. The result is an acyclic tree:
+   * non-recursive reused definitions are shared by identity, and recursive definitions throw. The provided schema is mutated
+   * in place. Keywords that were absent on a node remain absent.
+   *
+   * @param schema - the root schema to dereference
+   * @returns the same schema instance with all $ref references inlined
+   * @see resolveSchema
+   * @throws {JsonSchemaRefResolutionError} when a $ref cannot be resolved, is circular, or refers to a schema currently
+   * being dereferenced. The error propertyId is the data-schema property path of the $ref (for example `address.city`).
+   */
+  dereferenceSchema(schema: JsonSchema): JsonSchema {
+    return this.dereferenceNestedSchema(
+      schema,
+      schema,
+      EmptyPropertyId,
+      new WeakSet<object>(),
+      new WeakSet<object>(),
+    );
+  }
+
+  private dereferenceNestedSchema(
+    rootSchema: JsonSchema,
+    schema: JsonSchema,
+    propertyId: string,
+    inProgress: WeakSet<object>,
+    completed: WeakSet<object>,
+  ): JsonSchema {
+    const resolved =
+      schema.$ref === undefined ? schema : this.resolveSchema(rootSchema, schema, propertyId);
+    if (completed.has(resolved)) {
+      return resolved;
+    }
+
+    if (inProgress.has(resolved)) {
+      const ref = schema.$ref;
+      if (ref === undefined) {
+        throw new JsonSchemaRefResolutionError(RecursiveSchemaMessage, propertyId, '');
+      }
+
+      throw new JsonSchemaRefResolutionError(RecursiveRefMessage(ref), propertyId, ref);
+    }
+
+    inProgress.add(resolved);
+    this.dereferenceNestedKeywords(rootSchema, resolved, propertyId, inProgress, completed);
+    inProgress.delete(resolved);
+    completed.add(resolved);
+    return resolved;
+  }
+
+  private dereferenceNestedKeywords(
+    rootSchema: JsonSchema,
+    schema: JsonSchema,
+    propertyId: string,
+    inProgress: WeakSet<object>,
+    completed: WeakSet<object>,
+  ): void {
+    this.dereferencePropertyMap(rootSchema, schema.properties, propertyId, inProgress, completed);
+    this.dereferenceSchemaMap(rootSchema, schema.definitions, propertyId, inProgress, completed);
+    this.dereferenceSchemaMap(
+      rootSchema,
+      schema.patternProperties,
+      propertyId,
+      inProgress,
+      completed,
+    );
+    this.dereferenceDependencies(
+      rootSchema,
+      schema.dependencies,
+      propertyId,
+      inProgress,
+      completed,
+    );
+    this.dereferenceSchemaArray(rootSchema, schema.allOf, propertyId, inProgress, completed);
+    this.dereferenceSchemaArray(rootSchema, schema.anyOf, propertyId, inProgress, completed);
+    this.dereferenceSchemaArray(rootSchema, schema.oneOf, propertyId, inProgress, completed);
+
+    if (schema.items !== undefined) {
+      schema.items = this.dereferenceItems(
+        rootSchema,
+        schema.items,
+        propertyId,
+        inProgress,
+        completed,
+      );
+    }
+    if (schema.additionalProperties !== undefined) {
+      schema.additionalProperties = this.dereferenceSchemaOrBoolean(
+        rootSchema,
+        schema.additionalProperties,
+        propertyId,
+        inProgress,
+        completed,
+      );
+    }
+    if (schema.additionalItems !== undefined) {
+      schema.additionalItems = this.dereferenceSchemaOrBoolean(
+        rootSchema,
+        schema.additionalItems,
+        propertyId,
+        inProgress,
+        completed,
+      );
+    }
+    if (schema.not !== undefined) {
+      schema.not = this.dereferenceNestedSchema(
+        rootSchema,
+        schema.not,
+        propertyId,
+        inProgress,
+        completed,
+      );
+    }
+    if (schema.if !== undefined) {
+      schema.if = this.dereferenceNestedSchema(
+        rootSchema,
+        schema.if,
+        propertyId,
+        inProgress,
+        completed,
+      );
+    }
+    if (schema.then !== undefined) {
+      schema.then = this.dereferenceNestedSchema(
+        rootSchema,
+        schema.then,
+        propertyId,
+        inProgress,
+        completed,
+      );
+    }
+    if (schema.else !== undefined) {
+      schema.else = this.dereferenceNestedSchema(
+        rootSchema,
+        schema.else,
+        propertyId,
+        inProgress,
+        completed,
+      );
+    }
+    if (schema.contains !== undefined) {
+      schema.contains = this.dereferenceNestedSchema(
+        rootSchema,
+        schema.contains,
+        propertyId,
+        inProgress,
+        completed,
+      );
+    }
+    if (schema.propertyNames !== undefined) {
+      schema.propertyNames = this.dereferenceNestedSchema(
+        rootSchema,
+        schema.propertyNames,
+        propertyId,
+        inProgress,
+        completed,
+      );
+    }
+  }
+
+  private dereferencePropertyMap(
+    rootSchema: JsonSchema,
+    schemas: Record<string, JsonSchema> | undefined,
+    propertyId: string,
+    inProgress: WeakSet<object>,
+    completed: WeakSet<object>,
+  ): void {
+    if (schemas === undefined) {
+      return;
+    }
+
+    for (const [key, nested] of Object.entries(schemas)) {
+      schemas[key] = this.dereferenceNestedSchema(
+        rootSchema,
+        nested,
+        this.joinPropertyId(propertyId, key),
+        inProgress,
+        completed,
+      );
+    }
+  }
+
+  private dereferenceSchemaMap(
+    rootSchema: JsonSchema,
+    schemas: Record<string, JsonSchema> | undefined,
+    propertyId: string,
+    inProgress: WeakSet<object>,
+    completed: WeakSet<object>,
+  ): void {
+    if (schemas === undefined) {
+      return;
+    }
+
+    for (const [key, nested] of Object.entries(schemas)) {
+      schemas[key] = this.dereferenceNestedSchema(
+        rootSchema,
+        nested,
+        propertyId,
+        inProgress,
+        completed,
+      );
+    }
+  }
+
+  private dereferenceSchemaArray(
+    rootSchema: JsonSchema,
+    schemas: readonly JsonSchema[] | undefined,
+    propertyId: string,
+    inProgress: WeakSet<object>,
+    completed: WeakSet<object>,
+  ): void {
+    if (schemas === undefined) {
+      return;
+    }
+
+    const mutable = schemas as JsonSchema[];
+    for (let index = 0; index < mutable.length; index++) {
+      mutable[index] = this.dereferenceNestedSchema(
+        rootSchema,
+        mutable[index]!,
+        propertyId,
+        inProgress,
+        completed,
+      );
+    }
+  }
+
+  private dereferenceDependencies(
+    rootSchema: JsonSchema,
+    dependencies: Record<string, JsonSchema | readonly string[]> | undefined,
+    propertyId: string,
+    inProgress: WeakSet<object>,
+    completed: WeakSet<object>,
+  ): void {
+    if (dependencies === undefined) {
+      return;
+    }
+
+    for (const [key, nested] of Object.entries(dependencies)) {
+      if (this.isDependencySchema(nested)) {
+        dependencies[key] = this.dereferenceNestedSchema(
+          rootSchema,
+          nested,
+          propertyId,
+          inProgress,
+          completed,
+        );
+      }
+    }
+  }
+
+  private dereferenceItems(
+    rootSchema: JsonSchema,
+    items: JsonSchema | JsonSchema[],
+    propertyId: string,
+    inProgress: WeakSet<object>,
+    completed: WeakSet<object>,
+  ): JsonSchema | JsonSchema[] {
+    if (Array.isArray(items)) {
+      this.dereferenceSchemaArray(rootSchema, items, propertyId, inProgress, completed);
+      return items;
+    }
+
+    return this.dereferenceNestedSchema(rootSchema, items, propertyId, inProgress, completed);
+  }
+
+  private dereferenceSchemaOrBoolean(
+    rootSchema: JsonSchema,
+    schema: boolean | JsonSchema,
+    propertyId: string,
+    inProgress: WeakSet<object>,
+    completed: WeakSet<object>,
+  ): boolean | JsonSchema {
+    if (typeof schema === 'boolean') {
+      return schema;
+    }
+
+    return this.dereferenceNestedSchema(rootSchema, schema, propertyId, inProgress, completed);
+  }
+
+  private isDependencySchema(value: JsonSchema | readonly string[]): value is JsonSchema {
+    return !Array.isArray(value);
+  }
+
+  // #endregion
+
   // #region Value parsing
 
   /**
-   * Parses a value according to its schema definition. Values are coerced where it is safe to do so
-   * (e.g. "42" to 42 for numbers, "true" to true for booleans, and numbers or booleans to strings).
-   * Arrays are parsed element by element and must contain primitive items. Objects are parsed key by key,
-   * and keys not declared in the schema are dropped.
+   * Parses a value according to its schema definition. The provided schema is expected to already have $ref references
+   * resolved. Values are coerced where it is safe to do so (e.g. "42" to 42 for numbers, "true" to true for booleans,
+   * and numbers or booleans to strings). Arrays are parsed element by element and must contain primitive items. Objects
+   * are parsed key by key, and keys not declared in the schema are dropped.
    *
-   * @param rootSchema - the root schema as provided in the form or view definition
-   * @param schema - the property schema to parse the value against
+   * @param schema - the dereferenced property schema to parse the value against
    * @param value - the value to parse
    * @param propertyId - the property identifier of the property schema
    * @returns the parsed value
    * @throws {JsonSchemaParserError} when the value cannot be parsed as the schema type, null is given for a non-nullable schema, or the schema type is not supported
    * @throws {JsonSchemaTypeError} when the schema type is missing or invalid, or an array schema has object or jsonb items
    * @throws {JsonSchemaPropertyError} when an array schema does not declare a single items schema
-   * @throws {JsonSchemaRefResolutionError} when a $ref in the schema cannot be resolved or is circular
    */
-  parseValue(
-    rootSchema: JsonSchema,
-    schema: JsonSchema,
-    value: unknown,
-    propertyId = EmptyPropertyId,
-  ): unknown {
-    return this.parseResolvedValue(rootSchema, schema, value, propertyId);
-  }
-
-  private parseResolvedValue(
-    rootSchema: JsonSchema,
-    schema: JsonSchema,
-    value: unknown,
-    propertyId: string,
-  ): unknown {
-    const resolved = this.resolveSchema(rootSchema, schema, propertyId);
-
+  parseValue(schema: JsonSchema, value: unknown, propertyId = EmptyPropertyId): unknown {
     if (value === null) {
-      if (this.isNullable(resolved)) {
+      if (this.isNullable(schema)) {
         return null;
       }
 
-      throw new JsonSchemaParserError(NullParseMessage, propertyId, resolved.type);
+      throw new JsonSchemaParserError(NullParseMessage, propertyId, schema.type);
     }
 
-    const type = this.getPropertyType(resolved, propertyId);
+    const type = this.getPropertyType(schema, propertyId);
 
     switch (type) {
       case JsonSchemaType.String:
@@ -333,9 +607,9 @@ export class SchemaUtils {
       case JsonSchemaType.Boolean:
         return this.parseBoolean(value, propertyId);
       case JsonSchemaType.Array:
-        return this.parseArray(rootSchema, resolved, value, propertyId);
+        return this.parseArray(schema, value, propertyId);
       case JsonSchemaType.Object:
-        return this.parseObject(rootSchema, resolved, value, propertyId);
+        return this.parseObject(schema, value, propertyId);
       case JsonSchemaType.Jsonb:
         return this.parseJsonb(value, propertyId);
       default:
@@ -418,49 +692,36 @@ export class SchemaUtils {
   /**
    * Parses every element in the array value according to the provided schema.
    *
-   * @param rootSchema - the root schema as provided in the form or view definition
    * @param schema - the array property schema to parse the value against
    * @param value - the value to parse
    * @param propertyId - the property identifier of the property schema
    * @returns the parsed array
    */
-  private parseArray(
-    rootSchema: JsonSchema,
-    schema: JsonSchema,
-    value: unknown,
-    propertyId: string,
-  ): unknown[] {
+  private parseArray(schema: JsonSchema, value: unknown, propertyId: string): unknown[] {
     if (!Array.isArray(value)) {
       throw new JsonSchemaParserError(ArrayParseMessage, propertyId, JsonSchemaType.Array);
     }
 
-    const resolvedItems = this.resolveItemsSchema(rootSchema, schema, propertyId);
-    const itemType = this.getPropertyType(resolvedItems, propertyId);
+    const items = this.getItemsSchema(schema, propertyId);
+    const itemType = this.getPropertyType(items, propertyId);
     if (itemType === JsonSchemaType.Object || itemType === JsonSchemaType.Jsonb) {
       throw new JsonSchemaTypeError(PrimitiveArrayItemsMessage, propertyId, itemType);
     }
 
     return value.map((entry, index) =>
-      this.parseResolvedValue(
-        rootSchema,
-        resolvedItems,
-        entry,
-        this.joinPropertyId(propertyId, String(index)),
-      ),
+      this.parseValue(items, entry, this.joinPropertyId(propertyId, String(index))),
     );
   }
 
   /**
    * Parses every key of the object value according to the provided schema.
    *
-   * @param rootSchema - the root schema as provided in the form or view definition
    * @param schema - the object property schema to parse the value against
    * @param value - the value to parse
    * @param propertyId - the property identifier of the property schema
    * @returns the parsed object
    */
   private parseObject(
-    rootSchema: JsonSchema,
     schema: JsonSchema,
     value: unknown,
     propertyId: string,
@@ -474,8 +735,7 @@ export class SchemaUtils {
 
     for (const [key, propertySchema] of Object.entries(properties)) {
       if (Object.prototype.hasOwnProperty.call(value, key)) {
-        result[key] = this.parseResolvedValue(
-          rootSchema,
+        result[key] = this.parseValue(
           propertySchema,
           value[key],
           this.joinPropertyId(propertyId, key),
