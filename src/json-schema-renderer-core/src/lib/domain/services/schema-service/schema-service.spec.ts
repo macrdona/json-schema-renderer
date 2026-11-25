@@ -596,7 +596,33 @@ describe('SchemaServiceTests', () => {
           }),
         JsonSchemaRefResolutionError,
         {
-          propertyId: '',
+          propertyId: 'firstName',
+          $ref: '#/definitions/missing',
+          message: '[json-schema-renderer] Unable to resolve $ref: #/definitions/missing',
+        },
+      );
+    });
+
+    it('should tag an unresolved nested $ref with the property path', () => {
+      expectThrownError(
+        () =>
+          service.initialize(instanceId, {
+            ...validDefinition,
+            formDataSchema: {
+              type: JsonSchemaType.Object,
+              properties: {
+                address: {
+                  type: JsonSchemaType.Object,
+                  properties: {
+                    city: { $ref: '#/definitions/missing' },
+                  },
+                },
+              },
+            },
+          }),
+        JsonSchemaRefResolutionError,
+        {
+          propertyId: 'address.city',
           $ref: '#/definitions/missing',
           message: '[json-schema-renderer] Unable to resolve $ref: #/definitions/missing',
         },
@@ -628,7 +654,7 @@ describe('SchemaServiceTests', () => {
           }),
         JsonSchemaRefResolutionError,
         {
-          propertyId: '',
+          propertyId: 'tree.children',
           $ref: '#/definitions/node',
           message: '[json-schema-renderer] Recursive $ref is not supported: #/definitions/node',
         },
@@ -653,7 +679,7 @@ describe('SchemaServiceTests', () => {
           }),
         JsonSchemaRefResolutionError,
         {
-          propertyId: '',
+          propertyId: 'value',
           $ref: '#/definitions/a',
           message: '[json-schema-renderer] Circular $ref detected: #/definitions/a',
         },
@@ -1066,7 +1092,7 @@ describe('SchemaServiceTests', () => {
           }),
         JsonSchemaRefResolutionError,
         {
-          propertyId: '',
+          propertyId: 'firstName',
           $ref: '#/definitions/missing',
           message: '[json-schema-renderer] Unable to resolve $ref: #/definitions/missing',
         },
@@ -1092,7 +1118,7 @@ describe('SchemaServiceTests', () => {
           }),
         JsonSchemaRefResolutionError,
         {
-          propertyId: '',
+          propertyId: 'tree.child',
           $ref: '#/definitions/node',
           message: '[json-schema-renderer] Recursive $ref is not supported: #/definitions/node',
         },

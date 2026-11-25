@@ -328,9 +328,47 @@ describe('SchemaUtilsTests', () => {
       };
 
       expectThrownError(() => service.dereferenceSchema(schema), JsonSchemaRefResolutionError, {
-        propertyId: '',
+        propertyId: 'tree.children',
         $ref: '#/definitions/node',
         message: '[json-schema-renderer] Recursive $ref is not supported: #/definitions/node',
+      });
+    });
+
+    it('should tag an unresolved $ref with the property path', () => {
+      const schema: JsonSchema = {
+        type: JsonSchemaType.Object,
+        properties: {
+          address: {
+            type: JsonSchemaType.Object,
+            properties: {
+              city: { $ref: '#/definitions/missing' },
+            },
+          },
+        },
+      };
+
+      expectThrownError(() => service.dereferenceSchema(schema), JsonSchemaRefResolutionError, {
+        propertyId: 'address.city',
+        $ref: '#/definitions/missing',
+        message: '[json-schema-renderer] Unable to resolve $ref: #/definitions/missing',
+      });
+    });
+
+    it('should tag an unresolved items $ref with the array property path', () => {
+      const schema: JsonSchema = {
+        type: JsonSchemaType.Object,
+        properties: {
+          tags: {
+            type: JsonSchemaType.Array,
+            items: { $ref: '#/definitions/missing' },
+          },
+        },
+      };
+
+      expectThrownError(() => service.dereferenceSchema(schema), JsonSchemaRefResolutionError, {
+        propertyId: 'tags',
+        $ref: '#/definitions/missing',
+        message: '[json-schema-renderer] Unable to resolve $ref: #/definitions/missing',
       });
     });
 
@@ -366,7 +404,7 @@ describe('SchemaUtilsTests', () => {
       };
 
       expectThrownError(() => service.dereferenceSchema(schema), JsonSchemaRefResolutionError, {
-        propertyId: '',
+        propertyId: 'value',
         $ref: '#/definitions/a',
         message: '[json-schema-renderer] Circular $ref detected: #/definitions/a',
       });

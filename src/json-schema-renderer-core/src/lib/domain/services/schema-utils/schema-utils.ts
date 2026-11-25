@@ -292,12 +292,14 @@ export class SchemaUtils {
    * @param schema - the root schema to dereference
    * @returns the same schema instance with all $ref references inlined
    * @see resolveSchema
-   * @throws {JsonSchemaRefResolutionError} when a $ref cannot be resolved, is circular, or refers to a schema currently being dereferenced
+   * @throws {JsonSchemaRefResolutionError} when a $ref cannot be resolved, is circular, or refers to a schema currently
+   * being dereferenced. The error propertyId is the data-schema property path of the $ref (for example `address.city`).
    */
   dereferenceSchema(schema: JsonSchema): JsonSchema {
     return this.dereferenceNestedSchema(
       schema,
       schema,
+      EmptyPropertyId,
       new WeakSet<object>(),
       new WeakSet<object>(),
     );
@@ -306,10 +308,12 @@ export class SchemaUtils {
   private dereferenceNestedSchema(
     rootSchema: JsonSchema,
     schema: JsonSchema,
+    propertyId: string,
     inProgress: WeakSet<object>,
     completed: WeakSet<object>,
   ): JsonSchema {
-    const resolved = schema.$ref === undefined ? schema : this.resolveSchema(rootSchema, schema);
+    const resolved =
+      schema.$ref === undefined ? schema : this.resolveSchema(rootSchema, schema, propertyId);
     if (completed.has(resolved)) {
       return resolved;
     }
@@ -317,14 +321,14 @@ export class SchemaUtils {
     if (inProgress.has(resolved)) {
       const ref = schema.$ref;
       if (ref === undefined) {
-        throw new JsonSchemaRefResolutionError(RecursiveSchemaMessage, EmptyPropertyId, '');
+        throw new JsonSchemaRefResolutionError(RecursiveSchemaMessage, propertyId, '');
       }
 
-      throw new JsonSchemaRefResolutionError(RecursiveRefMessage(ref), EmptyPropertyId, ref);
+      throw new JsonSchemaRefResolutionError(RecursiveRefMessage(ref), propertyId, ref);
     }
 
     inProgress.add(resolved);
-    this.dereferenceNestedKeywords(rootSchema, resolved, inProgress, completed);
+    this.dereferenceNestedKeywords(rootSchema, resolved, propertyId, inProgress, completed);
     inProgress.delete(resolved);
     completed.add(resolved);
     return resolved;
@@ -333,24 +337,44 @@ export class SchemaUtils {
   private dereferenceNestedKeywords(
     rootSchema: JsonSchema,
     schema: JsonSchema,
+    propertyId: string,
     inProgress: WeakSet<object>,
     completed: WeakSet<object>,
   ): void {
-    this.dereferenceSchemaMap(rootSchema, schema.properties, inProgress, completed);
-    this.dereferenceSchemaMap(rootSchema, schema.definitions, inProgress, completed);
-    this.dereferenceSchemaMap(rootSchema, schema.patternProperties, inProgress, completed);
-    this.dereferenceDependencies(rootSchema, schema.dependencies, inProgress, completed);
-    this.dereferenceSchemaArray(rootSchema, schema.allOf, inProgress, completed);
-    this.dereferenceSchemaArray(rootSchema, schema.anyOf, inProgress, completed);
-    this.dereferenceSchemaArray(rootSchema, schema.oneOf, inProgress, completed);
+    this.dereferencePropertyMap(rootSchema, schema.properties, propertyId, inProgress, completed);
+    this.dereferenceSchemaMap(rootSchema, schema.definitions, propertyId, inProgress, completed);
+    this.dereferenceSchemaMap(
+      rootSchema,
+      schema.patternProperties,
+      propertyId,
+      inProgress,
+      completed,
+    );
+    this.dereferenceDependencies(
+      rootSchema,
+      schema.dependencies,
+      propertyId,
+      inProgress,
+      completed,
+    );
+    this.dereferenceSchemaArray(rootSchema, schema.allOf, propertyId, inProgress, completed);
+    this.dereferenceSchemaArray(rootSchema, schema.anyOf, propertyId, inProgress, completed);
+    this.dereferenceSchemaArray(rootSchema, schema.oneOf, propertyId, inProgress, completed);
 
     if (schema.items !== undefined) {
-      schema.items = this.dereferenceItems(rootSchema, schema.items, inProgress, completed);
+      schema.items = this.dereferenceItems(
+        rootSchema,
+        schema.items,
+        propertyId,
+        inProgress,
+        completed,
+      );
     }
     if (schema.additionalProperties !== undefined) {
       schema.additionalProperties = this.dereferenceSchemaOrBoolean(
         rootSchema,
         schema.additionalProperties,
+        propertyId,
         inProgress,
         completed,
       );
@@ -359,26 +383,52 @@ export class SchemaUtils {
       schema.additionalItems = this.dereferenceSchemaOrBoolean(
         rootSchema,
         schema.additionalItems,
+        propertyId,
         inProgress,
         completed,
       );
     }
     if (schema.not !== undefined) {
-      schema.not = this.dereferenceNestedSchema(rootSchema, schema.not, inProgress, completed);
+      schema.not = this.dereferenceNestedSchema(
+        rootSchema,
+        schema.not,
+        propertyId,
+        inProgress,
+        completed,
+      );
     }
     if (schema.if !== undefined) {
-      schema.if = this.dereferenceNestedSchema(rootSchema, schema.if, inProgress, completed);
+      schema.if = this.dereferenceNestedSchema(
+        rootSchema,
+        schema.if,
+        propertyId,
+        inProgress,
+        completed,
+      );
     }
     if (schema.then !== undefined) {
-      schema.then = this.dereferenceNestedSchema(rootSchema, schema.then, inProgress, completed);
+      schema.then = this.dereferenceNestedSchema(
+        rootSchema,
+        schema.then,
+        propertyId,
+        inProgress,
+        completed,
+      );
     }
     if (schema.else !== undefined) {
-      schema.else = this.dereferenceNestedSchema(rootSchema, schema.else, inProgress, completed);
+      schema.else = this.dereferenceNestedSchema(
+        rootSchema,
+        schema.else,
+        propertyId,
+        inProgress,
+        completed,
+      );
     }
     if (schema.contains !== undefined) {
       schema.contains = this.dereferenceNestedSchema(
         rootSchema,
         schema.contains,
+        propertyId,
         inProgress,
         completed,
       );
@@ -387,6 +437,29 @@ export class SchemaUtils {
       schema.propertyNames = this.dereferenceNestedSchema(
         rootSchema,
         schema.propertyNames,
+        propertyId,
+        inProgress,
+        completed,
+      );
+    }
+  }
+
+  private dereferencePropertyMap(
+    rootSchema: JsonSchema,
+    schemas: Record<string, JsonSchema> | undefined,
+    propertyId: string,
+    inProgress: WeakSet<object>,
+    completed: WeakSet<object>,
+  ): void {
+    if (schemas === undefined) {
+      return;
+    }
+
+    for (const [key, nested] of Object.entries(schemas)) {
+      schemas[key] = this.dereferenceNestedSchema(
+        rootSchema,
+        nested,
+        this.joinPropertyId(propertyId, key),
         inProgress,
         completed,
       );
@@ -396,6 +469,7 @@ export class SchemaUtils {
   private dereferenceSchemaMap(
     rootSchema: JsonSchema,
     schemas: Record<string, JsonSchema> | undefined,
+    propertyId: string,
     inProgress: WeakSet<object>,
     completed: WeakSet<object>,
   ): void {
@@ -404,13 +478,20 @@ export class SchemaUtils {
     }
 
     for (const [key, nested] of Object.entries(schemas)) {
-      schemas[key] = this.dereferenceNestedSchema(rootSchema, nested, inProgress, completed);
+      schemas[key] = this.dereferenceNestedSchema(
+        rootSchema,
+        nested,
+        propertyId,
+        inProgress,
+        completed,
+      );
     }
   }
 
   private dereferenceSchemaArray(
     rootSchema: JsonSchema,
     schemas: readonly JsonSchema[] | undefined,
+    propertyId: string,
     inProgress: WeakSet<object>,
     completed: WeakSet<object>,
   ): void {
@@ -423,6 +504,7 @@ export class SchemaUtils {
       mutable[index] = this.dereferenceNestedSchema(
         rootSchema,
         mutable[index]!,
+        propertyId,
         inProgress,
         completed,
       );
@@ -432,6 +514,7 @@ export class SchemaUtils {
   private dereferenceDependencies(
     rootSchema: JsonSchema,
     dependencies: Record<string, JsonSchema | readonly string[]> | undefined,
+    propertyId: string,
     inProgress: WeakSet<object>,
     completed: WeakSet<object>,
   ): void {
@@ -441,7 +524,13 @@ export class SchemaUtils {
 
     for (const [key, nested] of Object.entries(dependencies)) {
       if (this.isDependencySchema(nested)) {
-        dependencies[key] = this.dereferenceNestedSchema(rootSchema, nested, inProgress, completed);
+        dependencies[key] = this.dereferenceNestedSchema(
+          rootSchema,
+          nested,
+          propertyId,
+          inProgress,
+          completed,
+        );
       }
     }
   }
@@ -449,20 +538,22 @@ export class SchemaUtils {
   private dereferenceItems(
     rootSchema: JsonSchema,
     items: JsonSchema | JsonSchema[],
+    propertyId: string,
     inProgress: WeakSet<object>,
     completed: WeakSet<object>,
   ): JsonSchema | JsonSchema[] {
     if (Array.isArray(items)) {
-      this.dereferenceSchemaArray(rootSchema, items, inProgress, completed);
+      this.dereferenceSchemaArray(rootSchema, items, propertyId, inProgress, completed);
       return items;
     }
 
-    return this.dereferenceNestedSchema(rootSchema, items, inProgress, completed);
+    return this.dereferenceNestedSchema(rootSchema, items, propertyId, inProgress, completed);
   }
 
   private dereferenceSchemaOrBoolean(
     rootSchema: JsonSchema,
     schema: boolean | JsonSchema,
+    propertyId: string,
     inProgress: WeakSet<object>,
     completed: WeakSet<object>,
   ): boolean | JsonSchema {
@@ -470,7 +561,7 @@ export class SchemaUtils {
       return schema;
     }
 
-    return this.dereferenceNestedSchema(rootSchema, schema, inProgress, completed);
+    return this.dereferenceNestedSchema(rootSchema, schema, propertyId, inProgress, completed);
   }
 
   private isDependencySchema(value: JsonSchema | readonly string[]): value is JsonSchema {
