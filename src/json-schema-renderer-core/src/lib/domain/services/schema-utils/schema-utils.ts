@@ -22,6 +22,8 @@ const UnsupportedRefMessage = (ref: string): string =>
   `Only local definition $ref lookups are supported: ${ref}`;
 const UnresolvedRefMessage = (ref: string): string => `Unable to resolve $ref: ${ref}`;
 const CircularRefMessage = (ref: string): string => `Circular $ref detected: ${ref}`;
+const RecursiveRefMessage = (ref: string): string => `Recursive $ref is not supported: ${ref}`;
+const RecursiveSchemaMessage = 'Recursive schema definition is not supported.';
 const UnsupportedPropertyTypeMessage = (type: string): string =>
   `Unsupported property type: ${type}`;
 const MissingPropertyTypeMessage = 'Property schema is missing a type.';
@@ -283,87 +285,134 @@ export class SchemaUtils {
 
   /**
    * Replaces every $ref in the schema tree with the referenced schema, including chained references, using {@link resolveSchema}.
-   * Nested schema keywords are walked so the result does not require further $ref resolution. Referenced schemas are shared by
-   * identity so recursive definitions remain finite. The provided schema is mutated in place.
+   * Nested schema keywords are walked so the result does not require further $ref resolution. The result is an acyclic tree:
+   * non-recursive reused definitions are shared by identity, and recursive definitions throw. The provided schema is mutated
+   * in place. Keywords that were absent on a node remain absent.
    *
    * @param schema - the root schema to dereference
    * @returns the same schema instance with all $ref references inlined
    * @see resolveSchema
-   * @throws {JsonSchemaRefResolutionError} when a $ref cannot be resolved or is circular
+   * @throws {JsonSchemaRefResolutionError} when a $ref cannot be resolved, is circular, or refers to a schema currently being dereferenced
    */
   dereferenceSchema(schema: JsonSchema): JsonSchema {
-    return this.dereferenceNestedSchema(schema, schema, new WeakSet<object>());
+    return this.dereferenceNestedSchema(
+      schema,
+      schema,
+      new WeakSet<object>(),
+      new WeakSet<object>(),
+    );
   }
 
   private dereferenceNestedSchema(
     rootSchema: JsonSchema,
     schema: JsonSchema,
-    visited: WeakSet<object>,
+    inProgress: WeakSet<object>,
+    completed: WeakSet<object>,
   ): JsonSchema {
     const resolved = schema.$ref === undefined ? schema : this.resolveSchema(rootSchema, schema);
-    if (visited.has(resolved)) {
+    if (completed.has(resolved)) {
       return resolved;
     }
 
-    visited.add(resolved);
-    this.dereferenceNestedKeywords(rootSchema, resolved, visited);
+    if (inProgress.has(resolved)) {
+      const ref = schema.$ref;
+      if (ref === undefined) {
+        throw new JsonSchemaRefResolutionError(RecursiveSchemaMessage, EmptyPropertyId, '');
+      }
+
+      throw new JsonSchemaRefResolutionError(RecursiveRefMessage(ref), EmptyPropertyId, ref);
+    }
+
+    inProgress.add(resolved);
+    this.dereferenceNestedKeywords(rootSchema, resolved, inProgress, completed);
+    inProgress.delete(resolved);
+    completed.add(resolved);
     return resolved;
   }
 
   private dereferenceNestedKeywords(
     rootSchema: JsonSchema,
     schema: JsonSchema,
-    visited: WeakSet<object>,
+    inProgress: WeakSet<object>,
+    completed: WeakSet<object>,
   ): void {
-    this.dereferenceSchemaMap(rootSchema, schema.properties, visited);
-    this.dereferenceSchemaMap(rootSchema, schema.definitions, visited);
-    this.dereferenceSchemaMap(rootSchema, schema.patternProperties, visited);
-    this.dereferenceDependencies(rootSchema, schema.dependencies, visited);
-    this.dereferenceSchemaArray(rootSchema, schema.allOf, visited);
-    this.dereferenceSchemaArray(rootSchema, schema.anyOf, visited);
-    this.dereferenceSchemaArray(rootSchema, schema.oneOf, visited);
+    this.dereferenceSchemaMap(rootSchema, schema.properties, inProgress, completed);
+    this.dereferenceSchemaMap(rootSchema, schema.definitions, inProgress, completed);
+    this.dereferenceSchemaMap(rootSchema, schema.patternProperties, inProgress, completed);
+    this.dereferenceDependencies(rootSchema, schema.dependencies, inProgress, completed);
+    this.dereferenceSchemaArray(rootSchema, schema.allOf, inProgress, completed);
+    this.dereferenceSchemaArray(rootSchema, schema.anyOf, inProgress, completed);
+    this.dereferenceSchemaArray(rootSchema, schema.oneOf, inProgress, completed);
 
-    schema.items = this.dereferenceItems(rootSchema, schema.items, visited);
-    schema.additionalProperties = this.dereferenceSchemaOrBoolean(
-      rootSchema,
-      schema.additionalProperties,
-      visited,
-    );
-    schema.additionalItems = this.dereferenceSchemaOrBoolean(
-      rootSchema,
-      schema.additionalItems,
-      visited,
-    );
-    schema.not = this.dereferenceOptionalSchema(rootSchema, schema.not, visited);
-    schema.if = this.dereferenceOptionalSchema(rootSchema, schema.if, visited);
-    schema.then = this.dereferenceOptionalSchema(rootSchema, schema.then, visited);
-    schema.else = this.dereferenceOptionalSchema(rootSchema, schema.else, visited);
-    schema.contains = this.dereferenceOptionalSchema(rootSchema, schema.contains, visited);
-    schema.propertyNames = this.dereferenceOptionalSchema(
-      rootSchema,
-      schema.propertyNames,
-      visited,
-    );
+    if (schema.items !== undefined) {
+      schema.items = this.dereferenceItems(rootSchema, schema.items, inProgress, completed);
+    }
+    if (schema.additionalProperties !== undefined) {
+      schema.additionalProperties = this.dereferenceSchemaOrBoolean(
+        rootSchema,
+        schema.additionalProperties,
+        inProgress,
+        completed,
+      );
+    }
+    if (schema.additionalItems !== undefined) {
+      schema.additionalItems = this.dereferenceSchemaOrBoolean(
+        rootSchema,
+        schema.additionalItems,
+        inProgress,
+        completed,
+      );
+    }
+    if (schema.not !== undefined) {
+      schema.not = this.dereferenceNestedSchema(rootSchema, schema.not, inProgress, completed);
+    }
+    if (schema.if !== undefined) {
+      schema.if = this.dereferenceNestedSchema(rootSchema, schema.if, inProgress, completed);
+    }
+    if (schema.then !== undefined) {
+      schema.then = this.dereferenceNestedSchema(rootSchema, schema.then, inProgress, completed);
+    }
+    if (schema.else !== undefined) {
+      schema.else = this.dereferenceNestedSchema(rootSchema, schema.else, inProgress, completed);
+    }
+    if (schema.contains !== undefined) {
+      schema.contains = this.dereferenceNestedSchema(
+        rootSchema,
+        schema.contains,
+        inProgress,
+        completed,
+      );
+    }
+    if (schema.propertyNames !== undefined) {
+      schema.propertyNames = this.dereferenceNestedSchema(
+        rootSchema,
+        schema.propertyNames,
+        inProgress,
+        completed,
+      );
+    }
   }
 
   private dereferenceSchemaMap(
     rootSchema: JsonSchema,
     schemas: Record<string, JsonSchema> | undefined,
-    visited: WeakSet<object>,
+    inProgress: WeakSet<object>,
+    completed: WeakSet<object>,
   ): void {
     if (schemas === undefined) {
       return;
     }
 
     for (const [key, nested] of Object.entries(schemas)) {
-      schemas[key] = this.dereferenceNestedSchema(rootSchema, nested, visited);
+      schemas[key] = this.dereferenceNestedSchema(rootSchema, nested, inProgress, completed);
     }
   }
 
   private dereferenceSchemaArray(
     rootSchema: JsonSchema,
     schemas: readonly JsonSchema[] | undefined,
-    visited: WeakSet<object>,
+    inProgress: WeakSet<object>,
+    completed: WeakSet<object>,
   ): void {
     if (schemas === undefined) {
       return;
@@ -371,14 +420,20 @@ export class SchemaUtils {
 
     const mutable = schemas as JsonSchema[];
     for (let index = 0; index < mutable.length; index++) {
-      mutable[index] = this.dereferenceNestedSchema(rootSchema, mutable[index]!, visited);
+      mutable[index] = this.dereferenceNestedSchema(
+        rootSchema,
+        mutable[index]!,
+        inProgress,
+        completed,
+      );
     }
   }
 
   private dereferenceDependencies(
     rootSchema: JsonSchema,
     dependencies: Record<string, JsonSchema | readonly string[]> | undefined,
-    visited: WeakSet<object>,
+    inProgress: WeakSet<object>,
+    completed: WeakSet<object>,
   ): void {
     if (dependencies === undefined) {
       return;
@@ -386,50 +441,36 @@ export class SchemaUtils {
 
     for (const [key, nested] of Object.entries(dependencies)) {
       if (this.isDependencySchema(nested)) {
-        dependencies[key] = this.dereferenceNestedSchema(rootSchema, nested, visited);
+        dependencies[key] = this.dereferenceNestedSchema(rootSchema, nested, inProgress, completed);
       }
     }
   }
 
   private dereferenceItems(
     rootSchema: JsonSchema,
-    items: JsonSchema | JsonSchema[] | undefined,
-    visited: WeakSet<object>,
-  ): JsonSchema | JsonSchema[] | undefined {
-    if (items === undefined) {
-      return items;
-    }
-
+    items: JsonSchema | JsonSchema[],
+    inProgress: WeakSet<object>,
+    completed: WeakSet<object>,
+  ): JsonSchema | JsonSchema[] {
     if (Array.isArray(items)) {
-      this.dereferenceSchemaArray(rootSchema, items, visited);
+      this.dereferenceSchemaArray(rootSchema, items, inProgress, completed);
       return items;
     }
 
-    return this.dereferenceNestedSchema(rootSchema, items, visited);
+    return this.dereferenceNestedSchema(rootSchema, items, inProgress, completed);
   }
 
   private dereferenceSchemaOrBoolean(
     rootSchema: JsonSchema,
-    schema: boolean | JsonSchema | undefined,
-    visited: WeakSet<object>,
-  ): boolean | JsonSchema | undefined {
-    if (schema === undefined || typeof schema === 'boolean') {
+    schema: boolean | JsonSchema,
+    inProgress: WeakSet<object>,
+    completed: WeakSet<object>,
+  ): boolean | JsonSchema {
+    if (typeof schema === 'boolean') {
       return schema;
     }
 
-    return this.dereferenceNestedSchema(rootSchema, schema, visited);
-  }
-
-  private dereferenceOptionalSchema(
-    rootSchema: JsonSchema,
-    schema: JsonSchema | undefined,
-    visited: WeakSet<object>,
-  ): JsonSchema | undefined {
-    if (schema === undefined) {
-      return schema;
-    }
-
-    return this.dereferenceNestedSchema(rootSchema, schema, visited);
+    return this.dereferenceNestedSchema(rootSchema, schema, inProgress, completed);
   }
 
   private isDependencySchema(value: JsonSchema | readonly string[]): value is JsonSchema {

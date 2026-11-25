@@ -35,7 +35,7 @@ export class SupplementalDataService extends ReadonlyDataProcessingService {
    * @throws {JsonSchemaRendererCoreError} when the supplemental data has already been initialized, or data is provided without a schema
    * @throws {JsonSchemaParserError} when the data or the root of the schema is not an object
    * @throws {JsonSchemaTypeError} when the root of the schema has a missing or invalid type
-   * @throws {JsonSchemaRefResolutionError} when a $ref in the schema cannot be resolved or is circular
+   * @throws {JsonSchemaRefResolutionError} when a $ref in the schema cannot be resolved, is circular, or is recursive
    */
   initialize(
     schema: JsonSchema | undefined,

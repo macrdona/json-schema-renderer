@@ -216,7 +216,8 @@ describe('SchemaUtilsTests', () => {
       expect(schema.definitions?.['person']?.properties?.['firstName']).toBe(name);
       expect(schema.properties?.['person']).toBe(schema.definitions?.['person']);
       expect(schema.properties?.['tags']?.items).toBe(name);
-      expect(schema).toEqual({
+      expect(() => JSON.stringify(schema)).not.toThrow();
+      expect(schema).toStrictEqual({
         type: JsonSchemaType.Object,
         definitions: {
           name: { type: JsonSchemaType.String, title: 'Name' },
@@ -285,14 +286,39 @@ describe('SchemaUtilsTests', () => {
       expect(schema.dependencies?.['firstNameRequired']).toEqual(['firstName']);
     });
 
-    it('should keep recursive property refs finite by sharing identity', () => {
+    it('should not add absent nested schema keywords', () => {
+      const schema: JsonSchema = {
+        type: JsonSchemaType.Object,
+        properties: {
+          name: { type: JsonSchemaType.String },
+        },
+        additionalProperties: false,
+      };
+
+      service.dereferenceSchema(schema);
+
+      expect(schema).toStrictEqual({
+        type: JsonSchemaType.Object,
+        properties: {
+          name: { type: JsonSchemaType.String },
+        },
+        additionalProperties: false,
+      });
+      expect('if' in (schema.properties?.['name'] ?? {})).toBe(false);
+      expect('items' in (schema.properties?.['name'] ?? {})).toBe(false);
+    });
+
+    it('should throw when a property $ref refers to a schema currently being dereferenced', () => {
       const schema: JsonSchema = {
         type: JsonSchemaType.Object,
         definitions: {
           node: {
             type: JsonSchemaType.Object,
             properties: {
-              child: { $ref: '#/definitions/node' },
+              children: {
+                type: JsonSchemaType.Array,
+                items: { $ref: '#/definitions/node' },
+              },
             },
           },
         },
@@ -301,11 +327,11 @@ describe('SchemaUtilsTests', () => {
         },
       };
 
-      service.dereferenceSchema(schema);
-
-      const node = schema.definitions?.['node'];
-      expect(schema.properties?.['tree']).toBe(node);
-      expect(node?.properties?.['child']).toBe(node);
+      expectThrownError(() => service.dereferenceSchema(schema), JsonSchemaRefResolutionError, {
+        propertyId: '',
+        $ref: '#/definitions/node',
+        message: '[json-schema-renderer] Recursive $ref is not supported: #/definitions/node',
+      });
     });
 
     it('should not treat const values as schemas to dereference', () => {

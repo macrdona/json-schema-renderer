@@ -55,8 +55,9 @@ export class SchemaService {
 
   /**
    * Validates the schemas in a form or view definition and caches a frozen copy of the data schema for the instance.
-   * Every $ref in the data schema is resolved before the schema is frozen, so the cached schema does not require further
-   * $ref resolution. The data schema and supplemental data schema must have a root of type object.
+   * Every $ref in the data schema is resolved before the schema is frozen, so the cached schema is an acyclic tree that
+   * does not require further $ref resolution. Recursive definitions are rejected. The data schema and supplemental data
+   * schema must have a root of type object.
    *
    * @param instanceId - the identifier of the form or view instance
    * @param definition - the form or view definition containing the schemas to validate
@@ -64,7 +65,7 @@ export class SchemaService {
    * @see SchemaUtils
    * @throws {JsonSchemaRendererCoreError} when the schemas for the instance have already been initialized
    * @throws {SchemaValidationError} when a schema does not conform to its meta-schema, or the data schema or supplemental data schema root is not of type object
-   * @throws {JsonSchemaRefResolutionError} when a $ref in the data schema cannot be resolved or is circular
+   * @throws {JsonSchemaRefResolutionError} when a $ref in the data schema cannot be resolved, is circular, or is recursive
    */
   initialize(instanceId: string, definition: FormDefinition | ViewDefinition): void {
     if (this.dataSchemas.has(instanceId)) {
@@ -102,19 +103,20 @@ export class SchemaService {
 
   /**
    * Returns a cloned, fully dereferenced copy of the schema without mutating the caller's schema.
+   * The result is an acyclic tree; recursive definitions throw.
    *
    * @param schema - the schema to clone and dereference
    * @returns a cloned schema with every $ref inlined
    * @see SchemaUtils.dereferenceSchema
-   * @throws {JsonSchemaRefResolutionError} when a $ref cannot be resolved or is circular
+   * @throws {JsonSchemaRefResolutionError} when a $ref cannot be resolved, is circular, or is recursive
    */
   cloneAndDereferenceSchema(schema: JsonSchema): JsonSchema {
     return this.schemaUtils.dereferenceSchema(structuredClone(schema));
   }
 
   /**
-   * Returns the cached data schema for a form or view instance. The returned schema is frozen and has all $ref
-   * references resolved.
+   * Returns the cached data schema for a form or view instance. The returned schema is frozen, acyclic, and has all
+   * $ref references resolved.
    *
    * @param instanceId - the identifier of the form or view instance
    * @returns the data schema for the instance

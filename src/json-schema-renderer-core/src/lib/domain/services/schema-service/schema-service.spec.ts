@@ -554,7 +554,9 @@ describe('SchemaServiceTests', () => {
       expect(dataSchema.properties?.['firstName']).toBe(name);
       expect(dataSchema.properties?.['lines']?.items).toBe(line);
       expect(line?.properties?.['sku']).toBe(name);
-      expect(dataSchema).toEqual({
+      expect('if' in (dataSchema.properties?.['firstName'] ?? {})).toBe(false);
+      expect(() => JSON.stringify(dataSchema)).not.toThrow();
+      expect(dataSchema).toStrictEqual({
         type: JsonSchemaType.Object,
         definitions: {
           name: { type: JsonSchemaType.String, title: 'Name' },
@@ -597,6 +599,38 @@ describe('SchemaServiceTests', () => {
           propertyId: '',
           $ref: '#/definitions/missing',
           message: '[json-schema-renderer] Unable to resolve $ref: #/definitions/missing',
+        },
+      );
+    });
+
+    it('should throw when a data schema definition is recursive', () => {
+      expectThrownError(
+        () =>
+          service.initialize(instanceId, {
+            ...validDefinition,
+            formDataSchema: {
+              type: JsonSchemaType.Object,
+              definitions: {
+                node: {
+                  type: JsonSchemaType.Object,
+                  properties: {
+                    children: {
+                      type: JsonSchemaType.Array,
+                      items: { $ref: '#/definitions/node' },
+                    },
+                  },
+                },
+              },
+              properties: {
+                tree: { $ref: '#/definitions/node' },
+              },
+            },
+          }),
+        JsonSchemaRefResolutionError,
+        {
+          propertyId: '',
+          $ref: '#/definitions/node',
+          message: '[json-schema-renderer] Recursive $ref is not supported: #/definitions/node',
         },
       );
     });
@@ -1009,7 +1043,8 @@ describe('SchemaServiceTests', () => {
       expect(result).not.toBe(schema);
       expect(schema.properties?.['firstName']).toEqual({ $ref: '#/definitions/name' });
       expect(result.properties?.['firstName']).toBe(result.definitions?.['name']);
-      expect(result).toEqual({
+      expect(() => JSON.stringify(result)).not.toThrow();
+      expect(result).toStrictEqual({
         type: JsonSchemaType.Object,
         definitions: {
           name: { type: JsonSchemaType.String, title: 'Name' },
@@ -1034,6 +1069,32 @@ describe('SchemaServiceTests', () => {
           propertyId: '',
           $ref: '#/definitions/missing',
           message: '[json-schema-renderer] Unable to resolve $ref: #/definitions/missing',
+        },
+      );
+    });
+
+    it('should throw when a definition $ref is recursive', () => {
+      expectThrownError(
+        () =>
+          service.cloneAndDereferenceSchema({
+            type: JsonSchemaType.Object,
+            definitions: {
+              node: {
+                type: JsonSchemaType.Object,
+                properties: {
+                  child: { $ref: '#/definitions/node' },
+                },
+              },
+            },
+            properties: {
+              tree: { $ref: '#/definitions/node' },
+            },
+          }),
+        JsonSchemaRefResolutionError,
+        {
+          propertyId: '',
+          $ref: '#/definitions/node',
+          message: '[json-schema-renderer] Recursive $ref is not supported: #/definitions/node',
         },
       );
     });
