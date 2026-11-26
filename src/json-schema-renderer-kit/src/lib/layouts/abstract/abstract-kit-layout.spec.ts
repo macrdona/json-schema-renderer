@@ -160,6 +160,15 @@ describe('AbstractKitLayoutTests', () => {
       expect(children()[0]?.hidden).toBe(true);
     });
 
+    it('should hide a nested layout that contains content when every near child control is hidden', () => {
+      render([layout([content(), control('inner')])]);
+
+      emit('inner', hiddenEntries(1));
+      fixture.detectChanges();
+
+      expect(children()[0]?.hidden).toBe(true);
+    });
+
     it('should hide a nested layout when its first control is nested through multiple layouts', () => {
       render([layout([layout([control('deep')])])]);
 
@@ -195,11 +204,18 @@ describe('AbstractKitLayoutTests', () => {
       expect(host().hidden).toBe(false);
     });
 
-    it('should keep the layout visible when a content child is present', () => {
+    it('should hide the layout when every hideable child is hidden even if content is present', () => {
       render([content(), control('name')]);
 
       emit('name', hiddenEntries(1));
       fixture.detectChanges();
+
+      expect(host().hidden).toBe(true);
+      expect(children()[0]?.hidden).toBe(false);
+    });
+
+    it('should not hide a layout that contains only content', () => {
+      render([content()]);
 
       expect(host().hidden).toBe(false);
     });

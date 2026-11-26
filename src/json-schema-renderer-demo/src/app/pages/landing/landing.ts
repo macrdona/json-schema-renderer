@@ -35,6 +35,12 @@ export class LandingPage {
       path: DemoRoutePath.ControlActions,
     },
     {
+      title: DemoNavLabel.ElementChanges,
+      description:
+        'Hide controls and nested layouts, and reload dropdown choices with valueChanged.',
+      path: DemoRoutePath.ElementChanges,
+    },
+    {
       title: DemoNavLabel.FormValidation,
       description: 'Exercise kit validators, external errors, and inspect form submit results.',
       path: DemoRoutePath.FormValidation,

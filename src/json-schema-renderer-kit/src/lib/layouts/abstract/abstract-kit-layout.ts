@@ -8,10 +8,11 @@ import { ElementChangeStateService } from '../../domain/services';
 
 /**
  * Base class for the kit layouts. It listens to the element change state of near child controls, hides a near child when that
- * child is hidden, and hides itself when every near child is hidden. The layout is not destroyed when it is hidden.
+ * child is hidden, and hides itself when every hideable near child is hidden. Content children are not hidden on their own; they
+ * are hidden with the layout host when the layout is hidden. The layout is not destroyed when it is hidden.
  *
  * Properties:
- * - `isHidden` (protected): a signal of whether every near child is hidden
+ * - `isHidden` (protected): a signal of whether every hideable near child is hidden
  *
  * Methods:
  * - `isChildHidden(index)` (protected): checks whether the near child at the given index is hidden
@@ -55,8 +56,8 @@ export abstract class AbstractKitLayout extends AbstractCustomLayout {
   }
 
   /**
-   * Checks whether the near child at the given index is hidden. Content children cannot be hidden. A nested layout is hidden when
-   * every one of its near children is hidden.
+   * Checks whether the near child at the given index is hidden. Content children are not hidden on their own. A nested layout is
+   * hidden when every one of its hideable near children is hidden.
    *
    * @param index - the index of the child in the layout's elements
    * @returns whether the child is hidden
@@ -71,21 +72,16 @@ export abstract class AbstractKitLayout extends AbstractCustomLayout {
   }
 
   /**
-   * Checks whether every near child of the layout is hidden. Content children cannot be hidden, so a layout that contains content
-   * stays visible. An empty layout is not considered hidden.
+   * Checks whether every hideable near child of the layout is hidden. Content children are ignored, so a layout that contains
+   * content still hides when every control and nested layout is hidden. An empty layout, or a layout that contains only content, is
+   * not considered hidden.
    *
-   * @returns whether every near child is hidden
+   * @returns whether every hideable near child is hidden
    * @see isChildHidden
    */
   private areAllNearChildrenHidden(): boolean {
-    const elements = this.uiElement().elements;
-    if (elements.length === 0) {
-      return false;
-    }
-
     this.childEntries();
-
-    return elements.every((_, index) => this.isChildHidden(index));
+    return this.areHideableChildrenHidden(this.uiElement().elements);
   }
 
   private isElementHidden(element: UiSchema): boolean {
@@ -100,11 +96,16 @@ export abstract class AbstractKitLayout extends AbstractCustomLayout {
       );
     }
 
-    if (element.elements.length === 0) {
+    return this.areHideableChildrenHidden(element.elements);
+  }
+
+  private areHideableChildrenHidden(elements: readonly UiSchema[]): boolean {
+    const hideable = elements.filter((element) => element.elementType !== ElementType.Content);
+    if (hideable.length === 0) {
       return false;
     }
 
-    return element.elements.every((child) => this.isElementHidden(child));
+    return hideable.every((element) => this.isElementHidden(element));
   }
 }
 

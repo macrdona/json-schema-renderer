@@ -168,13 +168,16 @@ describe('ColumnLayoutTests', () => {
     expect(queryAll('ui-element-map').length).toBe(2);
   });
 
-  it('should keep the layout visible when a content child is present', () => {
+  it('should hide the layout when every hideable child is hidden even if content is present', () => {
     render({}, [paragraph('Stay'), control('name')]);
 
     emitHidden('name');
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
+    const children = queryAll('.jsr-column-layout > ui-element-map');
+    expect((fixture.nativeElement as HTMLElement).hidden).toBe(true);
+    expect((children[0] as HTMLElement).hidden).toBe(false);
+    expect((children[1] as HTMLElement).hidden).toBe(true);
   });
 
   it('should show the layout when a hidden child control is shown again', () => {

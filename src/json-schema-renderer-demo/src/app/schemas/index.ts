@@ -14,6 +14,19 @@ export {
 } from './control-actions';
 export type { EmploymentType as EmploymentTypeValue } from './control-actions';
 export {
+  ElementChangeCountry,
+  ElementChangeLocality,
+  ElementChangeRegion,
+  elementChangesFormData,
+  elementChangesFormDefinition,
+  registerElementChangesDataSources,
+} from './element-changes';
+export type {
+  ElementChangeCountry as ElementChangeCountryValue,
+  ElementChangeLocality as ElementChangeLocalityValue,
+  ElementChangeRegion as ElementChangeRegionValue,
+} from './element-changes';
+export {
   ValidationConstCode,
   ValidationPlan,
   ValidationTopic,

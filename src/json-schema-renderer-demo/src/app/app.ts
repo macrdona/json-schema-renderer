@@ -30,6 +30,7 @@ export class App {
     { label: DemoNavLabel.EmptyForm, path: DemoRoutePath.EmptyForm },
     { label: DemoNavLabel.PartialForm, path: DemoRoutePath.PartialForm },
     { label: DemoNavLabel.ControlActions, path: DemoRoutePath.ControlActions },
+    { label: DemoNavLabel.ElementChanges, path: DemoRoutePath.ElementChanges },
     { label: DemoNavLabel.FormValidation, path: DemoRoutePath.FormValidation },
     { label: DemoNavLabel.Translations, path: DemoRoutePath.Translations },
   ] as const;

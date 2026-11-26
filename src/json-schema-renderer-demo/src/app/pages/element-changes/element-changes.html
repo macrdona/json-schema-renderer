@@ -1,0 +1,17 @@
+<section aria-labelledby="element-changes-heading">
+  <h1 id="element-changes-heading" class="h3 mb-2">{{ DemoPageTitle.ElementChanges }}</h1>
+  <p class="text-body-secondary mb-3">
+    Validates hidden and valueChanged element changes, including nested layouts that hide when every
+    child control is hidden. Content inside those layouts is hidden with the layout.
+  </p>
+  <p class="small text-body-secondary" role="status" data-testid="element-changes-ready">
+    Form state:
+    {{ isReady() ? ReadyStateLabel.Ready : ReadyStateLabel.Loading }}
+  </p>
+  <json-schema-form
+    [formDefinition]="formDefinition"
+    [systemConfiguration]="systemConfiguration"
+    [formData]="formData"
+    (formReady)="onFormReady()"
+  />
+</section>

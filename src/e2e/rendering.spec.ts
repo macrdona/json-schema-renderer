@@ -23,6 +23,10 @@ test.describe('Demo landing', () => {
     await expect(page).toHaveURL(/\/control-actions$/);
     await expect(page.getByRole('heading', { name: 'Control actions', level: 1 })).toBeVisible();
 
+    await page.getByRole('link', { name: 'Element changes' }).first().click();
+    await expect(page).toHaveURL(/\/element-changes$/);
+    await expect(page.getByRole('heading', { name: 'Element changes', level: 1 })).toBeVisible();
+
     await page.getByRole('link', { name: 'Form validation' }).first().click();
     await expect(page).toHaveURL(/\/form-validation$/);
     await expect(page.getByRole('heading', { name: 'Form validation', level: 1 })).toBeVisible();
@@ -178,5 +182,78 @@ test.describe('Control actions', () => {
 
     await page.getByRole('checkbox', { name: 'Use preferred name' }).uncheck();
     await expect(page.getByRole('textbox', { name: 'Display name' })).toHaveValue('');
+  });
+});
+
+test.describe('Element changes', () => {
+  test('should hide controls and nested layouts, and reload dropdowns on valueChanged', async ({
+    page,
+  }) => {
+    await page.goto('/element-changes');
+
+    const nickname = page.getByRole('textbox', { name: 'Nickname', exact: true });
+    const street = page.getByRole('textbox', { name: 'Street address', exact: true });
+    const shippingCity = page.getByRole('textbox', { name: 'Shipping city', exact: true });
+    const postalCode = page.getByRole('textbox', { name: 'Postal code', exact: true });
+    const deliveryNotes = page.getByRole('textbox', { name: 'Delivery notes', exact: true });
+    const country = page.getByRole('combobox', { name: 'Country', exact: true });
+    const region = page.getByRole('combobox', { name: 'Region', exact: true });
+    const locality = page.getByRole('combobox', { name: 'Locality', exact: true });
+    const shippingRow = page.locator('jsr-row-layout').filter({ has: shippingCity });
+    const locationRow = page.locator('jsr-row-layout').filter({ has: region });
+
+    const nicknameHeading = page.getByRole('heading', { name: 'Nickname details' });
+    const shippingHeading = page.getByRole('heading', { name: 'Shipping address' });
+    const locationHeading = page.getByRole('heading', { name: 'Region and locality' });
+
+    await expect(page.getByTestId('element-changes-ready')).toHaveText(/Form state: ready/);
+    await expect(nickname).toBeHidden();
+    await expect(nicknameHeading).toBeHidden();
+
+    await page.getByRole('checkbox', { name: 'I have a nickname' }).check();
+    await expect(nickname).toBeVisible();
+    await expect(nicknameHeading).toBeVisible();
+
+    await expect(street).toBeVisible();
+    await expect(shippingRow).toBeVisible();
+    await expect(deliveryNotes).toBeVisible();
+    await expect(shippingHeading).toBeVisible();
+
+    await page.getByRole('checkbox', { name: 'Add delivery notes' }).uncheck();
+    await expect(deliveryNotes).toBeHidden();
+    await expect(street).toBeVisible();
+    await expect(shippingRow).toBeVisible();
+    await expect(shippingHeading).toBeVisible();
+
+    await page.getByRole('checkbox', { name: 'Add a shipping address' }).uncheck();
+    await expect(street).toBeHidden();
+    await expect(shippingCity).toBeHidden();
+    await expect(postalCode).toBeHidden();
+    await expect(shippingRow).toBeHidden();
+    await expect(shippingHeading).toBeHidden();
+    await expect(page.getByText('Shipping content hides with this layout')).toBeHidden();
+
+    await expect(country).toHaveValue('United States');
+    await expect(region).toHaveValue('California');
+    await expect(locality).toHaveValue('Los Angeles');
+    await expect(locationRow).toBeVisible();
+    await expect(locationHeading).toBeVisible();
+
+    await country.selectOption('Canada');
+    await expect(region).toHaveValue('');
+    await expect(region).toContainText('Ontario');
+    await expect(region).not.toContainText('California');
+    await expect(locality).toBeHidden();
+    await expect(locationRow).toBeVisible();
+
+    await region.selectOption('Ontario');
+    await expect(locality).toBeVisible();
+    await expect(locality).toContainText('Toronto');
+
+    await country.selectOption('');
+    await expect(region).toBeHidden();
+    await expect(locality).toBeHidden();
+    await expect(locationRow).toBeHidden();
+    await expect(locationHeading).toBeHidden();
   });
 });
