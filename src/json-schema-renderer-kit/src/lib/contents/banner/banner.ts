@@ -75,15 +75,9 @@ export class Banner extends AbstractCustomContent {
     required: [TitleOption, MessageOption],
     properties: {
       variant: { type: JsonSchemaType.String, enum: [...VARIANTS] },
+      title: TranslatableOptionSchema,
+      message: TranslatableOptionSchema,
     },
-    allOf: [
-      {
-        properties: {
-          title: TranslatableOptionSchema,
-          message: TranslatableOptionSchema,
-        },
-      },
-    ],
   };
 
   protected readonly variant = computed(() =>

@@ -7,10 +7,12 @@ import {
 } from '@macrdona/json-schema-renderer-core';
 import {
   BannerVariant,
+  DataSourceApi,
   LanguageCode,
   TextInputType,
   ValidationFormat,
 } from '@macrdona/json-schema-renderer-kit';
+import { registerAsyncSources } from './register-data-sources';
 
 const localized = (english: string, spanish: string): TranslationObject => ({
   type: TranslatableType.TranslationObject,
@@ -186,11 +188,6 @@ export const translationsFormDefinition: FormDefinition = {
             controlSelector: 'radio-group',
             options: {
               label: localized('Plan', 'Plan'),
-              choices: [
-                localizedChoice(PlanChoice.Starter, 'Inicial'),
-                localizedChoice(PlanChoice.Growth, 'Crecimiento'),
-                localizedChoice(PlanChoice.Enterprise, 'Empresa'),
-              ],
             },
           },
           {
@@ -199,11 +196,6 @@ export const translationsFormDefinition: FormDefinition = {
             controlSelector: 'checkbox-group',
             options: {
               label: localized('Notify me about', 'Avísame sobre'),
-              choices: [
-                localizedChoice(TopicChoice.Product, 'Actualizaciones del producto'),
-                localizedChoice(TopicChoice.Billing, 'Facturación'),
-                localizedChoice(TopicChoice.Security, 'Seguridad'),
-              ],
             },
           },
         ],
@@ -215,11 +207,6 @@ export const translationsFormDefinition: FormDefinition = {
         options: {
           label: localized('Country', 'País'),
           placeholder: localized('Choose a country', 'Elija un país'),
-          choices: [
-            localizedChoice(CountryChoice.UnitedStates, 'Estados Unidos'),
-            localizedChoice(CountryChoice.Canada, 'Canadá'),
-            localizedChoice(CountryChoice.UnitedKingdom, 'Reino Unido'),
-          ],
         },
       },
       {
@@ -271,5 +258,34 @@ export const translationsFormDefinition: FormDefinition = {
     ],
   },
 };
+
+export function registerTranslationsDataSources(dataSourceApi: DataSourceApi): void {
+  registerAsyncSources(dataSourceApi, {
+    plan: new Map([
+      [PlanChoice.Starter, localizedChoice(PlanChoice.Starter, 'Inicial').label],
+      [PlanChoice.Growth, localizedChoice(PlanChoice.Growth, 'Crecimiento').label],
+      [PlanChoice.Enterprise, localizedChoice(PlanChoice.Enterprise, 'Empresa').label],
+    ]),
+    topics: new Map([
+      [
+        TopicChoice.Product,
+        localizedChoice(TopicChoice.Product, 'Actualizaciones del producto').label,
+      ],
+      [TopicChoice.Billing, localizedChoice(TopicChoice.Billing, 'Facturación').label],
+      [TopicChoice.Security, localizedChoice(TopicChoice.Security, 'Seguridad').label],
+    ]),
+    country: new Map([
+      [
+        CountryChoice.UnitedStates,
+        localizedChoice(CountryChoice.UnitedStates, 'Estados Unidos').label,
+      ],
+      [CountryChoice.Canada, localizedChoice(CountryChoice.Canada, 'Canadá').label],
+      [
+        CountryChoice.UnitedKingdom,
+        localizedChoice(CountryChoice.UnitedKingdom, 'Reino Unido').label,
+      ],
+    ]),
+  });
+}
 
 export const emptyTranslationsFormData: Record<string, unknown> = {};

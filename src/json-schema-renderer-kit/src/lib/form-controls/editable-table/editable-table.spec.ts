@@ -4,6 +4,7 @@ import {
   ControlElement,
   ControlReadyApi,
   CustomValidationError,
+  ElementChangeApi,
   ElementRegistryKind,
   ElementType,
   FormControlEventType,
@@ -46,6 +47,7 @@ describe('EditableTableTests', () => {
   let schemaApi: Mocked<SchemaApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
   let controlReadyApi: Mocked<ControlReadyApi>;
+  let elementChangeApi: Mocked<ElementChangeApi>;
   let events$: Subject<unknown>;
   let rows: Record<string, unknown>[];
   let invalidIds: Set<string>;
@@ -223,11 +225,15 @@ describe('EditableTableTests', () => {
       getDataSchema: vi.fn().mockReturnValue(itemsPropertySchema),
     } as unknown as Mocked<SchemaApi>;
     systemConfigurationApi = {
+      getInstanceId: vi.fn().mockReturnValue('instance-1'),
       getLanguageCode: vi.fn().mockReturnValue('en'),
     } as unknown as Mocked<SystemConfigurationApi>;
     controlReadyApi = {
       markReady: vi.fn(),
     } as unknown as Mocked<ControlReadyApi>;
+    elementChangeApi = {
+      changes: vi.fn().mockReturnValue(new Subject()),
+    } as unknown as Mocked<ElementChangeApi>;
 
     await TestBed.configureTestingModule({
       imports: [EditableTable],
@@ -237,6 +243,7 @@ describe('EditableTableTests', () => {
         { provide: SchemaApi, useValue: schemaApi },
         { provide: ControlReadyApi, useValue: controlReadyApi },
         { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
+        { provide: ElementChangeApi, useValue: elementChangeApi },
         {
           provide: LoggerApi,
           useValue: { debug: vi.fn(), error: vi.fn(), warn: vi.fn(), trace: vi.fn() },

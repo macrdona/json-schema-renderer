@@ -5,16 +5,13 @@ import {
   TranslatableType,
   ViewDefinition,
 } from '@macrdona/json-schema-renderer-core';
+import { DataSourceApi } from '@macrdona/json-schema-renderer-kit';
 import { ToggleSectionId, ToggleSectionTitle } from '../constants';
+import { registerAsyncSources, translationKeyOptions } from './register-data-sources';
 
 const translationKey = (translation: string) => ({
   type: TranslatableType.TranslationKey,
   translation,
-});
-
-const choice = (value: string) => ({
-  value,
-  label: translationKey(value),
 });
 
 const tableColumn = (propertyId: string, label: string) => ({
@@ -32,6 +29,18 @@ const PreferenceChoice = {
   Email: 'Email',
   Sms: 'SMS',
   Push: 'Push',
+} as const;
+
+const TopicChoice = {
+  Product: 'Product updates',
+  Billing: 'Billing',
+  Security: 'Security',
+} as const;
+
+const CountryChoice = {
+  UnitedStates: 'United States',
+  Canada: 'Canada',
+  UnitedKingdom: 'United Kingdom',
 } as const;
 
 export interface ToggleSectionFixture {
@@ -197,7 +206,7 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
     viewData: {
       detailsRows: {
         channel: PreferenceChoice.Email,
-        topics: 'Product updates, Security',
+        topics: `${TopicChoice.Product}, ${TopicChoice.Security}`,
         digest: 'Enabled',
       },
     },
@@ -220,7 +229,6 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
             controlSelector: 'radio-group',
             options: {
               label: translationKey('Preferred channel'),
-              choices: Object.values(PreferenceChoice).map(choice),
             },
           },
           {
@@ -229,7 +237,6 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
             controlSelector: 'checkbox-group',
             options: {
               label: translationKey('Topics'),
-              choices: ['Product updates', 'Billing', 'Security'].map(choice),
             },
           },
           {
@@ -243,7 +250,7 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
     },
     formData: {
       channel: PreferenceChoice.Email,
-      topics: ['Product updates', 'Security'],
+      topics: [TopicChoice.Product, TopicChoice.Security],
       digest: true,
     },
   },
@@ -320,7 +327,6 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
             controlSelector: 'dropdown',
             options: {
               label: translationKey('Ship to country'),
-              choices: ['United States', 'Canada', 'United Kingdom'].map(choice),
             },
           },
           {
@@ -336,7 +342,7 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
       },
     },
     formData: {
-      country: 'Canada',
+      country: CountryChoice.Canada,
       items: [
         { item: 'Starter kit', quantity: 2 },
         { item: 'Support hours', quantity: 5 },
@@ -344,3 +350,11 @@ export const toggleSections: readonly ToggleSectionFixture[] = [
     },
   },
 ];
+
+export function registerToggleSectionsDataSources(dataSourceApi: DataSourceApi): void {
+  registerAsyncSources(dataSourceApi, {
+    channel: translationKeyOptions(Object.values(PreferenceChoice)),
+    topics: translationKeyOptions(Object.values(TopicChoice)),
+    country: translationKeyOptions(Object.values(CountryChoice)),
+  });
+}

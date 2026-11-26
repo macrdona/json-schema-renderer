@@ -41,17 +41,13 @@ export class BulletList extends AbstractCustomContent {
   readonly optionsSchema: JsonSchema = {
     type: JsonSchemaType.Object,
     required: [ItemsOption],
-    allOf: [
-      {
-        properties: {
-          items: {
-            type: JsonSchemaType.Array,
-            minItems: MIN_ITEMS,
-            items: TranslatableOptionSchema,
-          },
-        },
+    properties: {
+      items: {
+        type: JsonSchemaType.Array,
+        minItems: MIN_ITEMS,
+        items: TranslatableOptionSchema,
       },
-    ],
+    },
   };
 
   protected readonly items = computed(() =>

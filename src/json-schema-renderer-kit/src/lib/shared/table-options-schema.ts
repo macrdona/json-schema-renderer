@@ -22,11 +22,7 @@ export function tableOptionsSchema(extraTranslatables: readonly string[] = []): 
         minItems: MIN_COLUMNS,
         items: TableColumnOptionSchema,
       },
+      ...translatableProperties,
     },
-    allOf: [
-      {
-        properties: translatableProperties,
-      },
-    ],
   };
 }

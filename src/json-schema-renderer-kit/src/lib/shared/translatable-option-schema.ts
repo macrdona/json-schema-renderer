@@ -9,6 +9,7 @@ const MIN_TRANSLATION_LENGTH = 1;
 const FIELD_CARD_SPANS = Object.values(FieldCardSpan);
 
 export const TranslatableOptionSchema: JsonSchema = {
+  type: JsonSchemaType.Object,
   oneOf: [
     {
       type: JsonSchemaType.Object,
@@ -52,14 +53,8 @@ export const ChoiceOptionSchema: JsonSchema = {
     value: {
       type: JsonSchemaType.String,
     },
+    label: TranslatableOptionSchema,
   },
-  allOf: [
-    {
-      properties: {
-        label: TranslatableOptionSchema,
-      },
-    },
-  ],
 };
 
 export const TableColumnOptionSchema: JsonSchema = {
@@ -75,14 +70,8 @@ export const TableColumnOptionSchema: JsonSchema = {
       minItems: MIN_TRANSLATION_LENGTH,
       items: ChoiceOptionSchema,
     },
+    label: TranslatableOptionSchema,
   },
-  allOf: [
-    {
-      properties: {
-        label: TranslatableOptionSchema,
-      },
-    },
-  ],
 };
 
 export const CardFieldOptionSchema: JsonSchema = {
@@ -103,12 +92,6 @@ export const CardFieldOptionSchema: JsonSchema = {
       type: JsonSchemaType.String,
       enum: [...FIELD_CARD_SPANS],
     },
+    label: TranslatableOptionSchema,
   },
-  allOf: [
-    {
-      properties: {
-        label: TranslatableOptionSchema,
-      },
-    },
-  ],
 };

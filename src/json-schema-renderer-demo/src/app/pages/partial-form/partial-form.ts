@@ -1,7 +1,12 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { JsonSchemaForm } from '@macrdona/json-schema-renderer-core';
+import { DataSourceApi } from '@macrdona/json-schema-renderer-kit';
 import { DemoPageTitle, ReadyStateLabel } from '../../constants';
-import { complexFormDefinition, partialComplexFormData } from '../../schemas';
+import {
+  complexFormDefinition,
+  partialComplexFormData,
+  registerComplexFormDataSources,
+} from '../../schemas';
 import { demoSystemConfiguration } from '../../schemas/system-configuration';
 
 @Component({
@@ -10,8 +15,13 @@ import { demoSystemConfiguration } from '../../schemas/system-configuration';
   templateUrl: './partial-form.html',
   styleUrl: './partial-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [DataSourceApi],
 })
 export class PartialFormPage {
+  constructor() {
+    registerComplexFormDataSources(inject(DataSourceApi));
+  }
+
   protected readonly DemoPageTitle = DemoPageTitle;
   protected readonly ReadyStateLabel = ReadyStateLabel;
   protected readonly formDefinition = complexFormDefinition;

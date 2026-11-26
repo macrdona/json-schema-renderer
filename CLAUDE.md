@@ -12,6 +12,9 @@ Commits must be written in the following format `"STR-<story-number> - <brief de
 - Prefer type inference when the type is obvious.
 - Avoid `any`; use `unknown` when the type is uncertain.
 
+### ECMAScript Private Symbol
+- Every class with private properties and methods, should be declared **private** using `#` symbol instead of typescript private modifier.
+
 ### Angular
 
 - Use standalone components. Do **not** set `standalone: true`; it is the default in Angular v20+.

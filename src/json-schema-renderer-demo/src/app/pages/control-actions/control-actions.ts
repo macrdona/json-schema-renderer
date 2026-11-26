@@ -1,7 +1,12 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { JsonSchemaForm } from '@macrdona/json-schema-renderer-core';
+import { DataSourceApi } from '@macrdona/json-schema-renderer-kit';
 import { DemoPageTitle, ReadyStateLabel } from '../../constants';
-import { controlActionsFormData, controlActionsFormDefinition } from '../../schemas';
+import {
+  controlActionsFormData,
+  controlActionsFormDefinition,
+  registerControlActionsDataSources,
+} from '../../schemas';
 import { demoSystemConfiguration } from '../../schemas/system-configuration';
 
 @Component({
@@ -10,8 +15,13 @@ import { demoSystemConfiguration } from '../../schemas/system-configuration';
   templateUrl: './control-actions.html',
   styleUrl: './control-actions.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [DataSourceApi],
 })
 export class ControlActionsPage {
+  constructor() {
+    registerControlActionsDataSources(inject(DataSourceApi));
+  }
+
   protected readonly DemoPageTitle = DemoPageTitle;
   protected readonly ReadyStateLabel = ReadyStateLabel;
   protected readonly formDefinition = controlActionsFormDefinition;

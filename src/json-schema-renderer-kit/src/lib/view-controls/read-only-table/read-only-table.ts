@@ -57,6 +57,9 @@ type RowView = {
   templateUrl: './read-only-table.html',
   styleUrl: './read-only-table.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '[hidden]': 'isHidden()',
+  },
 })
 export class ReadOnlyTable extends AbstractKitViewControl {
   static readonly controlSelector = 'read-only-table';

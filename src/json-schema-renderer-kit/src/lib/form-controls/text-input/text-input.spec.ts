@@ -4,6 +4,8 @@ import {
   ControlElement,
   ControlReadyApi,
   CustomValidationError,
+  ElementChangeApi,
+  ElementChangeEvent,
   ElementRegistryKind,
   ElementType,
   FormControlEventType,
@@ -16,6 +18,7 @@ import {
 } from '@macrdona/json-schema-renderer-core';
 import { Subject } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
+import { ElementChange } from '../../constants';
 import { JsonSchemaRendererKitError } from '../../errors';
 import { TextInput } from './text-input';
 import { TextInputType } from './text-input-type';
@@ -26,7 +29,9 @@ describe('TextInputTests', () => {
   let schemaApi: Mocked<SchemaApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
   let controlReadyApi: Mocked<ControlReadyApi>;
+  let elementChangeApi: Mocked<ElementChangeApi>;
   let events$: Subject<unknown>;
+  let elementChanges$: Subject<ElementChangeEvent>;
 
   const controlId = 'name';
 
@@ -68,8 +73,22 @@ describe('TextInputTests', () => {
   const query = <T extends Element>(selector: string): T | null =>
     (fixture.nativeElement as HTMLElement).querySelector<T>(selector);
 
+  const hiddenEvent = (
+    conditionMet: boolean,
+    bindingId = 1,
+    targetControlId = controlId,
+  ): ElementChangeEvent => ({
+    controlId: targetControlId,
+    watchedField: null,
+    conditionMet,
+    change: ElementChange.Hidden,
+    correlationId: 'corr-1',
+    bindingId,
+  });
+
   beforeEach(async () => {
     events$ = new Subject<unknown>();
+    elementChanges$ = new Subject<ElementChangeEvent>();
     formDataApi = {
       hasControl: vi.fn().mockReturnValue(true),
       getValue: vi.fn().mockReturnValue(null),
@@ -89,11 +108,15 @@ describe('TextInputTests', () => {
       getPropertySchema: vi.fn().mockReturnValue({ type: JsonSchemaType.String }),
     } as unknown as Mocked<SchemaApi>;
     systemConfigurationApi = {
+      getInstanceId: vi.fn().mockReturnValue('instance-1'),
       getLanguageCode: vi.fn().mockReturnValue('en'),
     } as unknown as Mocked<SystemConfigurationApi>;
     controlReadyApi = {
       markReady: vi.fn(),
     } as unknown as Mocked<ControlReadyApi>;
+    elementChangeApi = {
+      changes: vi.fn().mockReturnValue(elementChanges$),
+    } as unknown as Mocked<ElementChangeApi>;
 
     await TestBed.configureTestingModule({
       imports: [TextInput],
@@ -103,6 +126,7 @@ describe('TextInputTests', () => {
         { provide: SchemaApi, useValue: schemaApi },
         { provide: ControlReadyApi, useValue: controlReadyApi },
         { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
+        { provide: ElementChangeApi, useValue: elementChangeApi },
         {
           provide: LoggerApi,
           useValue: { debug: vi.fn(), error: vi.fn(), warn: vi.fn(), trace: vi.fn() },
@@ -371,5 +395,50 @@ describe('TextInputTests', () => {
       fixture.componentInstance.optionsSchema,
       options,
     );
+  });
+
+  describe('onElementChange', () => {
+    it('should hide the control without destroying it when a hidden change is met', () => {
+      render();
+
+      elementChanges$.next(hiddenEvent(true));
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).hidden).toBe(true);
+      expect(query('input')).not.toBeNull();
+    });
+
+    it('should keep the control hidden while another binding still hides it', () => {
+      render();
+
+      elementChanges$.next(hiddenEvent(true, 1));
+      elementChanges$.next(hiddenEvent(true, 2));
+      elementChanges$.next(hiddenEvent(false, 1));
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).hidden).toBe(true);
+      expect(query('input')).not.toBeNull();
+    });
+
+    it('should show the control when every hidden binding is cleared', () => {
+      render();
+
+      elementChanges$.next(hiddenEvent(true, 1));
+      elementChanges$.next(hiddenEvent(true, 2));
+      elementChanges$.next(hiddenEvent(false, 1));
+      elementChanges$.next(hiddenEvent(false, 2));
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
+    });
+
+    it('should ignore hidden events for a different control', () => {
+      render();
+
+      elementChanges$.next(hiddenEvent(true, 1, 'other'));
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
+    });
   });
 });

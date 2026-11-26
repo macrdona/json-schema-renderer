@@ -4,6 +4,8 @@ import {
   ControlElement,
   ControlReadyApi,
   CustomValidationError,
+  ElementChangeApi,
+  ElementChangeEvent,
   ElementRegistryKind,
   ElementType,
   FormControlEventType,
@@ -14,8 +16,11 @@ import {
   SystemConfigurationApi,
   TranslatableType,
 } from '@macrdona/json-schema-renderer-core';
-import { Subject } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
+import { ElementChange, ElementChangePayloadKey } from '../../constants';
+import { DataSourceApi } from '../../domain/services';
+import { ChoiceSource, KitFormControlOption } from '../abstract';
 import { Dropdown } from './dropdown';
 
 describe('DropdownTests', () => {
@@ -24,7 +29,11 @@ describe('DropdownTests', () => {
   let schemaApi: Mocked<SchemaApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
   let controlReadyApi: Mocked<ControlReadyApi>;
+  let elementChangeApi: Mocked<ElementChangeApi>;
+  let dataSourceApi: Mocked<DataSourceApi>;
   let events$: Subject<unknown>;
+  let elementChanges$: Subject<ElementChangeEvent>;
+  let logger: { warn: ReturnType<typeof vi.fn> };
 
   const controlId = 'country';
 
@@ -36,10 +45,8 @@ describe('DropdownTests', () => {
     translation,
   });
 
-  const choice = (value: string) => ({
-    value,
-    label: translationKey(value),
-  });
+  const toOptions = (values: readonly string[]) =>
+    new Map(values.map((value) => [value, translationKey(value)]));
 
   const optionalDataSchema = {
     type: JsonSchemaType.Object,
@@ -59,11 +66,15 @@ describe('DropdownTests', () => {
   const render = (
     config: {
       options?: Record<string, unknown>;
+      choices?: readonly string[];
       value?: string | null;
       errors?: CustomValidationError[];
       required?: boolean;
     } = {},
   ): void => {
+    if (config.choices !== undefined) {
+      dataSourceApi.getAsync.mockReturnValue(of(toOptions(config.choices)));
+    }
     schemaApi.getDataSchema.mockReturnValue(
       config.required === true ? requiredDataSchema : optionalDataSchema,
     );
@@ -100,8 +111,29 @@ describe('DropdownTests', () => {
       (option) => option.textContent?.trim(),
     );
 
+  const hiddenEvent = (conditionMet: boolean, bindingId = 1): ElementChangeEvent => ({
+    controlId,
+    watchedField: null,
+    conditionMet,
+    change: ElementChange.Hidden,
+    correlationId: 'corr-1',
+    bindingId,
+  });
+
+  const valueChangedEvent = (overrides: Partial<ElementChangeEvent> = {}): ElementChangeEvent => ({
+    controlId,
+    watchedField: 'region',
+    conditionMet: true,
+    change: ElementChange.ValueChanged,
+    correlationId: 'corr-1',
+    bindingId: 4,
+    ...overrides,
+  });
+
   beforeEach(async () => {
     events$ = new Subject<unknown>();
+    elementChanges$ = new Subject<ElementChangeEvent>();
+    logger = { warn: vi.fn() };
     formDataApi = {
       hasControl: vi.fn().mockReturnValue(true),
       getValue: vi.fn().mockReturnValue(null),
@@ -122,11 +154,19 @@ describe('DropdownTests', () => {
       getDataSchema: vi.fn().mockReturnValue(optionalDataSchema),
     } as unknown as Mocked<SchemaApi>;
     systemConfigurationApi = {
+      getInstanceId: vi.fn().mockReturnValue('instance-1'),
       getLanguageCode: vi.fn().mockReturnValue('en'),
     } as unknown as Mocked<SystemConfigurationApi>;
     controlReadyApi = {
       markReady: vi.fn(),
     } as unknown as Mocked<ControlReadyApi>;
+    elementChangeApi = {
+      changes: vi.fn().mockReturnValue(elementChanges$),
+    } as unknown as Mocked<ElementChangeApi>;
+    dataSourceApi = {
+      getAsync: vi.fn().mockReturnValue(undefined),
+      getMulti: vi.fn().mockReturnValue(undefined),
+    } as unknown as Mocked<DataSourceApi>;
 
     await TestBed.configureTestingModule({
       imports: [Dropdown],
@@ -136,9 +176,11 @@ describe('DropdownTests', () => {
         { provide: SchemaApi, useValue: schemaApi },
         { provide: ControlReadyApi, useValue: controlReadyApi },
         { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
+        { provide: ElementChangeApi, useValue: elementChangeApi },
+        { provide: DataSourceApi, useValue: dataSourceApi },
         {
           provide: LoggerApi,
-          useValue: { debug: vi.fn(), error: vi.fn(), warn: vi.fn(), trace: vi.fn() },
+          useValue: { debug: vi.fn(), error: vi.fn(), warn: logger.warn, trace: vi.fn() },
         },
       ],
     }).compileComponents();
@@ -171,24 +213,22 @@ describe('DropdownTests', () => {
     expect(query('label')?.textContent?.trim()).toBe('Country');
   });
 
-  it('should render No Selection when the property is optional and no choices are provided', () => {
+  it('should render No Selection when the property is optional and no data source is registered', () => {
     render();
 
     expect(optionTexts()).toEqual(['No Selection']);
   });
 
-  it('should not render a visible empty option when the property is required and no choices are provided', () => {
+  it('should not render a visible empty option when the property is required and no data source is registered', () => {
     render({ required: true });
 
     expect(visibleOptionTexts()).toEqual([]);
   });
 
-  it('should render the custom placeholder and choices when provided', () => {
+  it('should render the custom placeholder and async data source choices', () => {
     render({
-      options: {
-        placeholder: translationKey('Pick one'),
-        choices: [choice('Peru'), choice('Chile'), choice('Brazil')],
-      },
+      options: { placeholder: translationKey('Pick one') },
+      choices: ['Peru', 'Chile', 'Brazil'],
     });
 
     expect(optionTexts()).toEqual(['Pick one', 'Peru', 'Chile', 'Brazil']);
@@ -196,31 +236,26 @@ describe('DropdownTests', () => {
 
   it('should translate choice labels using the current language', () => {
     systemConfigurationApi.getLanguageCode.mockReturnValue('es');
-    render({
-      options: {
-        choices: [
-          {
-            value: 'us',
-            label: {
+    dataSourceApi.getAsync.mockReturnValue(
+      of(
+        new Map([
+          [
+            'us',
+            {
               type: TranslatableType.TranslationObject,
               translation: { en: 'United States', es: 'Estados Unidos' },
             },
-          },
-        ],
-      },
-    });
+          ],
+        ]),
+      ),
+    );
+    render();
 
     expect(optionTexts()).toEqual(['No Selection', 'Estados Unidos']);
   });
 
-  it('should render only No Selection when choices is empty for an optional property', () => {
-    render({ options: { choices: [] } });
-
-    expect(optionTexts()).toEqual(['No Selection']);
-  });
-
-  it('should render only No Selection when choices are invalid for an optional property', () => {
-    render({ options: { choices: [1, 2] } });
+  it('should render only No Selection when the async data source is empty for an optional property', () => {
+    render({ choices: [] });
 
     expect(optionTexts()).toEqual(['No Selection']);
   });
@@ -232,13 +267,13 @@ describe('DropdownTests', () => {
   });
 
   it('should not render a visible empty option for required properties', () => {
-    render({ required: true, options: { choices: [choice('Peru'), choice('Chile')] } });
+    render({ required: true, choices: ['Peru', 'Chile'] });
 
     expect(visibleOptionTexts()).toEqual(['Peru', 'Chile']);
   });
 
   it('should not pre-select a choice when a required property has no value', () => {
-    render({ required: true, options: { choices: [choice('Peru'), choice('Chile')] } });
+    render({ required: true, choices: ['Peru', 'Chile'] });
 
     const select = query<HTMLSelectElement>('select');
     const selected = select?.selectedOptions[0];
@@ -249,7 +284,7 @@ describe('DropdownTests', () => {
   });
 
   it('should not pre-select a choice when an optional property has no value', () => {
-    render({ options: { choices: [choice('Peru'), choice('Chile')] } });
+    render({ choices: ['Peru', 'Chile'] });
 
     const select = query<HTMLSelectElement>('select');
     const selected = select?.selectedOptions[0];
@@ -260,7 +295,7 @@ describe('DropdownTests', () => {
   });
 
   it('should reflect the form control value in the select', () => {
-    render({ options: { choices: [choice('Peru'), choice('Chile')] }, value: 'Chile' });
+    render({ choices: ['Peru', 'Chile'], value: 'Chile' });
 
     const selected = query<HTMLSelectElement>('select')?.selectedOptions[0];
 
@@ -268,7 +303,7 @@ describe('DropdownTests', () => {
   });
 
   it('should write select changes through the form data api', () => {
-    render({ options: { choices: [choice('Peru'), choice('Chile')] } });
+    render({ choices: ['Peru', 'Chile'] });
     const select = query<HTMLSelectElement>('select') as HTMLSelectElement;
 
     select.value = 'Peru';
@@ -279,7 +314,7 @@ describe('DropdownTests', () => {
   });
 
   it('should clear the value when No Selection is selected for an optional property', () => {
-    render({ options: { choices: [choice('Peru'), choice('Chile')] }, value: 'Peru' });
+    render({ choices: ['Peru', 'Chile'], value: 'Peru' });
     const select = query<HTMLSelectElement>('select') as HTMLSelectElement;
 
     select.value = '';
@@ -414,6 +449,104 @@ describe('DropdownTests', () => {
       Dropdown.controlSelector,
       fixture.componentInstance.optionsSchema,
       options,
+    );
+  });
+
+  describe('onElementChange', () => {
+    it('should hide the dropdown without destroying it when a hidden change is met', () => {
+      render({ choices: ['Peru'] });
+
+      elementChanges$.next(hiddenEvent(true));
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).hidden).toBe(true);
+      expect(query('select')).not.toBeNull();
+    });
+
+    it('should replace the choices from a multi data source when a valueChanged event is met', () => {
+      dataSourceApi.getMulti.mockReturnValue(of(new Map([['lima', translationKey('Lima')]])));
+      render({ choices: ['Peru', 'Chile'] });
+      formDataApi.getValue.mockImplementation((id: string) => (id === 'region' ? 'pe' : null));
+
+      elementChanges$.next(valueChangedEvent());
+      fixture.detectChanges();
+
+      expect(dataSourceApi.getMulti).toHaveBeenCalledWith(controlId, 'pe');
+      expect(optionTexts()).toEqual(['No Selection', 'Lima']);
+    });
+
+    it('should pass the payload value to the multi data source when provided', () => {
+      dataSourceApi.getMulti.mockReturnValue(of(new Map([['cusco', translationKey('Cusco')]])));
+      render({ choices: ['Peru'] });
+
+      elementChanges$.next(
+        valueChangedEvent({ payload: { [ElementChangePayloadKey.Value]: 'cusco-region' } }),
+      );
+      fixture.detectChanges();
+
+      expect(dataSourceApi.getMulti).toHaveBeenCalledWith(controlId, 'cusco-region');
+      expect(optionTexts()).toEqual(['No Selection', 'Cusco']);
+    });
+
+    it('should keep the current choices when a valueChanged condition is not met', () => {
+      dataSourceApi.getMulti.mockReturnValue(of(new Map([['lima', translationKey('Lima')]])));
+      render({ choices: ['Peru', 'Chile'] });
+
+      elementChanges$.next(valueChangedEvent());
+      fixture.detectChanges();
+      elementChanges$.next(valueChangedEvent({ conditionMet: false }));
+      fixture.detectChanges();
+
+      expect(optionTexts()).toEqual(['No Selection', 'Lima']);
+      expect(dataSourceApi.getMulti).toHaveBeenCalledTimes(1);
+    });
+
+    it('should warn when a valueChanged event has no multi data source', () => {
+      render({ choices: ['Peru'] });
+
+      elementChanges$.next(valueChangedEvent());
+      fixture.detectChanges();
+
+      expect(logger.warn).toHaveBeenCalledWith(
+        'No multi data source is registered for control "country".',
+        'corr-1',
+      );
+    });
+  });
+
+  it('should render choices from a registered async data source', () => {
+    dataSourceApi.getAsync.mockReturnValue(of(new Map([['br', translationKey('Brazil')]])));
+    render();
+
+    expect(optionTexts()).toEqual(['No Selection', 'Brazil']);
+  });
+
+  it('should render choices from schema enum and enumNames when choicesSource is enum', () => {
+    schemaApi.getPropertySchema.mockReturnValue({
+      type: JsonSchemaType.String,
+      enum: ['us', 'ca'],
+      enumNames: ['United States', 'Canada'],
+    });
+    dataSourceApi.getAsync.mockReturnValue(of(toOptions(['Peru'])));
+
+    render({ options: { [KitFormControlOption.ChoicesSource]: ChoiceSource.Enum } });
+
+    expect(optionTexts()).toEqual(['No Selection', 'United States', 'Canada']);
+    expect(dataSourceApi.getAsync).not.toHaveBeenCalled();
+  });
+
+  it('should render no enum choices and warn when enum and enumNames have different lengths', () => {
+    schemaApi.getPropertySchema.mockReturnValue({
+      type: JsonSchemaType.String,
+      enum: ['us', 'ca'],
+      enumNames: ['United States'],
+    });
+
+    render({ options: { [KitFormControlOption.ChoicesSource]: ChoiceSource.Enum } });
+
+    expect(optionTexts()).toEqual(['No Selection']);
+    expect(logger.warn).toHaveBeenCalledWith(
+      'Control "country" enum and enumNames must have the same length.',
     );
   });
 });

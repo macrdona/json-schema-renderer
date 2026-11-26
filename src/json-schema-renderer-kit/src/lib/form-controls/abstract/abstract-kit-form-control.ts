@@ -1,10 +1,16 @@
-import { computed, Directive, effect } from '@angular/core';
+import { computed, Directive, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractCustomFormControl,
+  ElementChangeApi,
+  ElementChangeEvent,
   FormControlEventType,
   JsonSchemaType,
 } from '@macrdona/json-schema-renderer-core';
+import { filter } from 'rxjs';
+import { ElementChange } from '../../constants';
+import { ElementChangeStateEntry } from '../../domain/models';
+import { ElementChangeStateService } from '../../domain/services';
 import {
   assertCompatibleSchemaType,
   readOptionalTranslatable,
@@ -14,7 +20,8 @@ import { KitFormControlOption } from './kit-form-control-options';
 
 /**
  * Base class for the kit form controls. It extends the core custom form control with the shared kit behavior: the `label` and
- * `helpText` options, the identifiers used by `aria-describedby`, the disabled state, and marking the control as touched on form submit.
+ * `helpText` options, the identifiers used by `aria-describedby`, the disabled state, marking the control as touched on form submit,
+ * and tracking element change events (including hiding the control without destroying it).
  *
  * Subclasses declare the schema types they support in `compatibleSchemaTypes`. The property schema of the control is checked against
  * them every time the UI element changes, and a {@link JsonSchemaRendererKitError} is thrown when it is not compatible.
@@ -27,6 +34,7 @@ import { KitFormControlOption } from './kit-form-control-options';
  * - `label` (protected): a signal of the `label` option, defaulting to the control identifier
  * - `helpText` (protected): a signal of the `helpText` option, or undefined when not provided
  * - `isControlDisabled` (protected): a signal of whether the control is disabled
+ * - `isHidden` (protected): a signal of whether the control has an active hidden element change
  *
  * Methods:
  * - `validateSchemaTypeCompatibility(controlId)` (protected): checks the property schema against `compatibleSchemaTypes`
@@ -34,6 +42,7 @@ import { KitFormControlOption } from './kit-form-control-options';
  * - `markControlTouched(controlId, onlySelf?)` (protected): marks a control as touched
  * - `markControlUntouched(controlId, onlySelf?)` (protected): marks a control as untouched
  * - `buildDescribedBy(isInvalid)` (protected): builds the value of the `aria-describedby` attribute
+ * - `onElementChange(event)` (protected): records the element change event on this control's state
  *
  * Inherited:
  * - every input, property, and method of {@link AbstractCustomFormControl}
@@ -54,6 +63,12 @@ export abstract class AbstractKitFormControl extends AbstractCustomFormControl {
     this.controlSynced();
     return this.formDataApi.isDisabled(this.controlId());
   });
+  protected readonly elementChangeApi = inject(ElementChangeApi);
+  protected readonly elementChangeStateService = inject(ElementChangeStateService);
+  protected readonly elementChangeEntries = signal<readonly ElementChangeStateEntry[]>([]);
+  protected readonly isHidden = computed(() =>
+    this.elementChangeStateService.has(this.elementChangeEntries(), ElementChange.Hidden),
+  );
 
   constructor() {
     super();
@@ -69,6 +84,33 @@ export abstract class AbstractKitFormControl extends AbstractCustomFormControl {
 
       this.onFormSubmit();
     });
+
+    this.elementChangeApi
+      .changes()
+      .pipe(
+        filter((event) => event.controlId === this.controlId()),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((event) => {
+        this.onElementChange(event);
+      });
+  }
+
+  /**
+   * Records an element change event on this control's state. Subclasses can override this method to react to specific changes,
+   * and should call `super.onElementChange(event)` so the event is still tracked.
+   *
+   * @param event - the element change event targeting this control
+   * @see ElementChangeApi
+   */
+  protected onElementChange(event: ElementChangeEvent): void {
+    const entries = this.elementChangeStateService.apply(this.elementChangeEntries(), event);
+    this.elementChangeEntries.set(entries);
+    this.elementChangeStateService.emit(
+      this.systemConfigurationApi.getInstanceId(),
+      this.controlId(),
+      entries,
+    );
   }
 
   /**

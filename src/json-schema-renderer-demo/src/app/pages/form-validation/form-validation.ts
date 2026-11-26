@@ -1,5 +1,5 @@
 import { JsonPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
 import {
   CustomValidationError,
   ExternalValidationErrors,
@@ -8,10 +8,12 @@ import {
   JsonSchemaForm,
   TranslatableType,
 } from '@macrdona/json-schema-renderer-core';
+import { DataSourceApi } from '@macrdona/json-schema-renderer-kit';
 import { DemoPageTitle, ReadyStateLabel } from '../../constants';
 import {
   emptyValidationFormData,
   formValidationDefinition,
+  registerFormValidationDataSources,
   validValidationFormData,
 } from '../../schemas';
 import { demoValidationSystemConfiguration } from '../../schemas/system-configuration';
@@ -63,8 +65,13 @@ const externalValidationErrors: ExternalValidationErrors = {
   templateUrl: './form-validation.html',
   styleUrl: './form-validation.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [DataSourceApi],
 })
 export class FormValidationPage {
+  constructor() {
+    registerFormValidationDataSources(inject(DataSourceApi));
+  }
+
   protected readonly DemoPageTitle = DemoPageTitle;
   protected readonly ReadyStateLabel = ReadyStateLabel;
   protected readonly FormSubmitStatus = FormSubmitStatus;

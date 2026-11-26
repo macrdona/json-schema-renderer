@@ -104,6 +104,9 @@ type RowView = {
   templateUrl: './editable-table.html',
   styleUrl: './editable-table.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '[hidden]': 'isHidden()',
+  },
 })
 export class EditableTable extends AbstractKitFormControl {
   static readonly controlSelector = 'editable-table';

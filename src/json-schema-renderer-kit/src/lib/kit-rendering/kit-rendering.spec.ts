@@ -13,6 +13,8 @@ import {
   UiSchema,
   ViewDefinition,
 } from '@macrdona/json-schema-renderer-core';
+import { of } from 'rxjs';
+import { DataSourceApi } from '../domain/services';
 import { provideJsonSchemaRendererKit } from '../provide-json-schema-renderer-kit';
 
 const systemConfiguration: Partial<SystemConfiguration> = {
@@ -93,12 +95,17 @@ const translationKey = (translation: string) => ({
   translation,
 });
 
-const choice = (value: string) => ({
-  value,
-  label: translationKey(value),
-});
+const sampleChoiceOptions = new Map([
+  ['Option 1', translationKey('Option 1')],
+  ['Option 2', translationKey('Option 2')],
+]);
 
-const sampleChoices = [choice('Option 1'), choice('Option 2')];
+function registerChoiceSources(): void {
+  const dataSourceApi = TestBed.inject(DataSourceApi);
+  dataSourceApi.registerAsync('plan', of(sampleChoiceOptions));
+  dataSourceApi.registerAsync('topics', of(sampleChoiceOptions));
+  dataSourceApi.registerAsync('country', of(sampleChoiceOptions));
+}
 
 const tableColumn = (propertyId: string, label: string) => ({
   propertyId,
@@ -217,6 +224,7 @@ describe('KitRenderingTests', () => {
   });
 
   it('should render every form control and signal ready', () => {
+    registerChoiceSources();
     const fixture = renderForm(
       column([
         control('text-input', 'name', {
@@ -224,9 +232,9 @@ describe('KitRenderingTests', () => {
           helpText: translationKey('Help'),
         }),
         control('checkbox', 'agree', { label: translationKey('Agree') }),
-        control('radio-group', 'plan', { choices: sampleChoices }),
-        control('checkbox-group', 'topics', { choices: sampleChoices }),
-        control('dropdown', 'country', { choices: sampleChoices }),
+        control('radio-group', 'plan', { label: translationKey('Plan') }),
+        control('checkbox-group', 'topics', { label: translationKey('Topics') }),
+        control('dropdown', 'country', { label: translationKey('Country') }),
         control('editable-table', 'items', editableTableOptions),
       ]),
       sampleTableData,
@@ -274,13 +282,14 @@ describe('KitRenderingTests', () => {
   });
 
   it('should bind partial form data into form controls', () => {
+    registerChoiceSources();
     const fixture = renderForm(
       column([
         control('text-input', 'name', { label: translationKey('Name') }),
         control('checkbox', 'agree', { label: translationKey('Agree') }),
-        control('radio-group', 'plan', { choices: sampleChoices }),
-        control('checkbox-group', 'topics', { choices: sampleChoices }),
-        control('dropdown', 'country', { choices: sampleChoices }),
+        control('radio-group', 'plan', { label: translationKey('Plan') }),
+        control('checkbox-group', 'topics', { label: translationKey('Topics') }),
+        control('dropdown', 'country', { label: translationKey('Country') }),
         control('editable-table', 'items', editableTableOptions),
       ]),
       partialFormData,

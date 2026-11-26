@@ -38,13 +38,9 @@ export class Paragraph extends AbstractCustomContent {
   readonly optionsSchema: JsonSchema = {
     type: JsonSchemaType.Object,
     required: [TextOption],
-    allOf: [
-      {
-        properties: {
-          text: TranslatableOptionSchema,
-        },
-      },
-    ],
+    properties: {
+      text: TranslatableOptionSchema,
+    },
   };
 
   protected readonly text = computed(() =>

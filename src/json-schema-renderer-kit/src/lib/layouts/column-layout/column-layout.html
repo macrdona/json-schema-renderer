@@ -1,5 +1,5 @@
 <div class="jsr-column-layout d-flex flex-column" [class]="gapClass()">
   @for (element of uiElement().elements; track $index) {
-    <ui-element-map [uiElement]="element" />
+    <ui-element-map [uiElement]="element" [hidden]="isChildHidden($index)" />
   }
 </div>

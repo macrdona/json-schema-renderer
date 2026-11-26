@@ -1,17 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
 import { JsonSchema, JsonSchemaType, TranslatePipe } from '@macrdona/json-schema-renderer-core';
 import { JsonSchemaRendererKitError } from '../../errors';
-import {
-  ChoiceOptionSchema,
-  readChoiceArray,
-  TranslatableOptionSchema,
-  type KitChoice,
-} from '../../shared';
+import { TranslatableOptionSchema } from '../../shared';
 import { getItemsSchema, primaryType } from '../../validators/validator-utils';
-import { AbstractKitSimpleFormControl, KitFormControlOption } from '../abstract';
+import { AbstractKitChoiceFormControl, CHOICE_SOURCES, KitFormControlOption } from '../abstract';
 
-const EMPTY_CHOICES: readonly KitChoice[] = [];
-const MIN_CHOICES = 1;
 const CompatibleItemSchemaTypes = [JsonSchemaType.String] as const;
 const MissingItemsTypeLabel = 'unknown';
 const IncompatibleItemsSchemaTypeMessage = (controlId: string, type: string): string =>
@@ -25,15 +18,16 @@ const IncompatibleItemsSchemaTypeMessage = (controlId: string, type: string): st
  * Compatible schema types: array with string items
  *
  * Options:
- * - `choices` (required): the choices of the group, each with a `value` and a translatable `label`, with at least one choice
  * - `label`: the translatable label of the control. Defaults to the control identifier.
  * - `helpText`: the translatable help text displayed below the control
+ * - `choicesSource`: `async` (the default) loads choices from a registered async data source on {@link DataSourceApi}; `enum` pairs
+ *   the array items schema `enum` values with `enumNames` labels.
  *
  * Properties:
  * - `controlSelector` (public, static): the selector used in the UI schema, `checkbox-group`
  * - `optionsSchema` (public): the schema used to validate the element options
  * - `compatibleSchemaTypes` (protected): the schema types the control's property can have: array
- * - `choices` (protected): a signal of the `choices` option
+ * - `choices` (protected): a signal of the resolved choices
  * - `selected` (protected): a signal of the selected choice values
  *
  * Methods:
@@ -42,7 +36,7 @@ const IncompatibleItemsSchemaTypeMessage = (controlId: string, type: string): st
  * - `onChange(choice, event)` (protected): marks the control as dirty and adds or removes the choice value
  *
  * Inherited:
- * - every input, property, and method of {@link AbstractKitSimpleFormControl}
+ * - every input, property, and method of {@link AbstractKitChoiceFormControl}
  */
 @Component({
   selector: 'jsr-checkbox-group',
@@ -50,35 +44,27 @@ const IncompatibleItemsSchemaTypeMessage = (controlId: string, type: string): st
   templateUrl: './checkbox-group.html',
   styleUrl: './checkbox-group.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '[hidden]': 'isHidden()',
+  },
 })
-export class CheckboxGroup extends AbstractKitSimpleFormControl {
+export class CheckboxGroup extends AbstractKitChoiceFormControl {
   static readonly controlSelector = 'checkbox-group';
 
   protected override readonly compatibleSchemaTypes = [JsonSchemaType.Array];
 
   readonly optionsSchema: JsonSchema = {
     type: JsonSchemaType.Object,
-    required: [KitFormControlOption.Choices],
     properties: {
-      choices: {
-        type: JsonSchemaType.Array,
-        minItems: MIN_CHOICES,
-        items: ChoiceOptionSchema,
+      [KitFormControlOption.Label]: TranslatableOptionSchema,
+      [KitFormControlOption.HelpText]: TranslatableOptionSchema,
+      [KitFormControlOption.ChoicesSource]: {
+        type: JsonSchemaType.String,
+        enum: [...CHOICE_SOURCES],
       },
     },
-    allOf: [
-      {
-        properties: {
-          label: TranslatableOptionSchema,
-          helpText: TranslatableOptionSchema,
-        },
-      },
-    ],
   };
 
-  protected readonly choices = computed(() =>
-    readChoiceArray(this.uiElement().options, KitFormControlOption.Choices, EMPTY_CHOICES),
-  );
   protected readonly selected = computed(() => {
     const value = this.controlValue();
     if (!Array.isArray(value)) {

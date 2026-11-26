@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { JsonSchemaForm, JsonSchemaView } from '@macrdona/json-schema-renderer-core';
+import { DataSourceApi } from '@macrdona/json-schema-renderer-kit';
 import {
   DemoPageTitle,
   ReadyStateLabel,
@@ -8,7 +9,11 @@ import {
   type SectionModeValue,
   ToggleSectionId,
 } from '../../constants';
-import { toggleSections, type ToggleSectionFixture } from '../../schemas';
+import {
+  registerToggleSectionsDataSources,
+  toggleSections,
+  type ToggleSectionFixture,
+} from '../../schemas';
 import { demoSystemConfiguration } from '../../schemas/system-configuration';
 
 @Component({
@@ -17,8 +22,13 @@ import { demoSystemConfiguration } from '../../schemas/system-configuration';
   templateUrl: './view-form-toggle.html',
   styleUrl: './view-form-toggle.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [DataSourceApi],
 })
 export class ViewFormTogglePage {
+  constructor() {
+    registerToggleSectionsDataSources(inject(DataSourceApi));
+  }
+
   protected readonly DemoPageTitle = DemoPageTitle;
   protected readonly ReadyStateLabel = ReadyStateLabel;
   protected readonly SectionActionLabel = SectionActionLabel;

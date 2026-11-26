@@ -4,16 +4,12 @@ import {
   JsonSchemaType,
   TranslatableType,
 } from '@macrdona/json-schema-renderer-core';
-import { TextInputType, ValidationFormat } from '@macrdona/json-schema-renderer-kit';
+import { DataSourceApi, TextInputType, ValidationFormat } from '@macrdona/json-schema-renderer-kit';
+import { registerAsyncSources, translationKeyOptions } from './register-data-sources';
 
 const translationKey = (translation: string) => ({
   type: TranslatableType.TranslationKey,
   translation,
-});
-
-const choice = (value: string) => ({
-  value,
-  label: translationKey(value),
 });
 
 const tableColumn = (propertyId: string, label: string) => ({
@@ -280,7 +276,6 @@ export const formValidationDefinition: FormDefinition = {
         controlSelector: 'dropdown',
         options: {
           label: translationKey('Plan'),
-          choices: Object.values(ValidationPlan).map(choice),
         },
       },
       {
@@ -306,7 +301,6 @@ export const formValidationDefinition: FormDefinition = {
         options: {
           label: translationKey('Topics'),
           helpText: translationKey('Select exactly two unique topics.'),
-          choices: Object.values(ValidationTopic).map(choice),
         },
       },
       {
@@ -337,6 +331,13 @@ export const formValidationDefinition: FormDefinition = {
     ],
   },
 };
+
+export function registerFormValidationDataSources(dataSourceApi: DataSourceApi): void {
+  registerAsyncSources(dataSourceApi, {
+    plan: translationKeyOptions(Object.values(ValidationPlan)),
+    topics: translationKeyOptions(Object.values(ValidationTopic)),
+  });
+}
 
 export const emptyValidationFormData: Record<string, unknown> = {
   acceptTerms: false,

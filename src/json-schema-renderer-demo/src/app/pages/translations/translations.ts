@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import {
   FormSubmitResult,
   FormSubmitStatus,
@@ -6,9 +13,13 @@ import {
   LogLevel,
   SystemConfiguration,
 } from '@macrdona/json-schema-renderer-core';
-import { LanguageCode } from '@macrdona/json-schema-renderer-kit';
+import { DataSourceApi, LanguageCode } from '@macrdona/json-schema-renderer-kit';
 import { DemoPageTitle, ReadyStateLabel } from '../../constants';
-import { emptyTranslationsFormData, translationsFormDefinition } from '../../schemas';
+import {
+  emptyTranslationsFormData,
+  registerTranslationsDataSources,
+  translationsFormDefinition,
+} from '../../schemas';
 
 const SubmitActionLabel = {
   Submit: 'Submit form',
@@ -30,8 +41,13 @@ const SubmitResultLabel = {
   templateUrl: './translations.html',
   styleUrl: './translations.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [DataSourceApi],
 })
 export class TranslationsPage {
+  constructor() {
+    registerTranslationsDataSources(inject(DataSourceApi));
+  }
+
   protected readonly DemoPageTitle = DemoPageTitle;
   protected readonly ReadyStateLabel = ReadyStateLabel;
   protected readonly FormSubmitStatus = FormSubmitStatus;

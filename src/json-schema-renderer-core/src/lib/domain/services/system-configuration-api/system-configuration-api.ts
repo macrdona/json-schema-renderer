@@ -10,6 +10,15 @@ export class SystemConfigurationApi {
   readonly #systemConfigurationService = inject(SystemConfigurationService);
 
   /**
+   * Gets the unique identifier of the current form or view instance.
+   *
+   * @returns the instance identifier
+   */
+  getInstanceId(): string {
+    return this.#systemConfigurationService.getInstanceId();
+  }
+
+  /**
    * Gets the language code used to resolve translations (e.g. "en" or "en-US").
    *
    * @returns the configured language code

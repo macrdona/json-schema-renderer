@@ -1,6 +1,6 @@
 <div class="jsr-row-layout row" [class]="gutterClass()">
   @for (element of uiElement().elements; track $index) {
-    <div class="col-12 col-md">
+    <div class="col-12 col-md" [hidden]="isChildHidden($index)">
       <ui-element-map [uiElement]="element" />
     </div>
   }

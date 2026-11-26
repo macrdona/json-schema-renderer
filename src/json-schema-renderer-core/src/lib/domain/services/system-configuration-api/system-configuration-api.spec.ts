@@ -11,6 +11,7 @@ describe('SystemConfigurationApiTests', () => {
 
   beforeEach(async () => {
     systemConfigurationService = {
+      getInstanceId: vi.fn(),
       getLanguageCode: vi.fn(),
       getLogLevel: vi.fn(),
     } as unknown as Mocked<SystemConfigurationService>;
@@ -24,6 +25,17 @@ describe('SystemConfigurationApiTests', () => {
     }).compileComponents();
 
     service = TestBed.inject(SystemConfigurationApi);
+  });
+
+  describe('getInstanceId', () => {
+    it('should delegate to SystemConfigurationService', () => {
+      systemConfigurationService.getInstanceId.mockReturnValue('instance-1');
+
+      const result = service.getInstanceId();
+
+      expect(result).toBe('instance-1');
+      expect(systemConfigurationService.getInstanceId).toHaveBeenCalledOnce();
+    });
   });
 
   describe('getLanguageCode', () => {

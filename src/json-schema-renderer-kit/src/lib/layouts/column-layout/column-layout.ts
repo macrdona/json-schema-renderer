@@ -1,11 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
-import {
-  AbstractCustomLayout,
-  JsonSchema,
-  JsonSchemaType,
-  UiElementMap,
-} from '@macrdona/json-schema-renderer-core';
+import { JsonSchema, JsonSchemaType, UiElementMap } from '@macrdona/json-schema-renderer-core';
 import { readInteger } from '../../shared';
+import { AbstractKitLayout } from '../abstract';
 
 const DEFAULT_GAP = 3;
 
@@ -23,7 +19,7 @@ const DEFAULT_GAP = 3;
  * - `gapClass` (protected): a signal of the gap class for the `gap` option
  *
  * Inherited:
- * - every input, property, and method of {@link AbstractCustomLayout}
+ * - every input, property, and method of {@link AbstractKitLayout}
  */
 @Component({
   selector: 'jsr-column-layout',
@@ -31,8 +27,11 @@ const DEFAULT_GAP = 3;
   styleUrl: './column-layout.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [UiElementMap],
+  host: {
+    '[hidden]': 'isHidden()',
+  },
 })
-export class ColumnLayout extends AbstractCustomLayout {
+export class ColumnLayout extends AbstractKitLayout {
   static readonly layoutSelector = 'column-layout';
 
   readonly optionsSchema: JsonSchema = {

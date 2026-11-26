@@ -1,14 +1,20 @@
 export {
+  AbstractKitChoiceFormControl,
   AbstractKitSimpleFormControl,
   AbstractKitFormControl,
+  AbstractKitLayout,
   Banner,
   BannerVariant,
   BulletList,
   Checkbox,
   CheckboxGroup,
+  ChoiceSource,
   ColumnLayout,
+  DataSourceApi,
   Dropdown,
   EditableTable,
+  ElementChange,
+  ElementChangePayloadKey,
   FieldCardLayout,
   Headings,
   JsonSchemaRendererKitError,
@@ -43,3 +49,4 @@ export {
   typeValidator,
   uniqueItemsValidator,
 } from './lib';
+export type { AsyncDataSource, DataSourceOptions, MultiDataSource } from './lib';

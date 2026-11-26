@@ -1,0 +1,129 @@
+import { computed, Directive, effect, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { JsonSchema, JsonSchemaType, TranslatableType } from '@macrdona/json-schema-renderer-core';
+import { Subscription } from 'rxjs';
+import { DataSourceOptions } from '../../domain/models';
+import { DataSourceApi } from '../../domain/services';
+import { readEnum, type KitChoice } from '../../shared';
+import { getItemsSchema, primaryType } from '../../validators/validator-utils';
+import { AbstractKitSimpleFormControl } from './abstract-kit-simple-form-control';
+import { CHOICE_SOURCES, ChoiceSource, KitFormControlOption } from './kit-form-control-options';
+
+const EMPTY_CHOICES: readonly KitChoice[] = [];
+const MismatchedEnumNamesMessage = (controlId: string): string =>
+  `Control "${controlId}" enum and enumNames must have the same length.`;
+
+/**
+ * Converts a data source option map into the choice list rendered by kit choice controls.
+ *
+ * @param options - the map of option values to translatable labels
+ * @returns the choices in insertion order
+ */
+export function toKitChoices(options: DataSourceOptions): readonly KitChoice[] {
+  return Array.from(options.entries()).map(([value, label]) => ({ value, label }));
+}
+
+/**
+ * Base class for kit form controls whose options come from a registered {@link DataSourceApi} source or from the property schema
+ * `enum` / `enumNames`. The {@link KitFormControlOption.ChoicesSource} option selects the source: `async` (the default) subscribes
+ * to the registered async data source, and `enum` pairs each `enum` value with the `enumNames` label at the same index.
+ *
+ * Properties:
+ * - `choices` (protected): a signal of the resolved choices, or an empty list when none are available
+ * - `choicesSource` (protected): a signal of whether choices are loaded from an async data source or from schema enum values
+ *
+ * Methods:
+ * - `setChoicesFromDataSource(options)` (protected): replaces the resolved choices with the given data source options
+ * - `loadChoicesFromSchemaEnum()` (protected): loads choices from the property schema `enum` and `enumNames`
+ *
+ * Inherited:
+ * - every input, property, and method of {@link AbstractKitSimpleFormControl}
+ */
+@Directive()
+export abstract class AbstractKitChoiceFormControl extends AbstractKitSimpleFormControl {
+  protected readonly dataSourceApi = inject(DataSourceApi);
+  protected readonly choices = signal<readonly KitChoice[]>(EMPTY_CHOICES);
+  protected readonly choicesSource = computed(() =>
+    readEnum(
+      this.uiElement().options,
+      KitFormControlOption.ChoicesSource,
+      CHOICE_SOURCES,
+      ChoiceSource.Async,
+    ),
+  );
+
+  constructor() {
+    super();
+
+    effect((onCleanup) => {
+      if (this.choicesSource() === ChoiceSource.Enum) {
+        this.choices.set(this.loadChoicesFromSchemaEnum());
+        return;
+      }
+
+      const subscription = this.subscribeToAsyncSource();
+      onCleanup(() => subscription?.unsubscribe());
+    });
+  }
+
+  /**
+   * Replaces the resolved choices with the options emitted by a data source.
+   *
+   * @param options - the map of option values to translatable labels
+   */
+  protected setChoicesFromDataSource(options: DataSourceOptions): void {
+    this.choices.set(toKitChoices(options));
+  }
+
+  /**
+   * Loads choices from the property schema by pairing each `enum` value with the `enumNames` label at the same index. Array
+   * properties use the items schema. When the two arrays are missing or not the same length, a warning is logged and no choices
+   * are returned.
+   *
+   * @returns the paired choices, or an empty list when `enum` and `enumNames` cannot be paired
+   * @throws {InvalidPropertyIdError} when the control identifier is invalid or does not match a property in the data schema
+   * @throws {JsonSchemaRendererCoreError} when the schemas have not been initialized
+   * @throws {JsonSchemaTypeError} when a schema along the property path has a missing or invalid type
+   * @throws {JsonSchemaPropertyError} when an array schema along the property path does not declare a single items schema
+   */
+  protected loadChoicesFromSchemaEnum(): readonly KitChoice[] {
+    const controlId = this.controlId();
+    const schema = this.enumSourceSchema(controlId);
+    const enumValues = schema.enum;
+    const enumNames = schema.enumNames;
+    if (
+      !Array.isArray(enumValues) ||
+      !Array.isArray(enumNames) ||
+      enumValues.length !== enumNames.length
+    ) {
+      this.logger.warn(MismatchedEnumNamesMessage(controlId));
+      return EMPTY_CHOICES;
+    }
+
+    return enumValues.map((value, index) => ({
+      value: String(value),
+      label: { type: TranslatableType.TranslationKey, translation: String(enumNames[index]) },
+    }));
+  }
+
+  private enumSourceSchema(controlId: string): JsonSchema {
+    const schema = this.schemaApi.getPropertySchema(controlId);
+    if (primaryType(schema) === JsonSchemaType.Array) {
+      return getItemsSchema(schema) ?? schema;
+    }
+
+    return schema;
+  }
+
+  private subscribeToAsyncSource(): Subscription | undefined {
+    const source = this.dataSourceApi.getAsync(this.controlId());
+    if (source === undefined) {
+      this.choices.set(EMPTY_CHOICES);
+      return undefined;
+    }
+
+    return source.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((options) => {
+      this.choices.set(toKitChoices(options));
+    });
+  }
+}
