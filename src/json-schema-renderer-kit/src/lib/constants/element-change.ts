@@ -1,5 +1,6 @@
 export const ElementChange = {
   Hidden: 'hidden',
+  Disabled: 'disabled',
   LoadChoices: 'loadChoices',
   ValueChanged: 'valueChanged',
 } as const;

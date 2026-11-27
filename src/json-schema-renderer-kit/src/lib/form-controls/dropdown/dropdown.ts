@@ -20,6 +20,8 @@ const EmptyString = '';
 const DefaultNoSelectionLabel = 'No Selection';
 const MissingMultiDataSourceMessage = (controlId: string): string =>
   `No multi data source is registered for control "${controlId}".`;
+const MissingLoadChoicesPropertyIdMessage = (controlId: string): string =>
+  `loadChoices for control "${controlId}" requires a string payload propertyId.`;
 
 /**
  * Form control that displays a select element bound to a string property. Selecting the empty option clears the value.
@@ -36,7 +38,9 @@ const MissingMultiDataSourceMessage = (controlId: string): string =>
  *   `enumNames` labels.
  *
  * Element changes:
- * - `hidden`: hides the dropdown without destroying it, disables it, and clears its value
+ * - `hidden`: hides the dropdown without destroying it. The value is kept.
+ * - `disabled`: disables the dropdown through the form API. The control stays disabled while any disabled entry remains. Pair a
+ *   disabled binding with the same trigger and conditions as a hidden binding to keep a hidden dropdown out of submit.
  * - `loadChoices`: when `choicesSource` is `multi`, loads choices from the control's multi data source using the current value of
  *   the payload `propertyId`, and clears the control value when it is not in the new choice set. Use an `onInit` trigger so
  *   dependent options load from the initial form data.
@@ -152,6 +156,10 @@ export class Dropdown extends AbstractKitChoiceFormControl {
     if (event.change === ElementChange.LoadChoices) {
       const propertyId = event.payload?.[ElementChangePayloadKey.PropertyId];
       if (typeof propertyId !== 'string') {
+        this.logger.warn(
+          MissingLoadChoicesPropertyIdMessage(this.controlId()),
+          event.correlationId,
+        );
         return undefined;
       }
 

@@ -270,6 +270,13 @@ test.describe('Element changes', () => {
     await expect(nickname).toBeVisible();
     await expect(nicknameHeading).toBeVisible();
 
+    await nickname.fill('Ada');
+    await page.getByRole('checkbox', { name: 'I have a nickname' }).uncheck();
+    await expect(nickname).toBeHidden();
+    await page.getByRole('checkbox', { name: 'I have a nickname' }).check();
+    await expect(nickname).toBeVisible();
+    await expect(nickname).toHaveValue('Ada');
+
     await expect(street).toBeVisible();
     await expect(shippingRow).toBeVisible();
     await expect(deliveryNotes).toBeVisible();
@@ -315,6 +322,57 @@ test.describe('Element changes', () => {
     await expect(locality).toBeHidden();
     await expect(locationRow).toBeHidden();
     await expect(locationHeading).toBeHidden();
+  });
+
+  test('should keep a control disabled after hide and show when a disabled binding remains', async ({
+    page,
+  }) => {
+    await page.goto('/element-changes');
+
+    const accountNumber = page.getByRole('textbox', { name: 'Account number', exact: true });
+    const accountHeading = page.getByRole('heading', { name: 'Account number details' });
+    const lockAccountNumber = page.getByRole('checkbox', { name: 'Lock account number' });
+    const includeAccountNumber = page.getByRole('checkbox', { name: 'I have an account number' });
+
+    await expect(page.getByTestId('element-changes-ready')).toHaveText(/Form state: ready/);
+    await expect(accountNumber).toBeVisible();
+    await expect(accountNumber).toBeEnabled();
+    await expect(accountHeading).toBeVisible();
+
+    await lockAccountNumber.check();
+    await expect(accountNumber).toBeDisabled();
+
+    await includeAccountNumber.uncheck();
+    await expect(accountNumber).toBeHidden();
+    await expect(accountHeading).toBeHidden();
+
+    await includeAccountNumber.check();
+    await expect(accountNumber).toBeVisible();
+    await expect(accountNumber).toBeDisabled();
+    await expect(accountHeading).toBeVisible();
+
+    await lockAccountNumber.uncheck();
+    await expect(accountNumber).toBeEnabled();
+
+    await accountNumber.fill('ACC-42');
+    await includeAccountNumber.uncheck();
+    await expect(accountNumber).toBeHidden();
+    await includeAccountNumber.check();
+    await expect(accountNumber).toBeVisible();
+    await expect(accountNumber).toHaveValue('ACC-42');
+
+    await page.getByTestId('element-changes-initial').click();
+    await expect(page.getByTestId('element-changes-ready')).toHaveText(/Form state: ready/);
+    await expect(accountNumber).toBeVisible();
+    await expect(accountNumber).toBeEnabled();
+    await expect(accountNumber).toHaveValue('ACC-1001');
+
+    await lockAccountNumber.check();
+    await expect(accountNumber).toBeDisabled();
+
+    await lockAccountNumber.uncheck();
+    await expect(accountNumber).toBeEnabled();
+    await expect(accountNumber).toHaveValue('ACC-1001');
   });
 });
 

@@ -30,6 +30,9 @@ const translationKey = (translation: string) => ({
 const ControlId = {
   HasNickname: 'hasNickname',
   Nickname: 'nickname',
+  IncludeAccountNumber: 'includeAccountNumber',
+  LockAccountNumber: 'lockAccountNumber',
+  AccountNumber: 'accountNumber',
   IncludeShipping: 'includeShipping',
   Street: 'street',
   ShippingCity: 'shippingCity',
@@ -123,10 +126,14 @@ function optionsFor(
   return translationKeyOptions(values);
 }
 
-function hiddenWhenEq(propertyId: string, value: unknown): ElementChangeBinding {
+function changeWhenEq(
+  change: ElementChange,
+  propertyId: string,
+  value: unknown,
+): ElementChangeBinding {
   return {
     type: BindingType.ElementChange,
-    change: ElementChange.Hidden,
+    change,
     rule: {
       trigger: {
         event: TriggerEvent.Always,
@@ -139,6 +146,14 @@ function hiddenWhenEq(propertyId: string, value: unknown): ElementChangeBinding 
       },
     },
   };
+}
+
+function hiddenWhenEq(propertyId: string, value: unknown): ElementChangeBinding {
+  return changeWhenEq(ElementChange.Hidden, propertyId, value);
+}
+
+function disabledWhenEq(propertyId: string, value: unknown): ElementChangeBinding {
+  return changeWhenEq(ElementChange.Disabled, propertyId, value);
 }
 
 function loadChoicesOnInit(propertyId: string): ElementChangeBinding {
@@ -190,6 +205,18 @@ export const elementChangesFormDefinition: FormDefinition = {
       [ControlId.Nickname]: {
         type: [JsonSchemaType.String, JsonSchemaType.Null],
         title: 'Nickname',
+      },
+      [ControlId.IncludeAccountNumber]: {
+        type: JsonSchemaType.Boolean,
+        title: 'I have an account number',
+      },
+      [ControlId.LockAccountNumber]: {
+        type: JsonSchemaType.Boolean,
+        title: 'Lock account number',
+      },
+      [ControlId.AccountNumber]: {
+        type: [JsonSchemaType.String, JsonSchemaType.Null],
+        title: 'Account number',
       },
       [ControlId.IncludeShipping]: {
         type: JsonSchemaType.Boolean,
@@ -287,6 +314,64 @@ export const elementChangesFormDefinition: FormDefinition = {
             controlId: ControlId.Nickname,
             controlSelector: 'text-input',
             options: { label: translationKey('Nickname') },
+          },
+        ],
+      },
+      {
+        elementType: ElementType.Content,
+        contentSelector: 'headings',
+        options: { level: 2, text: translationKey('Disable a control') },
+      },
+      {
+        elementType: ElementType.Content,
+        contentSelector: 'paragraph',
+        options: {
+          text: translationKey(
+            'Lock account number to disable it with a disabled element change. Uncheck I have an account number to hide it. Show it again while it is still locked: it stays disabled, and the value is kept.',
+          ),
+        },
+      },
+      {
+        elementType: ElementType.Control,
+        controlId: ControlId.LockAccountNumber,
+        controlSelector: 'checkbox',
+        options: {
+          label: translationKey('Lock account number'),
+          helpText: translationKey(
+            'A disabled element change. Showing the field again does not enable it if this is still checked.',
+          ),
+        },
+      },
+      {
+        elementType: ElementType.Control,
+        controlId: ControlId.IncludeAccountNumber,
+        controlSelector: 'checkbox',
+        options: {
+          label: translationKey('I have an account number'),
+          helpText: translationKey(
+            'Hides the account number. A disabled binding with the same conditions keeps the hidden field out of submit.',
+          ),
+        },
+      },
+      {
+        elementType: ElementType.Layout,
+        layoutSelector: 'column-layout',
+        elements: [
+          {
+            elementType: ElementType.Content,
+            contentSelector: 'headings',
+            options: { level: 3, text: translationKey('Account number details') },
+          },
+          {
+            elementType: ElementType.Control,
+            controlId: ControlId.AccountNumber,
+            controlSelector: 'text-input',
+            options: {
+              label: translationKey('Account number'),
+              helpText: translationKey(
+                'Disabled while locked. Hidden when account number is unchecked.',
+              ),
+            },
           },
         ],
       },
@@ -446,35 +531,61 @@ export const elementChangesFormDefinition: FormDefinition = {
     controls: [
       {
         controlId: ControlId.Nickname,
-        bindings: [hiddenWhenEq(ControlId.HasNickname, false)],
+        bindings: [
+          hiddenWhenEq(ControlId.HasNickname, false),
+          disabledWhenEq(ControlId.HasNickname, false),
+        ],
+      },
+      {
+        controlId: ControlId.AccountNumber,
+        bindings: [
+          hiddenWhenEq(ControlId.IncludeAccountNumber, false),
+          disabledWhenEq(ControlId.IncludeAccountNumber, false),
+          disabledWhenEq(ControlId.LockAccountNumber, true),
+        ],
       },
       {
         controlId: ControlId.Street,
-        bindings: [hiddenWhenEq(ControlId.IncludeShipping, false)],
+        bindings: [
+          hiddenWhenEq(ControlId.IncludeShipping, false),
+          disabledWhenEq(ControlId.IncludeShipping, false),
+        ],
       },
       {
         controlId: ControlId.ShippingCity,
-        bindings: [hiddenWhenEq(ControlId.IncludeShipping, false)],
+        bindings: [
+          hiddenWhenEq(ControlId.IncludeShipping, false),
+          disabledWhenEq(ControlId.IncludeShipping, false),
+        ],
       },
       {
         controlId: ControlId.PostalCode,
-        bindings: [hiddenWhenEq(ControlId.IncludeShipping, false)],
+        bindings: [
+          hiddenWhenEq(ControlId.IncludeShipping, false),
+          disabledWhenEq(ControlId.IncludeShipping, false),
+        ],
       },
       {
         controlId: ControlId.IncludeDeliveryNotes,
-        bindings: [hiddenWhenEq(ControlId.IncludeShipping, false)],
+        bindings: [
+          hiddenWhenEq(ControlId.IncludeShipping, false),
+          disabledWhenEq(ControlId.IncludeShipping, false),
+        ],
       },
       {
         controlId: ControlId.DeliveryNotes,
         bindings: [
           hiddenWhenEq(ControlId.IncludeShipping, false),
+          disabledWhenEq(ControlId.IncludeShipping, false),
           hiddenWhenEq(ControlId.IncludeDeliveryNotes, false),
+          disabledWhenEq(ControlId.IncludeDeliveryNotes, false),
         ],
       },
       {
         controlId: ControlId.Region,
         bindings: [
           hiddenWhenEq(ControlId.Country, null),
+          disabledWhenEq(ControlId.Country, null),
           loadChoicesOnInit(ControlId.Country),
           valueChangedOn(ControlId.Country),
           clearValueOnChange(ControlId.Country),
@@ -484,7 +595,9 @@ export const elementChangesFormDefinition: FormDefinition = {
         controlId: ControlId.Locality,
         bindings: [
           hiddenWhenEq(ControlId.Country, null),
+          disabledWhenEq(ControlId.Country, null),
           hiddenWhenEq(ControlId.Region, null),
+          disabledWhenEq(ControlId.Region, null),
           loadChoicesOnInit(ControlId.Region),
           valueChangedOn(ControlId.Region),
           clearValueOnChange(ControlId.Region),
@@ -513,6 +626,9 @@ export function registerElementChangesDataSources(dataSourceApi: DataSourceApi):
 export const emptyElementChangesFormData: Record<string, unknown> = {
   [ControlId.HasNickname]: false,
   [ControlId.Nickname]: null,
+  [ControlId.IncludeAccountNumber]: true,
+  [ControlId.LockAccountNumber]: false,
+  [ControlId.AccountNumber]: null,
   [ControlId.IncludeShipping]: false,
   [ControlId.Street]: null,
   [ControlId.ShippingCity]: null,
@@ -527,6 +643,9 @@ export const emptyElementChangesFormData: Record<string, unknown> = {
 export const elementChangesFormData: Record<string, unknown> = {
   [ControlId.HasNickname]: false,
   [ControlId.Nickname]: null,
+  [ControlId.IncludeAccountNumber]: true,
+  [ControlId.LockAccountNumber]: false,
+  [ControlId.AccountNumber]: 'ACC-1001',
   [ControlId.IncludeShipping]: true,
   [ControlId.Street]: '1 Market Street',
   [ControlId.ShippingCity]: 'San Francisco',

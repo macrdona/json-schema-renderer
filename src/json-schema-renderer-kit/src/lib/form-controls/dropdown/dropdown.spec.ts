@@ -465,8 +465,8 @@ describe('DropdownTests', () => {
 
       expect((fixture.nativeElement as HTMLElement).hidden).toBe(true);
       expect(query('select')).not.toBeNull();
-      expect(formDataApi.disable).toHaveBeenCalledWith(controlId);
-      expect(formDataApi.clearValue).toHaveBeenCalledWith(controlId);
+      expect(formDataApi.disable).not.toHaveBeenCalled();
+      expect(formDataApi.clearValue).not.toHaveBeenCalled();
     });
 
     it('should replace the choices from a multi data source when a valueChanged event is met', () => {
@@ -510,16 +510,28 @@ describe('DropdownTests', () => {
       expect(optionTexts()).toEqual(['No Selection', 'Lima']);
     });
 
-    it('should not load a multi data source when loadChoices has no propertyId', () => {
+    test.each([
+      { payload: undefined },
+      { payload: { property: 'country' } },
+      { payload: { [ElementChangePayloadKey.PropertyId]: 12 } },
+    ])('should warn when loadChoices propertyId is missing or not a string', ({ payload }) => {
       dataSourceApi.getMulti.mockReturnValue(of(new Map([['lima', translationKey('Lima')]])));
       render({ options: multiOptions });
 
       elementChanges$.next(
-        valueChangedEvent({ change: ElementChange.LoadChoices, watchedField: null }),
+        valueChangedEvent({
+          change: ElementChange.LoadChoices,
+          watchedField: null,
+          payload,
+        }),
       );
       fixture.detectChanges();
 
       expect(dataSourceApi.getMulti).not.toHaveBeenCalled();
+      expect(logger.warn).toHaveBeenCalledWith(
+        'loadChoices for control "country" requires a string payload propertyId.',
+        'corr-1',
+      );
     });
 
     it('should not load a multi data source when the watched field value is undefined', () => {

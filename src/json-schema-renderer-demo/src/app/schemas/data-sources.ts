@@ -114,10 +114,14 @@ function optionsFor(
   return translationKeyOptions(values);
 }
 
-function hiddenWhenEq(propertyId: string, value: unknown): ElementChangeBinding {
+function changeWhenEq(
+  change: ElementChange,
+  propertyId: string,
+  value: unknown,
+): ElementChangeBinding {
   return {
     type: BindingType.ElementChange,
-    change: ElementChange.Hidden,
+    change,
     rule: {
       trigger: {
         event: TriggerEvent.Always,
@@ -130,6 +134,14 @@ function hiddenWhenEq(propertyId: string, value: unknown): ElementChangeBinding 
       },
     },
   };
+}
+
+function hiddenWhenEq(propertyId: string, value: unknown): ElementChangeBinding {
+  return changeWhenEq(ElementChange.Hidden, propertyId, value);
+}
+
+function disabledWhenEq(propertyId: string, value: unknown): ElementChangeBinding {
+  return changeWhenEq(ElementChange.Disabled, propertyId, value);
 }
 
 function loadChoicesOnInit(propertyId: string): ElementChangeBinding {
@@ -324,6 +336,7 @@ export const dataSourcesFormDefinition: FormDefinition = {
         controlId: ControlId.Region,
         bindings: [
           hiddenWhenEq(ControlId.Country, null),
+          disabledWhenEq(ControlId.Country, null),
           loadChoicesOnInit(ControlId.Country),
           valueChangedOn(ControlId.Country),
           clearValueOnChange(ControlId.Country),

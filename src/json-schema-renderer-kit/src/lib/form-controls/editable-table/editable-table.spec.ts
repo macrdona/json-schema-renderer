@@ -5,6 +5,7 @@ import {
   ControlReadyApi,
   CustomValidationError,
   ElementChangeApi,
+  ElementChangeEvent,
   ElementRegistryKind,
   ElementType,
   FormControlEventType,
@@ -18,6 +19,7 @@ import {
 } from '@macrdona/json-schema-renderer-core';
 import { Subject } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
+import { ElementChange } from '../../constants';
 import { JsonSchemaRendererKitError } from '../../errors';
 import { EditableTable } from './editable-table';
 
@@ -49,6 +51,7 @@ describe('EditableTableTests', () => {
   let controlReadyApi: Mocked<ControlReadyApi>;
   let elementChangeApi: Mocked<ElementChangeApi>;
   let events$: Subject<unknown>;
+  let elementChanges$: Subject<ElementChangeEvent>;
   let rows: Record<string, unknown>[];
   let invalidIds: Set<string>;
   let touchedIds: Set<string>;
@@ -73,6 +76,15 @@ describe('EditableTableTests', () => {
 
   const cellId = (rowIndex: number, property: string): string =>
     `${controlId}.${rowIndex}.${property}`;
+
+  const hiddenEvent = (conditionMet: boolean, bindingId = 1): ElementChangeEvent => ({
+    controlId,
+    watchedField: null,
+    conditionMet,
+    change: ElementChange.Hidden,
+    correlationId: 'corr-1',
+    bindingId,
+  });
 
   const render = (
     config: {
@@ -183,6 +195,7 @@ describe('EditableTableTests', () => {
 
   beforeEach(async () => {
     events$ = new Subject<unknown>();
+    elementChanges$ = new Subject<ElementChangeEvent>();
     rows = [];
     invalidIds = new Set<string>();
     touchedIds = new Set<string>();
@@ -211,6 +224,8 @@ describe('EditableTableTests', () => {
         events$.next({ type: FormControlEventType.ValueChange, value: rows });
       }),
       clearValue: vi.fn(),
+      disable: vi.fn(),
+      enable: vi.fn(),
       markAsDirty: vi.fn(),
       markAsUntouched: vi.fn().mockImplementation((id: string) => {
         touchedIds.delete(id);
@@ -232,7 +247,7 @@ describe('EditableTableTests', () => {
       markReady: vi.fn(),
     } as unknown as Mocked<ControlReadyApi>;
     elementChangeApi = {
-      changes: vi.fn().mockReturnValue(new Subject()),
+      changes: vi.fn().mockReturnValue(elementChanges$),
     } as unknown as Mocked<ElementChangeApi>;
 
     await TestBed.configureTestingModule({
@@ -620,6 +635,23 @@ describe('EditableTableTests', () => {
     expect(formDataApi.markAsTouched).toHaveBeenCalledWith(`${controlId}.1.quantity`, true);
     expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId, true);
     expect(formDataApi.markAsUntouched).not.toHaveBeenCalled();
+  });
+
+  it('should not mark cells as touched on form submit when the table is hidden', () => {
+    render({
+      rows: [
+        { item: 'Notebook', quantity: 3 },
+        { item: 'Pen', quantity: 1 },
+      ],
+    });
+    elementChanges$.next(hiddenEvent(true));
+    formDataApi.markAsTouched.mockClear();
+    formDataApi.markAsUntouched.mockClear();
+
+    events$.next({ type: FormControlEventType.FormSubmit });
+    fixture.detectChanges();
+
+    expect(formDataApi.markAsTouched).not.toHaveBeenCalled();
   });
 
   it('should hide table errors while a cell is focused', () => {

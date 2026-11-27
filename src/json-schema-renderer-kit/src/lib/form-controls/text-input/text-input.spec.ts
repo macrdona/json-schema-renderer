@@ -86,6 +86,15 @@ describe('TextInputTests', () => {
     bindingId,
   });
 
+  const disabledEvent = (conditionMet: boolean, bindingId = 5): ElementChangeEvent => ({
+    controlId,
+    watchedField: null,
+    conditionMet,
+    change: ElementChange.Disabled,
+    correlationId: 'corr-1',
+    bindingId,
+  });
+
   beforeEach(async () => {
     events$ = new Subject<unknown>();
     elementChanges$ = new Subject<ElementChangeEvent>();
@@ -408,8 +417,8 @@ describe('TextInputTests', () => {
 
       expect((fixture.nativeElement as HTMLElement).hidden).toBe(true);
       expect(query('input')).not.toBeNull();
-      expect(formDataApi.disable).toHaveBeenCalledWith(controlId);
-      expect(formDataApi.clearValue).toHaveBeenCalledWith(controlId);
+      expect(formDataApi.disable).not.toHaveBeenCalled();
+      expect(formDataApi.clearValue).not.toHaveBeenCalled();
     });
 
     it('should keep the control hidden while another binding still hides it', () => {
@@ -435,7 +444,7 @@ describe('TextInputTests', () => {
       fixture.detectChanges();
 
       expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
-      expect(formDataApi.enable).toHaveBeenCalledWith(controlId);
+      expect(formDataApi.enable).not.toHaveBeenCalled();
     });
 
     it('should ignore hidden events for a different control', () => {
@@ -446,6 +455,43 @@ describe('TextInputTests', () => {
 
       expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
       expect(formDataApi.disable).not.toHaveBeenCalled();
+    });
+
+    it('should disable the control without hiding it when a disabled change is met', () => {
+      render();
+
+      elementChanges$.next(disabledEvent(true));
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
+      expect(formDataApi.disable).toHaveBeenCalledWith(controlId);
+      expect(formDataApi.clearValue).not.toHaveBeenCalled();
+    });
+
+    it('should keep the control disabled after it is shown when a disabled change remains', () => {
+      render();
+
+      elementChanges$.next(disabledEvent(true));
+      elementChanges$.next(hiddenEvent(true, 1));
+      elementChanges$.next(hiddenEvent(false, 1));
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
+      expect(formDataApi.disable).toHaveBeenCalledWith(controlId);
+      expect(formDataApi.enable).not.toHaveBeenCalled();
+    });
+
+    it('should enable the control when every disabled reason is cleared', () => {
+      render();
+
+      elementChanges$.next(disabledEvent(true));
+      elementChanges$.next(hiddenEvent(true, 1));
+      elementChanges$.next(hiddenEvent(false, 1));
+      elementChanges$.next(disabledEvent(false));
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
+      expect(formDataApi.enable).toHaveBeenCalledWith(controlId);
     });
 
     it('should not mark the control as touched on form submit when it is hidden', () => {

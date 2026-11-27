@@ -73,12 +73,12 @@ describe('ElementChangeStateServiceTests', () => {
 
       const result = service.apply(
         current,
-        event({ bindingId: 2, change: ElementChange.ValueChanged, conditionMet: true }),
+        event({ bindingId: 2, change: ElementChange.Disabled, conditionMet: true }),
       );
 
       expect(result).toEqual([
         { bindingId: 1, change: ElementChange.Hidden },
-        { bindingId: 2, change: ElementChange.ValueChanged },
+        { bindingId: 2, change: ElementChange.Disabled },
       ]);
     });
 
@@ -94,6 +94,20 @@ describe('ElementChangeStateServiceTests', () => {
       );
 
       expect(result).toEqual([{ bindingId: 2, change: ElementChange.Hidden }]);
+    });
+
+    it('should keep a disabled entry when a hidden change is cleared', () => {
+      const current: readonly ElementChangeStateEntry[] = [
+        { bindingId: 1, change: ElementChange.Hidden },
+        { bindingId: 5, change: ElementChange.Disabled },
+      ];
+
+      const result = service.apply(
+        current,
+        event({ bindingId: 1, change: ElementChange.Hidden, conditionMet: false }),
+      );
+
+      expect(result).toEqual([{ bindingId: 5, change: ElementChange.Disabled }]);
     });
 
     it('should not remove an entry when a different bindingId condition is not met', () => {
@@ -128,12 +142,14 @@ describe('ElementChangeStateServiceTests', () => {
       { bindingId: 1, change: ElementChange.Hidden },
       { bindingId: 2, change: ElementChange.Hidden },
       { bindingId: 3, change: ElementChange.ValueChanged },
+      { bindingId: 5, change: ElementChange.Disabled },
     ];
 
     test.each([
       { change: ElementChange.Hidden, expected: true },
+      { change: ElementChange.Disabled, expected: true },
       { change: ElementChange.ValueChanged, expected: true },
-      { change: 'disabled', expected: false },
+      { change: 'unknown', expected: false },
     ])('should return $expected when looking for $change', ({ change, expected }) => {
       expect(service.has(entries, change)).toBe(expected);
     });

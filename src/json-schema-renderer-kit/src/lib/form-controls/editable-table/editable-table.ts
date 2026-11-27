@@ -86,7 +86,7 @@ type RowView = {
  *
  * Methods:
  * - `validateSchemaTypeCompatibility(controlId)` (protected): also checks the items schema and the columns
- * - `onFormSubmit()` (protected): marks the table and every cell as touched
+ * - `onFormSubmit()` (protected): marks the table and every cell as touched, unless the table is hidden
  * - `addRow()` (protected): appends an empty row
  * - `removeRow(index)` (protected): removes a row
  * - `onCellInput(rowIndex, propertyId, kind, event)` (protected): sets or clears the value of a text or number cell
@@ -185,6 +185,10 @@ export class EditableTable extends AbstractKitFormControl {
   }
 
   protected override onFormSubmit(): void {
+    if (this.isHidden()) {
+      return;
+    }
+
     this.touchAll();
   }
 

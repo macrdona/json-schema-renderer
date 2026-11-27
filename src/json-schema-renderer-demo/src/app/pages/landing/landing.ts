@@ -37,7 +37,7 @@ export class LandingPage {
     {
       title: DemoNavLabel.ElementChanges,
       description:
-        'Hide controls and nested layouts, and reload dropdown choices with valueChanged.',
+        'Hide and disable controls, hide nested layouts, and reload dropdown choices with valueChanged.',
       path: DemoRoutePath.ElementChanges,
     },
     {
