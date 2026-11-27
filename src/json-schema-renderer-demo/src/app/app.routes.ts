@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { DemoRoute } from './constants';
 import { ControlActionsPage } from './pages/control-actions/control-actions';
+import { DataSourcesPage } from './pages/data-sources/data-sources';
 import { ElementChangesPage } from './pages/element-changes/element-changes';
 import { EmptyFormPage } from './pages/empty-form/empty-form';
 import { FormValidationPage } from './pages/form-validation/form-validation';
@@ -16,6 +17,7 @@ export const routes: Routes = [
   { path: DemoRoute.PartialForm, component: PartialFormPage },
   { path: DemoRoute.ControlActions, component: ControlActionsPage },
   { path: DemoRoute.ElementChanges, component: ElementChangesPage },
+  { path: DemoRoute.DataSources, component: DataSourcesPage },
   { path: DemoRoute.FormValidation, component: FormValidationPage },
   { path: DemoRoute.Translations, component: TranslationsPage },
   { path: '**', redirectTo: DemoRoute.Landing },

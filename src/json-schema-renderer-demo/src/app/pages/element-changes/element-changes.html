@@ -1,17 +1,54 @@
 <section aria-labelledby="element-changes-heading">
   <h1 id="element-changes-heading" class="h3 mb-2">{{ DemoPageTitle.ElementChanges }}</h1>
   <p class="text-body-secondary mb-3">
-    Validates hidden and valueChanged element changes, including nested layouts that hide when every
-    child control is hidden. Content inside those layouts is hidden with the layout.
+    Validates hidden, loadChoices, and valueChanged element changes, including nested layouts that
+    hide when every child control is hidden. Switch between empty data and initial data. loadChoices
+    onInit reads the parent property so dependent dropdowns load options on start.
   </p>
+
+  <div class="btn-group mb-3" role="group" aria-label="Form data">
+    <button
+      type="button"
+      class="btn btn-sm"
+      [class.btn-primary]="dataMode() === ElementChangesDataMode.Empty"
+      [class.btn-outline-secondary]="dataMode() !== ElementChangesDataMode.Empty"
+      [attr.aria-pressed]="dataMode() === ElementChangesDataMode.Empty"
+      data-testid="element-changes-empty"
+      (click)="setDataMode(ElementChangesDataMode.Empty)"
+    >
+      {{ ElementChangesDataModeLabel.Empty }}
+    </button>
+    <button
+      type="button"
+      class="btn btn-sm"
+      [class.btn-primary]="dataMode() === ElementChangesDataMode.Initial"
+      [class.btn-outline-secondary]="dataMode() !== ElementChangesDataMode.Initial"
+      [attr.aria-pressed]="dataMode() === ElementChangesDataMode.Initial"
+      data-testid="element-changes-initial"
+      (click)="setDataMode(ElementChangesDataMode.Initial)"
+    >
+      {{ ElementChangesDataModeLabel.Initial }}
+    </button>
+  </div>
+
   <p class="small text-body-secondary" role="status" data-testid="element-changes-ready">
     Form state:
     {{ isReady() ? ReadyStateLabel.Ready : ReadyStateLabel.Loading }}
   </p>
-  <json-schema-form
-    [formDefinition]="formDefinition"
-    [systemConfiguration]="systemConfiguration"
-    [formData]="formData"
-    (formReady)="onFormReady()"
-  />
+
+  @if (dataMode() === ElementChangesDataMode.Empty) {
+    <json-schema-form
+      [formDefinition]="formDefinition"
+      [systemConfiguration]="systemConfiguration"
+      [formData]="emptyFormData"
+      (formReady)="onFormReady()"
+    />
+  } @else {
+    <json-schema-form
+      [formDefinition]="formDefinition"
+      [systemConfiguration]="systemConfiguration"
+      [formData]="initialFormData"
+      (formReady)="onFormReady()"
+    />
+  }
 </section>

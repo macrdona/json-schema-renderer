@@ -5,6 +5,7 @@ export const DemoRoute = {
   PartialForm: 'partial-form',
   ControlActions: 'control-actions',
   ElementChanges: 'element-changes',
+  DataSources: 'data-sources',
   FormValidation: 'form-validation',
   Translations: 'translations',
 } as const;
@@ -18,6 +19,7 @@ export const DemoRoutePath = {
   PartialForm: `/${DemoRoute.PartialForm}`,
   ControlActions: `/${DemoRoute.ControlActions}`,
   ElementChanges: `/${DemoRoute.ElementChanges}`,
+  DataSources: `/${DemoRoute.DataSources}`,
   FormValidation: `/${DemoRoute.FormValidation}`,
   Translations: `/${DemoRoute.Translations}`,
 } as const;
@@ -30,6 +32,7 @@ export const DemoPageTitle = {
   PartialForm: 'Partial form',
   ControlActions: 'Control actions',
   ElementChanges: 'Element changes',
+  DataSources: 'Data sources',
   FormValidation: 'Form validation',
   Translations: 'Translations',
 } as const;
@@ -41,6 +44,7 @@ export const DemoNavLabel = {
   PartialForm: 'Partial form',
   ControlActions: 'Control actions',
   ElementChanges: 'Element changes',
+  DataSources: 'Data sources',
   FormValidation: 'Form validation',
   Translations: 'Translations',
 } as const;

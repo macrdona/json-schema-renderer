@@ -21,7 +21,8 @@ import { KitFormControlOption } from './kit-form-control-options';
 /**
  * Base class for the kit form controls. It extends the core custom form control with the shared kit behavior: the `label` and
  * `helpText` options, the identifiers used by `aria-describedby`, the disabled state, marking the control as touched on form submit,
- * and tracking element change events (including hiding the control without destroying it).
+ * and tracking element change events. A hidden change hides the control without destroying it, disables it, and clears its value so
+ * it cannot block submit.
  *
  * Subclasses declare the schema types they support in `compatibleSchemaTypes`. The property schema of the control is checked against
  * them every time the UI element changes, and a {@link JsonSchemaRendererKitError} is thrown when it is not compatible.
@@ -38,7 +39,7 @@ import { KitFormControlOption } from './kit-form-control-options';
  *
  * Methods:
  * - `validateSchemaTypeCompatibility(controlId)` (protected): checks the property schema against `compatibleSchemaTypes`
- * - `onFormSubmit()` (protected): marks the control as touched when the form is submitted
+ * - `onFormSubmit()` (protected): marks the control as touched when the form is submitted, unless the control is hidden
  * - `markControlTouched(controlId, onlySelf?)` (protected): marks a control as touched
  * - `markControlUntouched(controlId, onlySelf?)` (protected): marks a control as untouched
  * - `buildDescribedBy(isInvalid)` (protected): builds the value of the `aria-describedby` attribute
@@ -97,13 +98,18 @@ export abstract class AbstractKitFormControl extends AbstractCustomFormControl {
   }
 
   /**
-   * Records an element change event on this control's state. Subclasses can override this method to react to specific changes,
-   * and should call `super.onElementChange(event)` so the event is still tracked.
+   * Records an element change event on this control's state. When a hidden change becomes active, the control is disabled and its
+   * value is cleared. When it is no longer hidden, the control is enabled again. Subclasses can override this method to react to
+   * specific changes, and should call `super.onElementChange(event)` so the event is still tracked.
    *
    * @param event - the element change event targeting this control
    * @see ElementChangeApi
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {MissingControlError} when the control identifier does not refer to a form control or form array
+   * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   protected onElementChange(event: ElementChangeEvent): void {
+    const wasHidden = this.isHidden();
     const entries = this.elementChangeStateService.apply(this.elementChangeEntries(), event);
     this.elementChangeEntries.set(entries);
     this.elementChangeStateService.emit(
@@ -111,6 +117,7 @@ export abstract class AbstractKitFormControl extends AbstractCustomFormControl {
       this.controlId(),
       entries,
     );
+    this.syncHiddenControlState(wasHidden);
   }
 
   /**
@@ -130,13 +137,34 @@ export abstract class AbstractKitFormControl extends AbstractCustomFormControl {
   }
 
   /**
-   * Handles a form submit event by marking the control as touched, so its validation errors are displayed.
+   * Handles a form submit event by marking the control as touched, so its validation errors are displayed. Hidden controls are
+   * skipped because they are disabled and must not block submit.
    * Subclasses can override this method to mark nested controls as touched as well.
    *
    * @throws {MissingControlError} when the control identifier does not refer to a form control or form array
    */
   protected onFormSubmit(): void {
+    if (this.isHidden()) {
+      return;
+    }
+
     this.markControlTouched(this.controlId());
+  }
+
+  private syncHiddenControlState(wasHidden: boolean): void {
+    const hidden = this.isHidden();
+    if (hidden === wasHidden) {
+      return;
+    }
+
+    const controlId = this.controlId();
+    if (hidden) {
+      this.formDataApi.disable(controlId);
+      this.formDataApi.clearValue(controlId);
+      return;
+    }
+
+    this.formDataApi.enable(controlId);
   }
 
   /**

@@ -14,11 +14,31 @@ export {
 } from './control-actions';
 export type { EmploymentType as EmploymentTypeValue } from './control-actions';
 export {
+  DataSourceChannel,
+  DataSourceCountry,
+  DataSourceDepartment,
+  DataSourceRegion,
+  DataSourceStatus,
+  DataSourceTopic,
+  dataSourcesFormData,
+  dataSourcesFormDefinition,
+  registerDataSourcesDemoSources,
+} from './data-sources';
+export type {
+  DataSourceChannel as DataSourceChannelValue,
+  DataSourceCountry as DataSourceCountryValue,
+  DataSourceDepartment as DataSourceDepartmentValue,
+  DataSourceRegion as DataSourceRegionValue,
+  DataSourceStatus as DataSourceStatusValue,
+  DataSourceTopic as DataSourceTopicValue,
+} from './data-sources';
+export {
   ElementChangeCountry,
   ElementChangeLocality,
   ElementChangeRegion,
   elementChangesFormData,
   elementChangesFormDefinition,
+  emptyElementChangesFormData,
   registerElementChangesDataSources,
 } from './element-changes';
 export type {

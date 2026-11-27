@@ -4,7 +4,7 @@ import { Observable, Subject } from 'rxjs';
 import { ElementChangeState, ElementChangeStateEntry } from '../../models';
 
 /**
- * Applies element change events to a control's tracked state, and broadcasts that state. A control can hold multiple entries of the 
+ * Applies element change events to a control's tracked state, and broadcasts that state. A control can hold multiple entries of the
  * same change (for example two bindings that both hide it). An entry is only removed by an event with the same `bindingId` whose condition is not met.
  *
  * Controls and view elements publish their current entries with the form or view instance identifier.

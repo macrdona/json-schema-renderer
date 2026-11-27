@@ -41,6 +41,11 @@ export class LandingPage {
       path: DemoRoutePath.ElementChanges,
     },
     {
+      title: DemoNavLabel.DataSources,
+      description: 'Load choices from async, enum, and multi data sources.',
+      path: DemoRoutePath.DataSources,
+    },
+    {
       title: DemoNavLabel.FormValidation,
       description: 'Exercise kit validators, external errors, and inspect form submit results.',
       path: DemoRoutePath.FormValidation,

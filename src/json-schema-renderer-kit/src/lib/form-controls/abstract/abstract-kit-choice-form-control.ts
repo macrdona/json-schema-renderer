@@ -25,15 +25,18 @@ export function toKitChoices(options: DataSourceOptions): readonly KitChoice[] {
 
 /**
  * Base class for kit form controls whose options come from a registered {@link DataSourceApi} source or from the property schema
- * `enum` / `enumNames`. The {@link KitFormControlOption.ChoicesSource} option selects the source: `async` (the default) subscribes
- * to the registered async data source, and `enum` pairs each `enum` value with the `enumNames` label at the same index.
+ * `enum` / `enumNames`. The {@link KitFormControlOption.ChoicesSource} option selects exactly one source: `async` (the default)
+ * subscribes to the registered async data source, `multi` leaves choices empty until a `loadChoices` or `valueChanged` event loads
+ * them from the registered multi data source, and `enum` pairs each `enum` value with the `enumNames` label at the same index.
  *
  * Properties:
  * - `choices` (protected): a signal of the resolved choices, or an empty list when none are available
- * - `choicesSource` (protected): a signal of whether choices are loaded from an async data source or from schema enum values
+ * - `choicesSource` (protected): a signal of whether choices are loaded from an async data source, a multi data source, or schema
+ *   enum values
  *
  * Methods:
- * - `setChoicesFromDataSource(options)` (protected): replaces the resolved choices with the given data source options
+ * - `setChoicesFromDataSource(options)` (protected): replaces the resolved choices with the given data source options and clears
+ *   the control value when it is not in the new choice set
  * - `loadChoicesFromSchemaEnum()` (protected): loads choices from the property schema `enum` and `enumNames`
  *
  * Inherited:
@@ -56,8 +59,13 @@ export abstract class AbstractKitChoiceFormControl extends AbstractKitSimpleForm
     super();
 
     effect((onCleanup) => {
-      if (this.choicesSource() === ChoiceSource.Enum) {
+      const source = this.choicesSource();
+      if (source === ChoiceSource.Enum) {
         this.choices.set(this.loadChoicesFromSchemaEnum());
+        return;
+      }
+
+      if (source === ChoiceSource.Multi) {
         return;
       }
 
@@ -67,12 +75,20 @@ export abstract class AbstractKitChoiceFormControl extends AbstractKitSimpleForm
   }
 
   /**
-   * Replaces the resolved choices with the options emitted by a data source.
+   * Replaces the resolved choices with the options emitted by a data source. When the current control value is not in the new
+   * choice set, the value is cleared.
    *
    * @param options - the map of option values to translatable labels
+   * @throws {InvalidPropertyIdError} when the control identifier is not a valid indexed property identifier
+   * @throws {MissingControlError} when the control identifier does not refer to a form control or form array
+   * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   protected setChoicesFromDataSource(options: DataSourceOptions): void {
-    this.choices.set(toKitChoices(options));
+    const choices = toKitChoices(options);
+    this.choices.set(choices);
+    if (!this.isCurrentValueAllowed(choices)) {
+      this.formDataApi.clearValue(this.controlId());
+    }
   }
 
   /**
@@ -104,6 +120,24 @@ export abstract class AbstractKitChoiceFormControl extends AbstractKitSimpleForm
       value: String(value),
       label: { type: TranslatableType.TranslationKey, translation: String(enumNames[index]) },
     }));
+  }
+
+  private isCurrentValueAllowed(choices: readonly KitChoice[]): boolean {
+    const value = this.formDataApi.getValue(this.controlId());
+    const allowed = new Set(choices.map((choice) => choice.value));
+    if (value === null || value === undefined || value === '') {
+      return true;
+    }
+
+    if (typeof value === 'string') {
+      return allowed.has(value);
+    }
+
+    if (Array.isArray(value)) {
+      return value.every((item) => typeof item === 'string' && allowed.has(item));
+    }
+
+    return false;
   }
 
   private enumSourceSchema(controlId: string): JsonSchema {

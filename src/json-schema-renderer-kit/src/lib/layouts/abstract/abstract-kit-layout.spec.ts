@@ -178,13 +178,23 @@ describe('AbstractKitLayoutTests', () => {
       expect(children()[0]?.hidden).toBe(true);
     });
 
-    it('should ignore controls nested beyond the first control-bearing level of a nested layout', () => {
+    it('should keep a nested layout visible when a sibling control is still visible', () => {
       render([layout([control('first'), layout([control('deeper')])])]);
 
       emit('deeper', hiddenEntries(1));
       fixture.detectChanges();
 
       expect(children()[0]?.hidden).toBe(false);
+    });
+
+    it('should hide a nested layout that holds both a control and a nested layout when every descendant control is hidden', () => {
+      render([layout([control('first'), layout([control('deeper')])])]);
+
+      emit('first', hiddenEntries(1));
+      emit('deeper', hiddenEntries(2));
+      fixture.detectChanges();
+
+      expect(children()[0]?.hidden).toBe(true);
     });
 
     it('should ignore state from a different form or view instance', () => {
@@ -265,6 +275,16 @@ describe('AbstractKitLayoutTests', () => {
       fixture.detectChanges();
 
       expect(host().hidden).toBe(false);
+    });
+
+    it('should hide the layout when every descendant control is hidden through mixed nested layouts', () => {
+      render([layout([control('first'), layout([control('deeper')])])]);
+
+      emit('first', hiddenEntries(1));
+      emit('deeper', hiddenEntries(2));
+      fixture.detectChanges();
+
+      expect(host().hidden).toBe(true);
     });
 
     it('should show the layout when a nested layout is removed after it was hidden', () => {

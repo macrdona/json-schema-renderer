@@ -7,9 +7,10 @@ import { ElementChangeStateEntry } from '../../domain/models';
 import { ElementChangeStateService } from '../../domain/services';
 
 /**
- * Base class for the kit layouts. It listens to the element change state of near child controls, hides a near child when that
- * child is hidden, and hides itself when every hideable near child is hidden. Content children are not hidden on their own; they
- * are hidden with the layout host when the layout is hidden. The layout is not destroyed when it is hidden.
+ * Base class for the kit layouts. It listens to the element change state of every descendant control reachable through nested
+ * layouts, hides a near child when that child is hidden, and hides itself when every hideable near child is hidden. Content
+ * children are not hidden on their own; they are hidden with the layout host when the layout is hidden. The layout is not
+ * destroyed when it is hidden.
  *
  * Properties:
  * - `isHidden` (protected): a signal of whether every hideable near child is hidden
@@ -29,7 +30,7 @@ export abstract class AbstractKitLayout extends AbstractCustomLayout {
     new Map(),
   );
   private readonly childElementIds = computed(() =>
-    firstLevelControlIds(this.uiElement().elements),
+    descendantControlIds(this.uiElement().elements),
   );
 
   protected readonly isHidden = computed(() => this.areAllNearChildrenHidden());
@@ -109,37 +110,27 @@ export abstract class AbstractKitLayout extends AbstractCustomLayout {
   }
 }
 
-function firstLevelControlIds(elements: readonly UiSchema[]): ReadonlySet<string> {
+function descendantControlIds(elements: readonly UiSchema[]): ReadonlySet<string> {
   const ids = new Set<string>();
 
   for (const element of elements) {
-    collectNearestControlIds(element, ids);
+    collectDescendantControlIds(element, ids);
   }
 
   return ids;
 }
 
-function collectNearestControlIds(element: UiSchema, ids: Set<string>): void {
+function collectDescendantControlIds(element: UiSchema, ids: Set<string>): void {
   if (element.elementType === ElementType.Control) {
     ids.add(element.controlId);
     return;
   }
 
-  if (element.elementType !== ElementType.Layout || element.elements.length === 0) {
-    return;
-  }
-
-  const hasControl = element.elements.some((child) => child.elementType === ElementType.Control);
-  if (hasControl) {
-    for (const child of element.elements) {
-      if (child.elementType === ElementType.Control) {
-        ids.add(child.controlId);
-      }
-    }
+  if (element.elementType !== ElementType.Layout) {
     return;
   }
 
   for (const child of element.elements) {
-    collectNearestControlIds(child, ids);
+    collectDescendantControlIds(child, ids);
   }
 }

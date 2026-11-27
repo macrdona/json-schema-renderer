@@ -99,6 +99,8 @@ describe('TextInputTests', () => {
       events: vi.fn().mockReturnValue(events$),
       updateValue: vi.fn(),
       clearValue: vi.fn(),
+      disable: vi.fn(),
+      enable: vi.fn(),
       markAsDirty: vi.fn(),
       markAsUntouched: vi.fn(),
       markAsTouched: vi.fn(),
@@ -406,6 +408,8 @@ describe('TextInputTests', () => {
 
       expect((fixture.nativeElement as HTMLElement).hidden).toBe(true);
       expect(query('input')).not.toBeNull();
+      expect(formDataApi.disable).toHaveBeenCalledWith(controlId);
+      expect(formDataApi.clearValue).toHaveBeenCalledWith(controlId);
     });
 
     it('should keep the control hidden while another binding still hides it', () => {
@@ -418,6 +422,7 @@ describe('TextInputTests', () => {
 
       expect((fixture.nativeElement as HTMLElement).hidden).toBe(true);
       expect(query('input')).not.toBeNull();
+      expect(formDataApi.enable).not.toHaveBeenCalled();
     });
 
     it('should show the control when every hidden binding is cleared', () => {
@@ -430,6 +435,7 @@ describe('TextInputTests', () => {
       fixture.detectChanges();
 
       expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
+      expect(formDataApi.enable).toHaveBeenCalledWith(controlId);
     });
 
     it('should ignore hidden events for a different control', () => {
@@ -439,6 +445,17 @@ describe('TextInputTests', () => {
       fixture.detectChanges();
 
       expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
+      expect(formDataApi.disable).not.toHaveBeenCalled();
+    });
+
+    it('should not mark the control as touched on form submit when it is hidden', () => {
+      render();
+
+      elementChanges$.next(hiddenEvent(true));
+      events$.next({ type: FormControlEventType.FormSubmit });
+      fixture.detectChanges();
+
+      expect(formDataApi.markAsTouched).not.toHaveBeenCalled();
     });
   });
 });

@@ -14,11 +14,16 @@ export type KitFormControlOption = (typeof KitFormControlOption)[keyof typeof Ki
 export const ChoiceSource = {
   Async: 'async',
   Enum: 'enum',
+  Multi: 'multi',
 } as const;
 
 export type ChoiceSource = (typeof ChoiceSource)[keyof typeof ChoiceSource];
 
-export const CHOICE_SOURCES: readonly ChoiceSource[] = [ChoiceSource.Async, ChoiceSource.Enum];
+export const CHOICE_SOURCES: readonly ChoiceSource[] = [
+  ChoiceSource.Async,
+  ChoiceSource.Enum,
+  ChoiceSource.Multi,
+];
 
 export const ControlBlurred = true;
 export const ControlFocused = false;

@@ -12,8 +12,11 @@ import {
 } from '@macrdona/json-schema-renderer-core';
 import {
   BannerVariant,
+  ChoiceSource,
   DataSourceApi,
   ElementChange,
+  ElementChangePayloadKey,
+  KitFormControlOption,
   type DataSourceOptions,
 } from '@macrdona/json-schema-renderer-kit';
 import { of } from 'rxjs';
@@ -134,6 +137,18 @@ function hiddenWhenEq(propertyId: string, value: unknown): ElementChangeBinding 
         operator: ConditionOperator.Eq,
         value,
       },
+    },
+  };
+}
+
+function loadChoicesOnInit(propertyId: string): ElementChangeBinding {
+  return {
+    type: BindingType.ElementChange,
+    change: ElementChange.LoadChoices,
+    payload: { [ElementChangePayloadKey.PropertyId]: propertyId },
+    rule: {
+      trigger: { event: TriggerEvent.OnInit },
+      condition: { const: true },
     },
   };
 }
@@ -366,7 +381,7 @@ export const elementChangesFormDefinition: FormDefinition = {
         contentSelector: 'paragraph',
         options: {
           text: translationKey(
-            'Country reloads region choices with valueChanged. Region reloads locality. Clear country to hide the region/locality layout, including its heading.',
+            'Country reloads region choices with valueChanged. loadChoices onInit reads the country property so region options load from initial data. Region reloads locality. Clear country to hide the region/locality layout, including its heading.',
           ),
         },
       },
@@ -408,6 +423,7 @@ export const elementChangesFormDefinition: FormDefinition = {
                 options: {
                   label: translationKey('Region'),
                   helpText: translationKey('Hidden until a country is selected.'),
+                  [KitFormControlOption.ChoicesSource]: ChoiceSource.Multi,
                 },
               },
               {
@@ -417,6 +433,7 @@ export const elementChangesFormDefinition: FormDefinition = {
                 options: {
                   label: translationKey('Locality'),
                   helpText: translationKey('Hidden until a region is selected.'),
+                  [KitFormControlOption.ChoicesSource]: ChoiceSource.Multi,
                 },
               },
             ],
@@ -458,6 +475,7 @@ export const elementChangesFormDefinition: FormDefinition = {
         controlId: ControlId.Region,
         bindings: [
           hiddenWhenEq(ControlId.Country, null),
+          loadChoicesOnInit(ControlId.Country),
           valueChangedOn(ControlId.Country),
           clearValueOnChange(ControlId.Country),
         ],
@@ -467,6 +485,7 @@ export const elementChangesFormDefinition: FormDefinition = {
         bindings: [
           hiddenWhenEq(ControlId.Country, null),
           hiddenWhenEq(ControlId.Region, null),
+          loadChoicesOnInit(ControlId.Region),
           valueChangedOn(ControlId.Region),
           clearValueOnChange(ControlId.Region),
         ],
@@ -481,8 +500,6 @@ export function registerElementChangesDataSources(dataSourceApi: DataSourceApi):
       ElementChangeCountry.UnitedStates,
       ElementChangeCountry.Canada,
     ]),
-    [ControlId.Region]: optionsFor(regionsByCountry, ElementChangeCountry.UnitedStates),
-    [ControlId.Locality]: optionsFor(localitiesByRegion, ElementChangeRegion.California),
   });
 
   dataSourceApi.registerMulti(ControlId.Region, (country) =>
@@ -492,6 +509,20 @@ export function registerElementChangesDataSources(dataSourceApi: DataSourceApi):
     of(optionsFor(localitiesByRegion, region)),
   );
 }
+
+export const emptyElementChangesFormData: Record<string, unknown> = {
+  [ControlId.HasNickname]: false,
+  [ControlId.Nickname]: null,
+  [ControlId.IncludeShipping]: false,
+  [ControlId.Street]: null,
+  [ControlId.ShippingCity]: null,
+  [ControlId.PostalCode]: null,
+  [ControlId.IncludeDeliveryNotes]: false,
+  [ControlId.DeliveryNotes]: null,
+  [ControlId.Country]: null,
+  [ControlId.Region]: null,
+  [ControlId.Locality]: null,
+};
 
 export const elementChangesFormData: Record<string, unknown> = {
   [ControlId.HasNickname]: false,

@@ -31,16 +31,17 @@ const MissingMultiDataSourceMessage = (controlId: string): string =>
  * - `label`: the translatable label of the control. Defaults to the control identifier.
  * - `helpText`: the translatable help text displayed below the control
  * - `placeholder`: the translatable label of the empty option. Defaults to "No Selection".
- * - `choicesSource`: `async` (the default) loads choices from {@link DataSourceApi}; `enum` pairs the property schema `enum` values
- *   with `enumNames` labels.
- *
- * When `choicesSource` is `async`, register an async source for the control's initial options, and a multi source for `valueChanged`
- * updates.
+ * - `choicesSource`: `async` (the default) loads choices from a registered async data source; `multi` loads choices from a
+ *   registered multi data source on `loadChoices` and `valueChanged`; `enum` pairs the property schema `enum` values with
+ *   `enumNames` labels.
  *
  * Element changes:
- * - `hidden`: hides the dropdown without destroying it
- * - `valueChanged`: loads a different set of choices from the control's multi data source, using the watched field's value (or the
- *   payload `value` when provided)
+ * - `hidden`: hides the dropdown without destroying it, disables it, and clears its value
+ * - `loadChoices`: when `choicesSource` is `multi`, loads choices from the control's multi data source using the current value of
+ *   the payload `propertyId`, and clears the control value when it is not in the new choice set. Use an `onInit` trigger so
+ *   dependent options load from the initial form data.
+ * - `valueChanged`: when `choicesSource` is `multi`, loads choices from the control's multi data source, using the payload `value`
+ *   when provided, otherwise the watched field's current value, and clears the control value when it is not in the new choice set
  *
  * Properties:
  * - `controlSelector` (public, static): the selector used in the UI schema, `dropdown`
@@ -53,7 +54,7 @@ const MissingMultiDataSourceMessage = (controlId: string): string =>
  *
  * Methods:
  * - `onChange(event)` (protected): marks the control as dirty and sets or clears its value
- * - `onElementChange(event)` (protected): loads multi data source choices when a valueChanged event is received
+ * - `onElementChange(event)` (protected): loads multi data source choices when a loadChoices or valueChanged event is received
  *
  * Inherited:
  * - every input, property, and method of {@link AbstractKitChoiceFormControl}
@@ -103,29 +104,35 @@ export class Dropdown extends AbstractKitChoiceFormControl {
   private dataSourceRequest = 0;
 
   /**
-   * Records the element change and, for a valueChanged event, loads choices from the control's multi data source.
+   * Records the element change and, when `choicesSource` is `multi` and a loadChoices or valueChanged event is met, loads
+   * choices from the control's multi data source.
    *
    * @param event - the element change event targeting this control
-   * @throws {MissingControlError} when the watched field is not a form control
-   * @throws {InvalidPropertyIdError} when the watched field is not a valid indexed property identifier
+   * @throws {MissingControlError} when the payload property or watched field is not a form control
+   * @throws {InvalidPropertyIdError} when the payload property or watched field is not a valid indexed property identifier
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   protected override onElementChange(event: ElementChangeEvent): void {
     super.onElementChange(event);
-    if (event.change !== ElementChange.ValueChanged) {
+    if (event.change !== ElementChange.LoadChoices && event.change !== ElementChange.ValueChanged) {
       return;
     }
 
-    this.onValueChanged(event);
+    this.onMultiSourceChange(event);
   }
 
-  private onValueChanged(event: ElementChangeEvent): void {
-    if (!event.conditionMet || this.choicesSource() === ChoiceSource.Enum) {
+  private onMultiSourceChange(event: ElementChangeEvent): void {
+    if (!event.conditionMet || this.choicesSource() !== ChoiceSource.Multi) {
+      return;
+    }
+
+    const parameter = this.resolveMultiParameter(event);
+    if (parameter === undefined) {
       return;
     }
 
     const controlId = this.controlId();
-    const source = this.dataSourceApi.getMulti(controlId, this.resolveValueChangedParameter(event));
+    const source = this.dataSourceApi.getMulti(controlId, parameter);
     if (source === undefined) {
       this.logger.warn(MissingMultiDataSourceMessage(controlId), event.correlationId);
       return;
@@ -141,7 +148,16 @@ export class Dropdown extends AbstractKitChoiceFormControl {
     });
   }
 
-  private resolveValueChangedParameter(event: ElementChangeEvent): unknown {
+  private resolveMultiParameter(event: ElementChangeEvent): unknown {
+    if (event.change === ElementChange.LoadChoices) {
+      const propertyId = event.payload?.[ElementChangePayloadKey.PropertyId];
+      if (typeof propertyId !== 'string') {
+        return undefined;
+      }
+
+      return this.formDataApi.getValue(propertyId);
+    }
+
     const payloadValue = event.payload?.[ElementChangePayloadKey.Value];
     if (payloadValue !== undefined) {
       return payloadValue;

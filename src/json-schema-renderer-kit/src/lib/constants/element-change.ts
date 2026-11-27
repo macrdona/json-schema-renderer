@@ -1,11 +1,13 @@
 export const ElementChange = {
   Hidden: 'hidden',
+  LoadChoices: 'loadChoices',
   ValueChanged: 'valueChanged',
 } as const;
 
 export type ElementChange = (typeof ElementChange)[keyof typeof ElementChange];
 
 export const ElementChangePayloadKey = {
+  PropertyId: 'propertyId',
   Value: 'value',
 } as const;
 

@@ -144,6 +144,8 @@ describe('DropdownTests', () => {
       events: vi.fn().mockReturnValue(events$),
       updateValue: vi.fn(),
       clearValue: vi.fn(),
+      disable: vi.fn(),
+      enable: vi.fn(),
       markAsDirty: vi.fn(),
       markAsUntouched: vi.fn(),
       markAsTouched: vi.fn(),
@@ -453,6 +455,8 @@ describe('DropdownTests', () => {
   });
 
   describe('onElementChange', () => {
+    const multiOptions = { [KitFormControlOption.ChoicesSource]: ChoiceSource.Multi };
+
     it('should hide the dropdown without destroying it when a hidden change is met', () => {
       render({ choices: ['Peru'] });
 
@@ -461,11 +465,13 @@ describe('DropdownTests', () => {
 
       expect((fixture.nativeElement as HTMLElement).hidden).toBe(true);
       expect(query('select')).not.toBeNull();
+      expect(formDataApi.disable).toHaveBeenCalledWith(controlId);
+      expect(formDataApi.clearValue).toHaveBeenCalledWith(controlId);
     });
 
     it('should replace the choices from a multi data source when a valueChanged event is met', () => {
       dataSourceApi.getMulti.mockReturnValue(of(new Map([['lima', translationKey('Lima')]])));
-      render({ choices: ['Peru', 'Chile'] });
+      render({ options: multiOptions });
       formDataApi.getValue.mockImplementation((id: string) => (id === 'region' ? 'pe' : null));
 
       elementChanges$.next(valueChangedEvent());
@@ -475,12 +481,67 @@ describe('DropdownTests', () => {
       expect(optionTexts()).toEqual(['No Selection', 'Lima']);
     });
 
-    it('should pass the payload value to the multi data source when provided', () => {
-      dataSourceApi.getMulti.mockReturnValue(of(new Map([['cusco', translationKey('Cusco')]])));
-      render({ choices: ['Peru'] });
+    it('should not load a multi data source when a valueChanged event has no parameter', () => {
+      dataSourceApi.getMulti.mockReturnValue(of(new Map([['lima', translationKey('Lima')]])));
+      render({ options: multiOptions });
+
+      elementChanges$.next(valueChangedEvent({ watchedField: null }));
+      fixture.detectChanges();
+
+      expect(dataSourceApi.getMulti).not.toHaveBeenCalled();
+    });
+
+    it('should load a multi data source from the payload propertyId on loadChoices', () => {
+      dataSourceApi.getMulti.mockReturnValue(of(new Map([['lima', translationKey('Lima')]])));
+      render({ options: multiOptions });
+      formDataApi.getValue.mockImplementation((id: string) => (id === 'region' ? 'pe' : null));
 
       elementChanges$.next(
-        valueChangedEvent({ payload: { [ElementChangePayloadKey.Value]: 'cusco-region' } }),
+        valueChangedEvent({
+          change: ElementChange.LoadChoices,
+          watchedField: null,
+          payload: { [ElementChangePayloadKey.PropertyId]: 'region' },
+        }),
+      );
+      fixture.detectChanges();
+
+      expect(formDataApi.getValue).toHaveBeenCalledWith('region');
+      expect(dataSourceApi.getMulti).toHaveBeenCalledWith(controlId, 'pe');
+      expect(optionTexts()).toEqual(['No Selection', 'Lima']);
+    });
+
+    it('should not load a multi data source when loadChoices has no propertyId', () => {
+      dataSourceApi.getMulti.mockReturnValue(of(new Map([['lima', translationKey('Lima')]])));
+      render({ options: multiOptions });
+
+      elementChanges$.next(
+        valueChangedEvent({ change: ElementChange.LoadChoices, watchedField: null }),
+      );
+      fixture.detectChanges();
+
+      expect(dataSourceApi.getMulti).not.toHaveBeenCalled();
+    });
+
+    it('should not load a multi data source when the watched field value is undefined', () => {
+      dataSourceApi.getMulti.mockReturnValue(of(new Map([['lima', translationKey('Lima')]])));
+      render({ options: multiOptions });
+      formDataApi.getValue.mockReturnValue(undefined);
+
+      elementChanges$.next(valueChangedEvent());
+      fixture.detectChanges();
+
+      expect(dataSourceApi.getMulti).not.toHaveBeenCalled();
+    });
+
+    it('should pass the payload value to the multi data source when provided', () => {
+      dataSourceApi.getMulti.mockReturnValue(of(new Map([['cusco', translationKey('Cusco')]])));
+      render({ options: multiOptions });
+
+      elementChanges$.next(
+        valueChangedEvent({
+          watchedField: null,
+          payload: { [ElementChangePayloadKey.Value]: 'cusco-region' },
+        }),
       );
       fixture.detectChanges();
 
@@ -490,7 +551,7 @@ describe('DropdownTests', () => {
 
     it('should keep the current choices when a valueChanged condition is not met', () => {
       dataSourceApi.getMulti.mockReturnValue(of(new Map([['lima', translationKey('Lima')]])));
-      render({ choices: ['Peru', 'Chile'] });
+      render({ options: multiOptions });
 
       elementChanges$.next(valueChangedEvent());
       fixture.detectChanges();
@@ -501,8 +562,71 @@ describe('DropdownTests', () => {
       expect(dataSourceApi.getMulti).toHaveBeenCalledTimes(1);
     });
 
-    it('should warn when a valueChanged event has no multi data source', () => {
+    it('should clear the value when it is not in the new multi data source choices', () => {
+      dataSourceApi.getMulti.mockReturnValue(of(new Map([['lima', translationKey('Lima')]])));
+      render({ options: multiOptions, value: 'Peru' });
+      formDataApi.getValue.mockImplementation((id: string) =>
+        id === 'region' ? 'pe' : id === controlId ? 'Peru' : null,
+      );
+
+      elementChanges$.next(valueChangedEvent());
+      fixture.detectChanges();
+
+      expect(formDataApi.clearValue).toHaveBeenCalledWith(controlId);
+    });
+
+    it('should keep the value when it is in the new multi data source choices', () => {
+      dataSourceApi.getMulti.mockReturnValue(of(new Map([['Peru', translationKey('Peru')]])));
+      render({ options: multiOptions, value: 'Peru' });
+      formDataApi.getValue.mockImplementation((id: string) =>
+        id === 'region' ? 'pe' : id === controlId ? 'Peru' : null,
+      );
+
+      elementChanges$.next(valueChangedEvent());
+      fixture.detectChanges();
+
+      expect(formDataApi.clearValue).not.toHaveBeenCalled();
+    });
+
+    it('should not subscribe to an async data source when choicesSource is multi', () => {
+      dataSourceApi.getAsync.mockReturnValue(of(toOptions(['Peru'])));
+      dataSourceApi.getMulti.mockReturnValue(of(new Map([['lima', translationKey('Lima')]])));
+      render({ options: multiOptions });
+
+      elementChanges$.next(valueChangedEvent());
+      fixture.detectChanges();
+
+      expect(dataSourceApi.getAsync).not.toHaveBeenCalled();
+      expect(optionTexts()).toEqual(['No Selection', 'Lima']);
+    });
+
+    it('should not load a multi data source when choicesSource is async', () => {
+      dataSourceApi.getMulti.mockReturnValue(of(new Map([['lima', translationKey('Lima')]])));
       render({ choices: ['Peru'] });
+
+      elementChanges$.next(valueChangedEvent());
+      fixture.detectChanges();
+
+      expect(dataSourceApi.getMulti).not.toHaveBeenCalled();
+      expect(optionTexts()).toEqual(['No Selection', 'Peru']);
+    });
+
+    it('should not apply a late async data source emission when choicesSource is multi', () => {
+      const async$ = new Subject<Map<string, ReturnType<typeof translationKey>>>();
+      dataSourceApi.getAsync.mockReturnValue(async$);
+      dataSourceApi.getMulti.mockReturnValue(of(new Map([['lima', translationKey('Lima')]])));
+      render({ options: multiOptions });
+
+      elementChanges$.next(valueChangedEvent());
+      fixture.detectChanges();
+      async$.next(toOptions(['Peru']));
+      fixture.detectChanges();
+
+      expect(optionTexts()).toEqual(['No Selection', 'Lima']);
+    });
+
+    it('should warn when a valueChanged event has no multi data source', () => {
+      render({ options: multiOptions });
 
       elementChanges$.next(valueChangedEvent());
       fixture.detectChanges();
