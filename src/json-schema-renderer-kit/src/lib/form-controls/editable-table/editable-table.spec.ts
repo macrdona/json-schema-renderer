@@ -56,6 +56,7 @@ describe('EditableTableTests', () => {
   let invalidIds: Set<string>;
   let touchedIds: Set<string>;
   let errorsById: Map<string, CustomValidationError[]>;
+  let logger: { warn: ReturnType<typeof vi.fn> };
 
   const controlId = 'items';
 
@@ -200,6 +201,7 @@ describe('EditableTableTests', () => {
     invalidIds = new Set<string>();
     touchedIds = new Set<string>();
     errorsById = new Map<string, CustomValidationError[]>();
+    logger = { warn: vi.fn() };
     formDataApi = {
       hasControl: vi.fn().mockReturnValue(true),
       getValue: vi.fn().mockImplementation(() => rows),
@@ -261,7 +263,7 @@ describe('EditableTableTests', () => {
         { provide: ElementChangeApi, useValue: elementChangeApi },
         {
           provide: LoggerApi,
-          useValue: { debug: vi.fn(), error: vi.fn(), warn: vi.fn(), trace: vi.fn() },
+          useValue: { debug: vi.fn(), error: vi.fn(), warn: logger.warn, trace: vi.fn() },
         },
       ],
     }).compileComponents();
@@ -637,7 +639,7 @@ describe('EditableTableTests', () => {
     expect(formDataApi.markAsUntouched).not.toHaveBeenCalled();
   });
 
-  it('should not mark cells as touched on form submit when the table is hidden', () => {
+  it('should mark cells as touched and warn on form submit when the table is hidden', () => {
     render({
       rows: [
         { item: 'Notebook', quantity: 3 },
@@ -651,7 +653,12 @@ describe('EditableTableTests', () => {
     events$.next({ type: FormControlEventType.FormSubmit });
     fixture.detectChanges();
 
-    expect(formDataApi.markAsTouched).not.toHaveBeenCalled();
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(`${controlId}.0.item`, true);
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(`${controlId}.0.quantity`, true);
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(`${controlId}.1.item`, true);
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(`${controlId}.1.quantity`, true);
+    expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId, true);
+    expect(logger.warn).toHaveBeenCalledWith('Control "items" is hidden on form submit.');
   });
 
   it('should hide table errors while a cell is focused', () => {

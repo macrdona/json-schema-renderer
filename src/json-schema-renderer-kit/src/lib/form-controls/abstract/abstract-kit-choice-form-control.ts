@@ -12,6 +12,10 @@ import { CHOICE_SOURCES, ChoiceSource, KitFormControlOption } from './kit-form-c
 const EMPTY_CHOICES: readonly KitChoice[] = [];
 const MismatchedEnumNamesMessage = (controlId: string): string =>
   `Control "${controlId}" enum and enumNames must have the same length.`;
+const FailedAsyncDataSourceMessage = (controlId: string, error: unknown): string =>
+  `Failed to load choices from the async data source for control "${controlId}": ${
+    error instanceof Error ? error.message : String(error)
+  }`;
 
 /**
  * Converts a data source option map into the choice list rendered by kit choice controls.
@@ -156,8 +160,13 @@ export abstract class AbstractKitChoiceFormControl extends AbstractKitSimpleForm
       return undefined;
     }
 
-    return source.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((options) => {
-      this.choices.set(toKitChoices(options));
+    return source.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (options) => {
+        this.choices.set(toKitChoices(options));
+      },
+      error: (error: unknown) => {
+        this.logger.error(FailedAsyncDataSourceMessage(this.controlId(), error));
+      },
     });
   }
 }

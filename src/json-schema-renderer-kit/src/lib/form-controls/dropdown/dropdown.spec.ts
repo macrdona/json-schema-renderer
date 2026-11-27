@@ -16,7 +16,7 @@ import {
   SystemConfigurationApi,
   TranslatableType,
 } from '@macrdona/json-schema-renderer-core';
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
 import { ElementChange, ElementChangePayloadKey } from '../../constants';
 import { DataSourceApi } from '../../domain/services';
@@ -33,7 +33,7 @@ describe('DropdownTests', () => {
   let dataSourceApi: Mocked<DataSourceApi>;
   let events$: Subject<unknown>;
   let elementChanges$: Subject<ElementChangeEvent>;
-  let logger: { warn: ReturnType<typeof vi.fn> };
+  let logger: { warn: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
 
   const controlId = 'country';
 
@@ -133,7 +133,7 @@ describe('DropdownTests', () => {
   beforeEach(async () => {
     events$ = new Subject<unknown>();
     elementChanges$ = new Subject<ElementChangeEvent>();
-    logger = { warn: vi.fn() };
+    logger = { warn: vi.fn(), error: vi.fn() };
     formDataApi = {
       hasControl: vi.fn().mockReturnValue(true),
       getValue: vi.fn().mockReturnValue(null),
@@ -182,7 +182,7 @@ describe('DropdownTests', () => {
         { provide: DataSourceApi, useValue: dataSourceApi },
         {
           provide: LoggerApi,
-          useValue: { debug: vi.fn(), error: vi.fn(), warn: logger.warn, trace: vi.fn() },
+          useValue: { debug: vi.fn(), error: logger.error, warn: logger.warn, trace: vi.fn() },
         },
       ],
     }).compileComponents();
@@ -648,6 +648,20 @@ describe('DropdownTests', () => {
         'corr-1',
       );
     });
+
+    it('should log an error when a multi data source fails', () => {
+      dataSourceApi.getMulti.mockReturnValue(throwError(() => new Error('500')));
+      render({ options: multiOptions });
+      formDataApi.getValue.mockReturnValue('pe');
+
+      elementChanges$.next(valueChangedEvent());
+      fixture.detectChanges();
+
+      expect(logger.error).toHaveBeenCalledWith(
+        'Failed to load choices from the multi data source for control "country": 500',
+        'corr-1',
+      );
+    });
   });
 
   it('should render choices from a registered async data source', () => {
@@ -655,6 +669,17 @@ describe('DropdownTests', () => {
     render();
 
     expect(optionTexts()).toEqual(['No Selection', 'Brazil']);
+  });
+
+  it('should log an error when an async data source fails', () => {
+    dataSourceApi.getAsync.mockReturnValue(throwError(() => new Error('500')));
+
+    render();
+
+    expect(logger.error).toHaveBeenCalledWith(
+      'Failed to load choices from the async data source for control "country": 500',
+    );
+    expect(optionTexts()).toEqual(['No Selection']);
   });
 
   it('should render choices from schema enum and enumNames when choicesSource is enum', () => {

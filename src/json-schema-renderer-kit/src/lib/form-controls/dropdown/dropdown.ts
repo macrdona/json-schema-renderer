@@ -22,6 +22,10 @@ const MissingMultiDataSourceMessage = (controlId: string): string =>
   `No multi data source is registered for control "${controlId}".`;
 const MissingLoadChoicesPropertyIdMessage = (controlId: string): string =>
   `loadChoices for control "${controlId}" requires a string payload propertyId.`;
+const FailedMultiDataSourceMessage = (controlId: string, error: unknown): string =>
+  `Failed to load choices from the multi data source for control "${controlId}": ${
+    error instanceof Error ? error.message : String(error)
+  }`;
 
 /**
  * Form control that displays a select element bound to a string property. Selecting the empty option clears the value.
@@ -43,9 +47,10 @@ const MissingLoadChoicesPropertyIdMessage = (controlId: string): string =>
  *   disabled binding with the same trigger and conditions as a hidden binding to keep a hidden dropdown out of submit.
  * - `loadChoices`: when `choicesSource` is `multi`, loads choices from the control's multi data source using the current value of
  *   the payload `propertyId`, and clears the control value when it is not in the new choice set. Use an `onInit` trigger so
- *   dependent options load from the initial form data.
+ *   dependent options load from the initial form data. A data source error is logged and does not throw.
  * - `valueChanged`: when `choicesSource` is `multi`, loads choices from the control's multi data source, using the payload `value`
- *   when provided, otherwise the watched field's current value, and clears the control value when it is not in the new choice set
+ *   when provided, otherwise the watched field's current value, and clears the control value when it is not in the new choice set.
+ *   A data source error is logged and does not throw.
  *
  * Properties:
  * - `controlSelector` (public, static): the selector used in the UI schema, `dropdown`
@@ -143,12 +148,17 @@ export class Dropdown extends AbstractKitChoiceFormControl {
     }
 
     const request = ++this.dataSourceRequest;
-    source.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((options) => {
-      if (request !== this.dataSourceRequest) {
-        return;
-      }
+    source.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (options) => {
+        if (request !== this.dataSourceRequest) {
+          return;
+        }
 
-      this.setChoicesFromDataSource(options);
+        this.setChoicesFromDataSource(options);
+      },
+      error: (error: unknown) => {
+        this.logger.error(FailedMultiDataSourceMessage(controlId, error), event.correlationId);
+      },
     });
   }
 

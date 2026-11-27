@@ -93,6 +93,8 @@ describe('RadioGroupTests', () => {
       isTouched: vi.fn().mockReturnValue(false),
       isDisabled: vi.fn().mockReturnValue(false),
       events: vi.fn().mockReturnValue(events$),
+      disable: vi.fn(),
+      enable: vi.fn(),
       updateValue: vi.fn(),
       markAsDirty: vi.fn(),
       markAsUntouched: vi.fn(),

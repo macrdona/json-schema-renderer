@@ -32,6 +32,7 @@ describe('TextInputTests', () => {
   let elementChangeApi: Mocked<ElementChangeApi>;
   let events$: Subject<unknown>;
   let elementChanges$: Subject<ElementChangeEvent>;
+  let logger: { warn: ReturnType<typeof vi.fn> };
 
   const controlId = 'name';
 
@@ -98,18 +99,24 @@ describe('TextInputTests', () => {
   beforeEach(async () => {
     events$ = new Subject<unknown>();
     elementChanges$ = new Subject<ElementChangeEvent>();
+    logger = { warn: vi.fn() };
+    let disabled = false;
     formDataApi = {
       hasControl: vi.fn().mockReturnValue(true),
       getValue: vi.fn().mockReturnValue(null),
       getErrors: vi.fn().mockReturnValue([]),
       isInvalid: vi.fn().mockReturnValue(false),
       isTouched: vi.fn().mockReturnValue(false),
-      isDisabled: vi.fn().mockReturnValue(false),
+      isDisabled: vi.fn().mockImplementation(() => disabled),
       events: vi.fn().mockReturnValue(events$),
       updateValue: vi.fn(),
       clearValue: vi.fn(),
-      disable: vi.fn(),
-      enable: vi.fn(),
+      disable: vi.fn().mockImplementation(() => {
+        disabled = true;
+      }),
+      enable: vi.fn().mockImplementation(() => {
+        disabled = false;
+      }),
       markAsDirty: vi.fn(),
       markAsUntouched: vi.fn(),
       markAsTouched: vi.fn(),
@@ -140,7 +147,7 @@ describe('TextInputTests', () => {
         { provide: ElementChangeApi, useValue: elementChangeApi },
         {
           provide: LoggerApi,
-          useValue: { debug: vi.fn(), error: vi.fn(), warn: vi.fn(), trace: vi.fn() },
+          useValue: { debug: vi.fn(), error: vi.fn(), warn: logger.warn, trace: vi.fn() },
         },
       ],
     }).compileComponents();
@@ -360,6 +367,7 @@ describe('TextInputTests', () => {
     fixture.detectChanges();
 
     expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
+    expect(logger.warn).not.toHaveBeenCalled();
   });
 
   it('should remove the errors when the control becomes valid', () => {
@@ -468,10 +476,22 @@ describe('TextInputTests', () => {
       expect(formDataApi.clearValue).not.toHaveBeenCalled();
     });
 
+    it('should not disable the control when it is already disabled', () => {
+      render();
+      formDataApi.disable(controlId);
+      formDataApi.disable.mockClear();
+
+      elementChanges$.next(disabledEvent(true));
+      fixture.detectChanges();
+
+      expect(formDataApi.disable).not.toHaveBeenCalled();
+    });
+
     it('should keep the control disabled after it is shown when a disabled change remains', () => {
       render();
 
       elementChanges$.next(disabledEvent(true));
+      fixture.detectChanges();
       elementChanges$.next(hiddenEvent(true, 1));
       elementChanges$.next(hiddenEvent(false, 1));
       fixture.detectChanges();
@@ -485,6 +505,7 @@ describe('TextInputTests', () => {
       render();
 
       elementChanges$.next(disabledEvent(true));
+      fixture.detectChanges();
       elementChanges$.next(hiddenEvent(true, 1));
       elementChanges$.next(hiddenEvent(false, 1));
       elementChanges$.next(disabledEvent(false));
@@ -494,14 +515,28 @@ describe('TextInputTests', () => {
       expect(formDataApi.enable).toHaveBeenCalledWith(controlId);
     });
 
-    it('should not mark the control as touched on form submit when it is hidden', () => {
+    it('should not enable the control when it is already enabled', () => {
+      render();
+
+      elementChanges$.next(disabledEvent(true));
+      fixture.detectChanges();
+      formDataApi.enable(controlId);
+      formDataApi.enable.mockClear();
+      elementChanges$.next(disabledEvent(false));
+      fixture.detectChanges();
+
+      expect(formDataApi.enable).not.toHaveBeenCalled();
+    });
+
+    it('should mark the control as touched and warn on form submit when it is hidden', () => {
       render();
 
       elementChanges$.next(hiddenEvent(true));
       events$.next({ type: FormControlEventType.FormSubmit });
       fixture.detectChanges();
 
-      expect(formDataApi.markAsTouched).not.toHaveBeenCalled();
+      expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
+      expect(logger.warn).toHaveBeenCalledWith('Control "name" is hidden on form submit.');
     });
   });
 });

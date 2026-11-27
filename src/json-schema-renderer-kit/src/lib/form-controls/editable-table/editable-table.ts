@@ -28,6 +28,8 @@ const ActionsLabel = 'Actions';
 const RemoveRowLabel = 'Remove row';
 const DefaultAddRowLabel = 'Add row';
 const EmptyOptionLabel = 'No Selection';
+const HiddenControlSubmitWarning = (controlId: string): string =>
+  `Control "${controlId}" is hidden on form submit.`;
 
 type ActiveCell = { rowIndex: number; propertyId: string; edited: boolean };
 
@@ -86,7 +88,7 @@ type RowView = {
  *
  * Methods:
  * - `validateSchemaTypeCompatibility(controlId)` (protected): also checks the items schema and the columns
- * - `onFormSubmit()` (protected): marks the table and every cell as touched, unless the table is hidden
+ * - `onFormSubmit()` (protected): marks the table and every cell as touched, and logs a warning when the table is hidden
  * - `addRow()` (protected): appends an empty row
  * - `removeRow(index)` (protected): removes a row
  * - `onCellInput(rowIndex, propertyId, kind, event)` (protected): sets or clears the value of a text or number cell
@@ -186,7 +188,7 @@ export class EditableTable extends AbstractKitFormControl {
 
   protected override onFormSubmit(): void {
     if (this.isHidden()) {
-      return;
+      this.logger.warn(HiddenControlSubmitWarning(this.controlId()));
     }
 
     this.touchAll();

@@ -119,6 +119,8 @@ describe('CheckboxGroupTests', () => {
       isTouched: vi.fn().mockImplementation(() => touched),
       isDisabled: vi.fn().mockReturnValue(false),
       events: vi.fn().mockReturnValue(events$),
+      disable: vi.fn(),
+      enable: vi.fn(),
       addArrayValue: vi.fn().mockImplementation((_id: string, value: unknown) => {
         selected = [...selected, value];
         events$.next({ type: FormControlEventType.ValueChange, value: selected });
