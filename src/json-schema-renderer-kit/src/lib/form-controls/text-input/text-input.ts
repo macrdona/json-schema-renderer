@@ -41,6 +41,9 @@ const TypeOption = 'type';
   templateUrl: './text-input.html',
   styleUrl: './text-input.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '[hidden]': 'isHidden()',
+  },
 })
 export class TextInput extends AbstractKitSimpleFormControl {
   static readonly controlSelector = 'text-input';
@@ -55,16 +58,10 @@ export class TextInput extends AbstractKitSimpleFormControl {
     type: JsonSchemaType.Object,
     properties: {
       type: { type: JsonSchemaType.String },
+      label: TranslatableOptionSchema,
+      helpText: TranslatableOptionSchema,
+      placeholder: TranslatableOptionSchema,
     },
-    allOf: [
-      {
-        properties: {
-          label: TranslatableOptionSchema,
-          helpText: TranslatableOptionSchema,
-          placeholder: TranslatableOptionSchema,
-        },
-      },
-    ],
   };
 
   protected readonly placeholder = computed(() =>

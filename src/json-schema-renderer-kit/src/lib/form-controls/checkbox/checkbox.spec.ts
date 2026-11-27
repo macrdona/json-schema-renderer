@@ -4,6 +4,7 @@ import {
   ControlElement,
   ControlReadyApi,
   CustomValidationError,
+  ElementChangeApi,
   ElementRegistryKind,
   ElementType,
   FormControlEventType,
@@ -24,6 +25,7 @@ describe('CheckboxTests', () => {
   let schemaApi: Mocked<SchemaApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
   let controlReadyApi: Mocked<ControlReadyApi>;
+  let elementChangeApi: Mocked<ElementChangeApi>;
   let events$: Subject<unknown>;
 
   const controlId = 'agree';
@@ -76,6 +78,8 @@ describe('CheckboxTests', () => {
       isTouched: vi.fn().mockReturnValue(false),
       isDisabled: vi.fn().mockReturnValue(false),
       events: vi.fn().mockReturnValue(events$),
+      disable: vi.fn(),
+      enable: vi.fn(),
       updateValue: vi.fn(),
       markAsDirty: vi.fn(),
       markAsUntouched: vi.fn(),
@@ -86,11 +90,15 @@ describe('CheckboxTests', () => {
       getPropertySchema: vi.fn().mockReturnValue({ type: JsonSchemaType.Boolean }),
     } as unknown as Mocked<SchemaApi>;
     systemConfigurationApi = {
+      getInstanceId: vi.fn().mockReturnValue('instance-1'),
       getLanguageCode: vi.fn().mockReturnValue('en'),
     } as unknown as Mocked<SystemConfigurationApi>;
     controlReadyApi = {
       markReady: vi.fn(),
     } as unknown as Mocked<ControlReadyApi>;
+    elementChangeApi = {
+      changes: vi.fn().mockReturnValue(new Subject()),
+    } as unknown as Mocked<ElementChangeApi>;
 
     await TestBed.configureTestingModule({
       imports: [Checkbox],
@@ -100,6 +108,7 @@ describe('CheckboxTests', () => {
         { provide: SchemaApi, useValue: schemaApi },
         { provide: ControlReadyApi, useValue: controlReadyApi },
         { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
+        { provide: ElementChangeApi, useValue: elementChangeApi },
         {
           provide: LoggerApi,
           useValue: { debug: vi.fn(), error: vi.fn(), warn: vi.fn(), trace: vi.fn() },

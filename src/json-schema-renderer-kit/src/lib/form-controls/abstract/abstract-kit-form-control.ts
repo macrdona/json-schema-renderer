@@ -1,10 +1,16 @@
-import { computed, Directive, effect } from '@angular/core';
+import { computed, Directive, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractCustomFormControl,
+  ElementChangeApi,
+  ElementChangeEvent,
   FormControlEventType,
   JsonSchemaType,
 } from '@macrdona/json-schema-renderer-core';
+import { filter } from 'rxjs';
+import { ElementChange } from '../../constants';
+import { ElementChangeStateEntry } from '../../domain/models';
+import { ElementChangeStateService } from '../../domain/services';
 import {
   assertCompatibleSchemaType,
   readOptionalTranslatable,
@@ -12,9 +18,17 @@ import {
 } from '../../shared';
 import { KitFormControlOption } from './kit-form-control-options';
 
+const HiddenControlSubmitWarning = (controlId: string): string =>
+  `Control "${controlId}" is hidden on form submit.`;
+
 /**
  * Base class for the kit form controls. It extends the core custom form control with the shared kit behavior: the `label` and
- * `helpText` options, the identifiers used by `aria-describedby`, the disabled state, and marking the control as touched on form submit.
+ * `helpText` options, the identifiers used by `aria-describedby`, the disabled state, marking the control as touched on form submit,
+ * and tracking element change events.
+ *
+ * A hidden change hides the control without destroying it. The value is kept. A disabled change disables the control through the
+ * form API. The control is only enabled again when no disabled entries remain. Pair a disabled binding with the same trigger and
+ * conditions as a hidden binding to keep a hidden control out of submit and validation.
  *
  * Subclasses declare the schema types they support in `compatibleSchemaTypes`. The property schema of the control is checked against
  * them every time the UI element changes, and a {@link JsonSchemaRendererKitError} is thrown when it is not compatible.
@@ -27,13 +41,16 @@ import { KitFormControlOption } from './kit-form-control-options';
  * - `label` (protected): a signal of the `label` option, defaulting to the control identifier
  * - `helpText` (protected): a signal of the `helpText` option, or undefined when not provided
  * - `isControlDisabled` (protected): a signal of whether the control is disabled
+ * - `isHidden` (protected): a signal of whether the control has an active hidden element change
+ * - `isDisabled` (protected): a signal of whether the control has an active disabled element change
  *
  * Methods:
  * - `validateSchemaTypeCompatibility(controlId)` (protected): checks the property schema against `compatibleSchemaTypes`
- * - `onFormSubmit()` (protected): marks the control as touched when the form is submitted
+ * - `onFormSubmit()` (protected): marks the control as touched when the form is submitted, and logs a warning when it is hidden
  * - `markControlTouched(controlId, onlySelf?)` (protected): marks a control as touched
  * - `markControlUntouched(controlId, onlySelf?)` (protected): marks a control as untouched
  * - `buildDescribedBy(isInvalid)` (protected): builds the value of the `aria-describedby` attribute
+ * - `onElementChange(event)` (protected): records the element change event on this control's state
  *
  * Inherited:
  * - every input, property, and method of {@link AbstractCustomFormControl}
@@ -54,12 +71,36 @@ export abstract class AbstractKitFormControl extends AbstractCustomFormControl {
     this.controlSynced();
     return this.formDataApi.isDisabled(this.controlId());
   });
+  protected readonly elementChangeApi = inject(ElementChangeApi);
+  protected readonly elementChangeStateService = inject(ElementChangeStateService);
+  protected readonly elementChangeEntries = signal<readonly ElementChangeStateEntry[]>([]);
+  protected readonly isHidden = computed(() =>
+    this.elementChangeStateService.has(this.elementChangeEntries(), ElementChange.Hidden),
+  );
+  protected readonly isDisabled = computed(() =>
+    this.elementChangeStateService.has(this.elementChangeEntries(), ElementChange.Disabled),
+  );
 
   constructor() {
     super();
 
     effect(() => {
       this.validateSchemaTypeCompatibility(this.uiElement().controlId);
+    });
+
+    effect(() => {
+      const controlId = this.controlId();
+      const disabled = this.isDisabled();
+      if (disabled) {
+        if (!this.formDataApi.isDisabled(controlId)) {
+          this.formDataApi.disable(controlId);
+        }
+        return;
+      }
+
+      if (this.formDataApi.isDisabled(controlId)) {
+        this.formDataApi.enable(controlId);
+      }
     });
 
     this.controlEvents$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
@@ -69,6 +110,33 @@ export abstract class AbstractKitFormControl extends AbstractCustomFormControl {
 
       this.onFormSubmit();
     });
+
+    this.elementChangeApi
+      .changes()
+      .pipe(
+        filter((event) => event.controlId === this.controlId()),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((event) => {
+        this.onElementChange(event);
+      });
+  }
+
+  /**
+   * Records an element change event on this control's state. Subclasses can override this method to react to specific changes, and
+   * should call `super.onElementChange(event)` so the event is still tracked.
+   *
+   * @param event - the element change event targeting this control
+   * @see ElementChangeApi
+   */
+  protected onElementChange(event: ElementChangeEvent): void {
+    const entries = this.elementChangeStateService.apply(this.elementChangeEntries(), event);
+    this.elementChangeEntries.set(entries);
+    this.elementChangeStateService.emit(
+      this.systemConfigurationApi.getInstanceId(),
+      this.controlId(),
+      entries,
+    );
   }
 
   /**
@@ -88,12 +156,17 @@ export abstract class AbstractKitFormControl extends AbstractCustomFormControl {
   }
 
   /**
-   * Handles a form submit event by marking the control as touched, so its validation errors are displayed.
+   * Handles a form submit event by marking the control as touched, so its validation errors are displayed. A warning is logged when
+   * the control is hidden.
    * Subclasses can override this method to mark nested controls as touched as well.
    *
    * @throws {MissingControlError} when the control identifier does not refer to a form control or form array
    */
   protected onFormSubmit(): void {
+    if (this.isHidden()) {
+      this.logger.warn(HiddenControlSubmitWarning(this.controlId()));
+    }
+
     this.markControlTouched(this.controlId());
   }
 

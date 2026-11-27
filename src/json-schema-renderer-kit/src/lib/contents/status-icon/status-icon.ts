@@ -57,14 +57,8 @@ export class StatusIcon extends AbstractCustomContent {
     type: JsonSchemaType.Object,
     properties: {
       kind: { type: JsonSchemaType.String, enum: [...KINDS] },
+      message: TranslatableOptionSchema,
     },
-    allOf: [
-      {
-        properties: {
-          message: TranslatableOptionSchema,
-        },
-      },
-    ],
   };
 
   protected readonly kind = computed(() =>

@@ -5,15 +5,12 @@ import {
   TranslatableType,
   UiSchema,
 } from '@macrdona/json-schema-renderer-core';
+import { DataSourceApi } from '@macrdona/json-schema-renderer-kit';
+import { registerAsyncSources, translationKeyOptions } from './register-data-sources';
 
 const translationKey = (translation: string) => ({
   type: TranslatableType.TranslationKey,
   translation,
-});
-
-const choice = (value: string) => ({
-  value,
-  label: translationKey(value),
 });
 
 const tableColumn = (propertyId: string, label: string) => ({
@@ -175,7 +172,6 @@ export const complexFormDefinition: FormDefinition = {
                 controlSelector: 'radio-group',
                 options: {
                   label: translationKey('Plan'),
-                  choices: Object.values(PlanChoice).map(choice),
                 },
               },
               {
@@ -184,7 +180,6 @@ export const complexFormDefinition: FormDefinition = {
                 controlSelector: 'checkbox-group',
                 options: {
                   label: translationKey('Notify me about'),
-                  choices: Object.values(TopicChoice).map(choice),
                 },
               },
             ],
@@ -199,7 +194,6 @@ export const complexFormDefinition: FormDefinition = {
                 controlSelector: 'dropdown',
                 options: {
                   label: translationKey('Country'),
-                  choices: Object.values(CountryChoice).map(choice),
                 },
               },
               {
@@ -259,6 +253,14 @@ export const complexFormDefinition: FormDefinition = {
     ] satisfies UiSchema[],
   },
 };
+
+export function registerComplexFormDataSources(dataSourceApi: DataSourceApi): void {
+  registerAsyncSources(dataSourceApi, {
+    plan: translationKeyOptions(Object.values(PlanChoice)),
+    topics: translationKeyOptions(Object.values(TopicChoice)),
+    country: translationKeyOptions(Object.values(CountryChoice)),
+  });
+}
 
 export const emptyComplexFormData: Record<string, unknown> | null = null;
 

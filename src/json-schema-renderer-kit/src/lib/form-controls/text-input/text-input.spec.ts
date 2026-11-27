@@ -4,6 +4,8 @@ import {
   ControlElement,
   ControlReadyApi,
   CustomValidationError,
+  ElementChangeApi,
+  ElementChangeEvent,
   ElementRegistryKind,
   ElementType,
   FormControlEventType,
@@ -16,6 +18,7 @@ import {
 } from '@macrdona/json-schema-renderer-core';
 import { Subject } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
+import { ElementChange } from '../../constants';
 import { JsonSchemaRendererKitError } from '../../errors';
 import { TextInput } from './text-input';
 import { TextInputType } from './text-input-type';
@@ -26,7 +29,10 @@ describe('TextInputTests', () => {
   let schemaApi: Mocked<SchemaApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
   let controlReadyApi: Mocked<ControlReadyApi>;
+  let elementChangeApi: Mocked<ElementChangeApi>;
   let events$: Subject<unknown>;
+  let elementChanges$: Subject<ElementChangeEvent>;
+  let logger: { warn: ReturnType<typeof vi.fn> };
 
   const controlId = 'name';
 
@@ -68,18 +74,49 @@ describe('TextInputTests', () => {
   const query = <T extends Element>(selector: string): T | null =>
     (fixture.nativeElement as HTMLElement).querySelector<T>(selector);
 
+  const hiddenEvent = (
+    conditionMet: boolean,
+    bindingId = 1,
+    targetControlId = controlId,
+  ): ElementChangeEvent => ({
+    controlId: targetControlId,
+    watchedField: null,
+    conditionMet,
+    change: ElementChange.Hidden,
+    correlationId: 'corr-1',
+    bindingId,
+  });
+
+  const disabledEvent = (conditionMet: boolean, bindingId = 5): ElementChangeEvent => ({
+    controlId,
+    watchedField: null,
+    conditionMet,
+    change: ElementChange.Disabled,
+    correlationId: 'corr-1',
+    bindingId,
+  });
+
   beforeEach(async () => {
     events$ = new Subject<unknown>();
+    elementChanges$ = new Subject<ElementChangeEvent>();
+    logger = { warn: vi.fn() };
+    let disabled = false;
     formDataApi = {
       hasControl: vi.fn().mockReturnValue(true),
       getValue: vi.fn().mockReturnValue(null),
       getErrors: vi.fn().mockReturnValue([]),
       isInvalid: vi.fn().mockReturnValue(false),
       isTouched: vi.fn().mockReturnValue(false),
-      isDisabled: vi.fn().mockReturnValue(false),
+      isDisabled: vi.fn().mockImplementation(() => disabled),
       events: vi.fn().mockReturnValue(events$),
       updateValue: vi.fn(),
       clearValue: vi.fn(),
+      disable: vi.fn().mockImplementation(() => {
+        disabled = true;
+      }),
+      enable: vi.fn().mockImplementation(() => {
+        disabled = false;
+      }),
       markAsDirty: vi.fn(),
       markAsUntouched: vi.fn(),
       markAsTouched: vi.fn(),
@@ -89,11 +126,15 @@ describe('TextInputTests', () => {
       getPropertySchema: vi.fn().mockReturnValue({ type: JsonSchemaType.String }),
     } as unknown as Mocked<SchemaApi>;
     systemConfigurationApi = {
+      getInstanceId: vi.fn().mockReturnValue('instance-1'),
       getLanguageCode: vi.fn().mockReturnValue('en'),
     } as unknown as Mocked<SystemConfigurationApi>;
     controlReadyApi = {
       markReady: vi.fn(),
     } as unknown as Mocked<ControlReadyApi>;
+    elementChangeApi = {
+      changes: vi.fn().mockReturnValue(elementChanges$),
+    } as unknown as Mocked<ElementChangeApi>;
 
     await TestBed.configureTestingModule({
       imports: [TextInput],
@@ -103,9 +144,10 @@ describe('TextInputTests', () => {
         { provide: SchemaApi, useValue: schemaApi },
         { provide: ControlReadyApi, useValue: controlReadyApi },
         { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
+        { provide: ElementChangeApi, useValue: elementChangeApi },
         {
           provide: LoggerApi,
-          useValue: { debug: vi.fn(), error: vi.fn(), warn: vi.fn(), trace: vi.fn() },
+          useValue: { debug: vi.fn(), error: vi.fn(), warn: logger.warn, trace: vi.fn() },
         },
       ],
     }).compileComponents();
@@ -325,6 +367,7 @@ describe('TextInputTests', () => {
     fixture.detectChanges();
 
     expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
+    expect(logger.warn).not.toHaveBeenCalled();
   });
 
   it('should remove the errors when the control becomes valid', () => {
@@ -371,5 +414,129 @@ describe('TextInputTests', () => {
       fixture.componentInstance.optionsSchema,
       options,
     );
+  });
+
+  describe('onElementChange', () => {
+    it('should hide the control without destroying it when a hidden change is met', () => {
+      render();
+
+      elementChanges$.next(hiddenEvent(true));
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).hidden).toBe(true);
+      expect(query('input')).not.toBeNull();
+      expect(formDataApi.disable).not.toHaveBeenCalled();
+      expect(formDataApi.clearValue).not.toHaveBeenCalled();
+    });
+
+    it('should keep the control hidden while another binding still hides it', () => {
+      render();
+
+      elementChanges$.next(hiddenEvent(true, 1));
+      elementChanges$.next(hiddenEvent(true, 2));
+      elementChanges$.next(hiddenEvent(false, 1));
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).hidden).toBe(true);
+      expect(query('input')).not.toBeNull();
+      expect(formDataApi.enable).not.toHaveBeenCalled();
+    });
+
+    it('should show the control when every hidden binding is cleared', () => {
+      render();
+
+      elementChanges$.next(hiddenEvent(true, 1));
+      elementChanges$.next(hiddenEvent(true, 2));
+      elementChanges$.next(hiddenEvent(false, 1));
+      elementChanges$.next(hiddenEvent(false, 2));
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
+      expect(formDataApi.enable).not.toHaveBeenCalled();
+    });
+
+    it('should ignore hidden events for a different control', () => {
+      render();
+
+      elementChanges$.next(hiddenEvent(true, 1, 'other'));
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
+      expect(formDataApi.disable).not.toHaveBeenCalled();
+    });
+
+    it('should disable the control without hiding it when a disabled change is met', () => {
+      render();
+
+      elementChanges$.next(disabledEvent(true));
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
+      expect(formDataApi.disable).toHaveBeenCalledWith(controlId);
+      expect(formDataApi.clearValue).not.toHaveBeenCalled();
+    });
+
+    it('should not disable the control when it is already disabled', () => {
+      render();
+      formDataApi.disable(controlId);
+      formDataApi.disable.mockClear();
+
+      elementChanges$.next(disabledEvent(true));
+      fixture.detectChanges();
+
+      expect(formDataApi.disable).not.toHaveBeenCalled();
+    });
+
+    it('should keep the control disabled after it is shown when a disabled change remains', () => {
+      render();
+
+      elementChanges$.next(disabledEvent(true));
+      fixture.detectChanges();
+      elementChanges$.next(hiddenEvent(true, 1));
+      elementChanges$.next(hiddenEvent(false, 1));
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
+      expect(formDataApi.disable).toHaveBeenCalledWith(controlId);
+      expect(formDataApi.enable).not.toHaveBeenCalled();
+    });
+
+    it('should enable the control when every disabled reason is cleared', () => {
+      render();
+
+      elementChanges$.next(disabledEvent(true));
+      fixture.detectChanges();
+      elementChanges$.next(hiddenEvent(true, 1));
+      elementChanges$.next(hiddenEvent(false, 1));
+      elementChanges$.next(disabledEvent(false));
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
+      expect(formDataApi.enable).toHaveBeenCalledWith(controlId);
+    });
+
+    it('should not enable the control when it is already enabled', () => {
+      render();
+
+      elementChanges$.next(disabledEvent(true));
+      fixture.detectChanges();
+      formDataApi.enable(controlId);
+      formDataApi.enable.mockClear();
+      elementChanges$.next(disabledEvent(false));
+      fixture.detectChanges();
+
+      expect(formDataApi.enable).not.toHaveBeenCalled();
+    });
+
+    it('should mark the control as touched and warn on form submit when it is hidden', () => {
+      render();
+
+      elementChanges$.next(hiddenEvent(true));
+      events$.next({ type: FormControlEventType.FormSubmit });
+      fixture.detectChanges();
+
+      expect(formDataApi.markAsTouched).toHaveBeenCalledWith(controlId);
+      expect(logger.warn).toHaveBeenCalledWith('Control "name" is hidden on form submit.');
+    });
   });
 });

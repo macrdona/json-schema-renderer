@@ -4,6 +4,7 @@ import {
   ControlElement,
   ControlReadyApi,
   CustomValidationError,
+  ElementChangeApi,
   ElementRegistryKind,
   ElementType,
   FormControlEventType,
@@ -15,9 +16,11 @@ import {
   SystemConfigurationApi,
   TranslatableType,
 } from '@macrdona/json-schema-renderer-core';
-import { Subject } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
+import { DataSourceApi } from '../../domain/services';
 import { JsonSchemaRendererKitError } from '../../errors';
+import { ChoiceSource, KitFormControlOption } from '../abstract';
 import { CheckboxGroup } from './checkbox-group';
 
 describe('CheckboxGroupTests', () => {
@@ -26,9 +29,12 @@ describe('CheckboxGroupTests', () => {
   let schemaApi: Mocked<SchemaApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
   let controlReadyApi: Mocked<ControlReadyApi>;
+  let dataSourceApi: Mocked<DataSourceApi>;
+  let elementChangeApi: Mocked<ElementChangeApi>;
   let events$: Subject<unknown>;
   let selected: unknown[];
   let touched: boolean;
+  let logger: { warn: ReturnType<typeof vi.fn> };
 
   const controlId = 'topics';
 
@@ -40,18 +46,20 @@ describe('CheckboxGroupTests', () => {
     translation,
   });
 
-  const choice = (value: string) => ({
-    value,
-    label: translationKey(value),
-  });
+  const toOptions = (values: readonly string[]) =>
+    new Map(values.map((value) => [value, translationKey(value)]));
 
   const render = (
     config: {
       options?: Record<string, unknown>;
+      choices?: readonly string[];
       values?: unknown[];
       errors?: CustomValidationError[];
     } = {},
   ): void => {
+    if (config.choices !== undefined) {
+      dataSourceApi.getAsync.mockReturnValue(of(toOptions(config.choices)));
+    }
     selected = [...(config.values ?? [])];
     formDataApi.getValue.mockImplementation(() => selected);
     const element: ControlElement = {
@@ -102,6 +110,7 @@ describe('CheckboxGroupTests', () => {
     events$ = new Subject<unknown>();
     selected = [];
     touched = false;
+    logger = { warn: vi.fn() };
     formDataApi = {
       hasControl: vi.fn().mockReturnValue(true),
       getValue: vi.fn().mockImplementation(() => selected),
@@ -110,6 +119,8 @@ describe('CheckboxGroupTests', () => {
       isTouched: vi.fn().mockImplementation(() => touched),
       isDisabled: vi.fn().mockReturnValue(false),
       events: vi.fn().mockReturnValue(events$),
+      disable: vi.fn(),
+      enable: vi.fn(),
       addArrayValue: vi.fn().mockImplementation((_id: string, value: unknown) => {
         selected = [...selected, value];
         events$.next({ type: FormControlEventType.ValueChange, value: selected });
@@ -135,11 +146,19 @@ describe('CheckboxGroupTests', () => {
       getDataSchema: vi.fn().mockReturnValue({ type: JsonSchemaType.Object }),
     } as unknown as Mocked<SchemaApi>;
     systemConfigurationApi = {
+      getInstanceId: vi.fn().mockReturnValue('instance-1'),
       getLanguageCode: vi.fn().mockReturnValue('en'),
     } as unknown as Mocked<SystemConfigurationApi>;
     controlReadyApi = {
       markReady: vi.fn(),
     } as unknown as Mocked<ControlReadyApi>;
+    dataSourceApi = {
+      getAsync: vi.fn().mockReturnValue(undefined),
+      getMulti: vi.fn().mockReturnValue(undefined),
+    } as unknown as Mocked<DataSourceApi>;
+    elementChangeApi = {
+      changes: vi.fn().mockReturnValue(new Subject()),
+    } as unknown as Mocked<ElementChangeApi>;
 
     await TestBed.configureTestingModule({
       imports: [CheckboxGroup],
@@ -149,9 +168,11 @@ describe('CheckboxGroupTests', () => {
         { provide: SchemaApi, useValue: schemaApi },
         { provide: ControlReadyApi, useValue: controlReadyApi },
         { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
+        { provide: DataSourceApi, useValue: dataSourceApi },
+        { provide: ElementChangeApi, useValue: elementChangeApi },
         {
           provide: LoggerApi,
-          useValue: { debug: vi.fn(), error: vi.fn(), warn: vi.fn(), trace: vi.fn() },
+          useValue: { debug: vi.fn(), error: vi.fn(), warn: logger.warn, trace: vi.fn() },
         },
       ],
     }).compileComponents();
@@ -198,26 +219,20 @@ describe('CheckboxGroupTests', () => {
     expect(query('legend')?.textContent?.trim()).toBe('Topics');
   });
 
-  it('should render no choices when no choices option is provided', () => {
+  it('should render no choices when no data source is registered', () => {
     render();
 
     expect(checkboxes().length).toBe(0);
   });
 
-  it('should render the custom choices when provided', () => {
-    render({ options: { choices: [choice('News'), choice('Sports'), choice('Music')] } });
+  it('should render choices from a registered async data source', () => {
+    render({ choices: ['News', 'Sports', 'Music'] });
 
     expect(checkboxes().map((checkbox) => checkbox.value)).toEqual(['News', 'Sports', 'Music']);
   });
 
-  it('should render no choices when choices are invalid', () => {
-    render({ options: { choices: [1, 2] } });
-
-    expect(checkboxes().length).toBe(0);
-  });
-
   it('should give each checkbox an indexed id, the group name and a linked label', () => {
-    render({ options: { choices: [choice('News'), choice('Sports')] } });
+    render({ choices: ['News', 'Sports'] });
 
     const labels = queryAll<HTMLLabelElement>('label');
 
@@ -254,7 +269,7 @@ describe('CheckboxGroupTests', () => {
 
   it('should flag every checkbox as invalid when the control is invalid', () => {
     render({
-      options: { choices: [choice('News'), choice('Sports')] },
+      choices: ['News', 'Sports'],
       errors: [buildError('minItems', 'Select at least one.')],
     });
 
@@ -266,7 +281,7 @@ describe('CheckboxGroupTests', () => {
 
   it('should render a single error container after the last choice', () => {
     render({
-      options: { choices: [choice('News'), choice('Sports')] },
+      choices: ['News', 'Sports'],
       errors: [buildError('minItems', 'Select at least one.')],
     });
 
@@ -280,7 +295,7 @@ describe('CheckboxGroupTests', () => {
 
   it('should render every error message', () => {
     render({
-      options: { choices: [choice('News'), choice('Sports')] },
+      choices: ['News', 'Sports'],
       errors: [
         buildError('minItems', 'Select at least one.'),
         buildError('uniqueItems', 'Items must be unique.'),
@@ -294,7 +309,7 @@ describe('CheckboxGroupTests', () => {
 
   it('should remove the errors when the control becomes valid', () => {
     render({
-      options: { choices: [choice('News'), choice('Sports')] },
+      choices: ['News', 'Sports'],
       errors: [buildError('minItems', 'Select at least one.')],
     });
 
@@ -320,10 +335,8 @@ describe('CheckboxGroupTests', () => {
     'should set aria-describedby on the fieldset to $expected when helpText is $helpText and invalid is $invalid',
     ({ helpText, invalid, expected }) => {
       render({
-        options: {
-          choices: [choice('News'), choice('Sports')],
-          ...(helpText ? { helpText } : {}),
-        },
+        choices: ['News', 'Sports'],
+        options: helpText ? { helpText } : undefined,
         errors: invalid ? [buildError('minItems', 'Select at least one.')] : undefined,
       });
 
@@ -344,16 +357,16 @@ describe('CheckboxGroupTests', () => {
     );
   });
 
-  it('should render no checkboxes when choices is empty', () => {
-    render({ options: { choices: [] } });
+  it('should render no checkboxes when the async data source is empty', () => {
+    render({ choices: [] });
 
     expect(checkboxes().length).toBe(0);
     expect(query('legend')).not.toBeNull();
   });
 
-  it('should not render the error container when choices is empty and the control is invalid', () => {
+  it('should not render the error container when the async data source is empty and the control is invalid', () => {
     render({
-      options: { choices: [] },
+      choices: [],
       errors: [buildError('minItems', 'Select at least one.')],
     });
 
@@ -363,7 +376,7 @@ describe('CheckboxGroupTests', () => {
 
   it('should check the checkboxes whose choices are present in the form array', () => {
     render({
-      options: { choices: [choice('News'), choice('Sports'), choice('Music')] },
+      choices: ['News', 'Sports', 'Music'],
       values: ['Sports', 'Music'],
     });
 
@@ -371,14 +384,14 @@ describe('CheckboxGroupTests', () => {
   });
 
   it('should leave every choice unchecked when the form array is empty', () => {
-    render({ options: { choices: [choice('News'), choice('Sports')] } });
+    render({ choices: ['News', 'Sports'] });
 
     expect(checkboxes().map((checkbox) => checkbox.checked)).toEqual([false, false]);
   });
 
   it('should ignore non-string values in the form array', () => {
     render({
-      options: { choices: [choice('News'), choice('Sports')] },
+      choices: ['News', 'Sports'],
       values: [1, null, 'Sports'],
     });
 
@@ -386,13 +399,13 @@ describe('CheckboxGroupTests', () => {
   });
 
   it('should ignore form array values that are not choices', () => {
-    render({ options: { choices: [choice('News'), choice('Sports')] }, values: ['Other'] });
+    render({ choices: ['News', 'Sports'], values: ['Other'] });
 
     expect(checkboxes().map((checkbox) => checkbox.checked)).toEqual([false, false]);
   });
 
   it('should add the choice to the form array when the checkbox is checked', () => {
-    render({ options: { choices: [choice('News'), choice('Sports')] } });
+    render({ choices: ['News', 'Sports'] });
 
     toggle(1, true);
 
@@ -402,7 +415,7 @@ describe('CheckboxGroupTests', () => {
   });
 
   it('should mark the form array as untouched when a checkbox is focused', () => {
-    render({ options: { choices: [choice('News'), choice('Sports')] } });
+    render({ choices: ['News', 'Sports'] });
 
     focusCheckbox(0);
 
@@ -410,7 +423,7 @@ describe('CheckboxGroupTests', () => {
   });
 
   it('should mark the form array as touched on blur', () => {
-    render({ options: { choices: [choice('News'), choice('Sports')] } });
+    render({ choices: ['News', 'Sports'] });
 
     focusCheckbox(0);
     blurCheckbox(0);
@@ -419,7 +432,7 @@ describe('CheckboxGroupTests', () => {
   });
 
   it('should not mark the form array as touched while a checkbox is focused', () => {
-    render({ options: { choices: [choice('News'), choice('Sports')] } });
+    render({ choices: ['News', 'Sports'] });
 
     focusCheckbox(0);
     focusCheckbox(1);
@@ -429,7 +442,7 @@ describe('CheckboxGroupTests', () => {
 
   it('should hide errors while a checkbox is focused', () => {
     render({
-      options: { choices: [choice('News'), choice('Sports')] },
+      choices: ['News', 'Sports'],
       errors: [buildError('minItems', 'Select at least one.')],
     });
 
@@ -441,7 +454,7 @@ describe('CheckboxGroupTests', () => {
 
   it('should render errors when the last focused checkbox blurs', () => {
     render({
-      options: { choices: [choice('News'), choice('Sports')] },
+      choices: ['News', 'Sports'],
       errors: [buildError('minItems', 'Select at least one.')],
     });
     focusCheckbox(0);
@@ -454,7 +467,7 @@ describe('CheckboxGroupTests', () => {
 
   it('should not render errors after a value change while a checkbox is focused', () => {
     render({
-      options: { choices: [choice('News'), choice('Sports')] },
+      choices: ['News', 'Sports'],
       errors: [buildError('minItems', 'Select at least one.')],
     });
     focusCheckbox(0);
@@ -468,7 +481,7 @@ describe('CheckboxGroupTests', () => {
   });
 
   it('should render errors after a value change when every checkbox is blurred', () => {
-    render({ options: { choices: [choice('News'), choice('Sports')] } });
+    render({ choices: ['News', 'Sports'] });
     touched = true;
     formDataApi.getErrors.mockReturnValue([buildError('minItems', 'Select at least one.')]);
     formDataApi.isInvalid.mockReturnValue(true);
@@ -480,7 +493,7 @@ describe('CheckboxGroupTests', () => {
   });
 
   it('should render errors after a status change when every checkbox is blurred', () => {
-    render({ options: { choices: [choice('News'), choice('Sports')] } });
+    render({ choices: ['News', 'Sports'] });
     touched = true;
     formDataApi.getErrors.mockReturnValue([buildError('minItems', 'Select at least one.')]);
     formDataApi.isInvalid.mockReturnValue(true);
@@ -492,7 +505,7 @@ describe('CheckboxGroupTests', () => {
   });
 
   it('should mark the control as touched on form submit', () => {
-    render({ options: { choices: [choice('News'), choice('Sports')] } });
+    render({ choices: ['News', 'Sports'] });
 
     events$.next({ type: FormControlEventType.FormSubmit });
     fixture.detectChanges();
@@ -501,7 +514,7 @@ describe('CheckboxGroupTests', () => {
   });
 
   it('should not add the choice again when it is already selected and the checkbox is checked', () => {
-    render({ options: { choices: [choice('News'), choice('Sports')] }, values: ['Sports'] });
+    render({ choices: ['News', 'Sports'], values: ['Sports'] });
 
     toggle(1, true);
 
@@ -511,7 +524,7 @@ describe('CheckboxGroupTests', () => {
 
   it('should remove the choice from the form array when the checkbox is unchecked', () => {
     render({
-      options: { choices: [choice('News'), choice('Sports'), choice('Music')] },
+      choices: ['News', 'Sports', 'Music'],
       values: ['News', 'Sports'],
     });
 
@@ -523,7 +536,7 @@ describe('CheckboxGroupTests', () => {
 
   it('should remove by the form array index when non-string entries are present', () => {
     render({
-      options: { choices: [choice('News'), choice('Sports')] },
+      choices: ['News', 'Sports'],
       values: ['News', 1, 'Sports'],
     });
 
@@ -534,7 +547,7 @@ describe('CheckboxGroupTests', () => {
   });
 
   it('should not remove anything when an unselected checkbox is unchecked', () => {
-    render({ options: { choices: [choice('News'), choice('Sports')] }, values: ['News'] });
+    render({ choices: ['News', 'Sports'], values: ['News'] });
 
     toggle(1, false);
 
@@ -543,12 +556,48 @@ describe('CheckboxGroupTests', () => {
   });
 
   it('should refresh the checked state after the selection changes', () => {
-    render({ options: { choices: [choice('News'), choice('Sports')] } });
+    render({ choices: ['News', 'Sports'] });
 
     toggle(0, true);
     toggle(1, true);
     toggle(0, false);
 
     expect(checkboxes().map((checkbox) => checkbox.checked)).toEqual([false, true]);
+  });
+
+  it('should render choices from items enum and enumNames when choicesSource is enum', () => {
+    schemaApi.getPropertySchema.mockReturnValue({
+      type: JsonSchemaType.Array,
+      items: {
+        type: JsonSchemaType.String,
+        enum: ['news', 'sports'],
+        enumNames: ['News', 'Sports'],
+      },
+    });
+    dataSourceApi.getAsync.mockReturnValue(of(toOptions(['Music'])));
+
+    render({ options: { [KitFormControlOption.ChoicesSource]: ChoiceSource.Enum } });
+
+    expect(checkboxes().map((checkbox) => checkbox.value)).toEqual(['news', 'sports']);
+    expect(queryAll('label').map((label) => label.textContent?.trim())).toEqual(['News', 'Sports']);
+    expect(dataSourceApi.getAsync).not.toHaveBeenCalled();
+  });
+
+  it('should render no checkboxes and warn when items enum and enumNames have different lengths', () => {
+    schemaApi.getPropertySchema.mockReturnValue({
+      type: JsonSchemaType.Array,
+      items: {
+        type: JsonSchemaType.String,
+        enum: ['news', 'sports'],
+        enumNames: ['News'],
+      },
+    });
+
+    render({ options: { [KitFormControlOption.ChoicesSource]: ChoiceSource.Enum } });
+
+    expect(checkboxes().length).toBe(0);
+    expect(logger.warn).toHaveBeenCalledWith(
+      'Control "topics" enum and enumNames must have the same length.',
+    );
   });
 });

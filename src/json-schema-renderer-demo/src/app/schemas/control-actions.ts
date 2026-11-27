@@ -8,15 +8,12 @@ import {
   TranslatableType,
   TriggerEvent,
 } from '@macrdona/json-schema-renderer-core';
+import { DataSourceApi } from '@macrdona/json-schema-renderer-kit';
+import { registerAsyncSources, translationKeyOptions } from './register-data-sources';
 
 const translationKey = (translation: string) => ({
   type: TranslatableType.TranslationKey,
   translation,
-});
-
-const choice = (value: string) => ({
-  value,
-  label: translationKey(value),
 });
 
 export const EmploymentType = {
@@ -88,7 +85,6 @@ export const controlActionsFormDefinition: FormDefinition = {
         controlSelector: 'radio-group',
         options: {
           label: translationKey('Employment type'),
-          choices: [EmploymentType.FullTime, EmploymentType.PartTime].map(choice),
         },
       },
       {
@@ -228,6 +224,12 @@ export const controlActionsFormDefinition: FormDefinition = {
     ],
   },
 };
+
+export function registerControlActionsDataSources(dataSourceApi: DataSourceApi): void {
+  registerAsyncSources(dataSourceApi, {
+    employmentType: translationKeyOptions([EmploymentType.FullTime, EmploymentType.PartTime]),
+  });
+}
 
 export const controlActionsFormData: Record<string, unknown> = {
   employmentType: EmploymentType.FullTime,

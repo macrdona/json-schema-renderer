@@ -9,18 +9,39 @@ import {
   UiSchema,
 } from '@macrdona/json-schema-renderer-core';
 import { type Mocked, vi } from 'vitest';
+import { ElementChange } from '../../constants';
+import { ElementChangeStateService } from '../../domain/services';
 import { ColumnLayout } from './column-layout';
+
+const InstanceId = 'instance-1';
 
 describe('ColumnLayoutTests', () => {
   let fixture: ComponentFixture<ColumnLayout>;
   let schemaApi: Mocked<SchemaApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
+  let elementChangeStateService: ElementChangeStateService;
 
   const paragraph = (text: string): UiSchema => ({
     elementType: ElementType.Content,
     contentSelector: 'paragraph',
     options: { text },
   });
+
+  const control = (controlId: string): UiSchema => ({
+    elementType: ElementType.Control,
+    controlId,
+    controlSelector: 'text-input',
+  });
+
+  const emitHidden = (elementId: string, bindingId = 1): void => {
+    elementChangeStateService.emit(InstanceId, elementId, [
+      { bindingId, change: ElementChange.Hidden },
+    ]);
+  };
+
+  const emitShown = (elementId: string): void => {
+    elementChangeStateService.emit(InstanceId, elementId, []);
+  };
 
   const render = (options?: Record<string, unknown>, elements: UiSchema[] = []): void => {
     const element: LayoutElement = {
@@ -50,6 +71,7 @@ describe('ColumnLayoutTests', () => {
       validateElementOptions: vi.fn(),
     } as unknown as Mocked<SchemaApi>;
     systemConfigurationApi = {
+      getInstanceId: vi.fn().mockReturnValue(InstanceId),
       getLanguageCode: vi.fn().mockReturnValue('en'),
     } as unknown as Mocked<SystemConfigurationApi>;
 
@@ -65,6 +87,8 @@ describe('ColumnLayoutTests', () => {
         { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
       ],
     }).compileComponents();
+
+    elementChangeStateService = TestBed.inject(ElementChangeStateService);
   });
 
   it('should render a flex column container with the default gap', () => {
@@ -119,5 +143,50 @@ describe('ColumnLayoutTests', () => {
     render({}, [paragraph('one')]);
 
     expect(queryAll('.col-12').length).toBe(0);
+  });
+
+  it('should hide a child control wrapper when that control is hidden', () => {
+    render({}, [control('name'), control('email')]);
+
+    emitHidden('name');
+    fixture.detectChanges();
+
+    const children = queryAll('.jsr-column-layout > ui-element-map');
+    expect((children[0] as HTMLElement).hidden).toBe(true);
+    expect((children[1] as HTMLElement).hidden).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
+  });
+
+  it('should hide the layout when every near child control is hidden', () => {
+    render({}, [control('name'), control('email')]);
+
+    emitHidden('name');
+    emitHidden('email', 2);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).hidden).toBe(true);
+    expect(queryAll('ui-element-map').length).toBe(2);
+  });
+
+  it('should hide the layout when every hideable child is hidden even if content is present', () => {
+    render({}, [paragraph('Stay'), control('name')]);
+
+    emitHidden('name');
+    fixture.detectChanges();
+
+    const children = queryAll('.jsr-column-layout > ui-element-map');
+    expect((fixture.nativeElement as HTMLElement).hidden).toBe(true);
+    expect((children[0] as HTMLElement).hidden).toBe(false);
+    expect((children[1] as HTMLElement).hidden).toBe(true);
+  });
+
+  it('should show the layout when a hidden child control is shown again', () => {
+    render({}, [control('name')]);
+
+    emitHidden('name');
+    emitShown('name');
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
   });
 });

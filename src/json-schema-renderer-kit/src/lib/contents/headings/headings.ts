@@ -46,14 +46,8 @@ export class Headings extends AbstractCustomContent {
     required: [TextOption],
     properties: {
       level: { type: JsonSchemaType.Integer, minimum: MIN_LEVEL, maximum: MAX_LEVEL },
+      text: TranslatableOptionSchema,
     },
-    allOf: [
-      {
-        properties: {
-          text: TranslatableOptionSchema,
-        },
-      },
-    ],
   };
 
   protected readonly level = computed(() => {

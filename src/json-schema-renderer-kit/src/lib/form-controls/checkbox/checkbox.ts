@@ -31,6 +31,9 @@ import { AbstractKitSimpleFormControl } from '../abstract';
   templateUrl: './checkbox.html',
   styleUrl: './checkbox.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '[hidden]': 'isHidden()',
+  },
 })
 export class Checkbox extends AbstractKitSimpleFormControl {
   static readonly controlSelector = 'checkbox';
@@ -39,14 +42,10 @@ export class Checkbox extends AbstractKitSimpleFormControl {
 
   readonly optionsSchema: JsonSchema = {
     type: JsonSchemaType.Object,
-    allOf: [
-      {
-        properties: {
-          label: TranslatableOptionSchema,
-          helpText: TranslatableOptionSchema,
-        },
-      },
-    ],
+    properties: {
+      label: TranslatableOptionSchema,
+      helpText: TranslatableOptionSchema,
+    },
   };
 
   protected readonly isChecked = computed(() => this.controlValue() === true);

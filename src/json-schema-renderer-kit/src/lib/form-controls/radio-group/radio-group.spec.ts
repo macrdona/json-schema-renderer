@@ -4,6 +4,7 @@ import {
   ControlElement,
   ControlReadyApi,
   CustomValidationError,
+  ElementChangeApi,
   ElementRegistryKind,
   ElementType,
   FormControlEventType,
@@ -14,8 +15,10 @@ import {
   SystemConfigurationApi,
   TranslatableType,
 } from '@macrdona/json-schema-renderer-core';
-import { Subject } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
+import { DataSourceApi } from '../../domain/services';
+import { ChoiceSource, KitFormControlOption } from '../abstract';
 import { RadioGroup } from './radio-group';
 
 describe('RadioGroupTests', () => {
@@ -24,7 +27,10 @@ describe('RadioGroupTests', () => {
   let schemaApi: Mocked<SchemaApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
   let controlReadyApi: Mocked<ControlReadyApi>;
+  let dataSourceApi: Mocked<DataSourceApi>;
+  let elementChangeApi: Mocked<ElementChangeApi>;
   let events$: Subject<unknown>;
+  let logger: { warn: ReturnType<typeof vi.fn> };
 
   const controlId = 'plan';
 
@@ -36,18 +42,20 @@ describe('RadioGroupTests', () => {
     translation,
   });
 
-  const choice = (value: string) => ({
-    value,
-    label: translationKey(value),
-  });
+  const toOptions = (values: readonly string[]) =>
+    new Map(values.map((value) => [value, translationKey(value)]));
 
   const render = (
     config: {
       options?: Record<string, unknown>;
+      choices?: readonly string[];
       value?: string | null;
       errors?: CustomValidationError[];
     } = {},
   ): void => {
+    if (config.choices !== undefined) {
+      dataSourceApi.getAsync.mockReturnValue(of(toOptions(config.choices)));
+    }
     formDataApi.getValue.mockReturnValue(config.value ?? null);
     const element: ControlElement = {
       elementType: ElementType.Control,
@@ -76,6 +84,7 @@ describe('RadioGroupTests', () => {
 
   beforeEach(async () => {
     events$ = new Subject<unknown>();
+    logger = { warn: vi.fn() };
     formDataApi = {
       hasControl: vi.fn().mockReturnValue(true),
       getValue: vi.fn().mockReturnValue(null),
@@ -84,6 +93,8 @@ describe('RadioGroupTests', () => {
       isTouched: vi.fn().mockReturnValue(false),
       isDisabled: vi.fn().mockReturnValue(false),
       events: vi.fn().mockReturnValue(events$),
+      disable: vi.fn(),
+      enable: vi.fn(),
       updateValue: vi.fn(),
       markAsDirty: vi.fn(),
       markAsUntouched: vi.fn(),
@@ -94,11 +105,19 @@ describe('RadioGroupTests', () => {
       getPropertySchema: vi.fn().mockReturnValue({ type: JsonSchemaType.String }),
     } as unknown as Mocked<SchemaApi>;
     systemConfigurationApi = {
+      getInstanceId: vi.fn().mockReturnValue('instance-1'),
       getLanguageCode: vi.fn().mockReturnValue('en'),
     } as unknown as Mocked<SystemConfigurationApi>;
     controlReadyApi = {
       markReady: vi.fn(),
     } as unknown as Mocked<ControlReadyApi>;
+    dataSourceApi = {
+      getAsync: vi.fn().mockReturnValue(undefined),
+      getMulti: vi.fn().mockReturnValue(undefined),
+    } as unknown as Mocked<DataSourceApi>;
+    elementChangeApi = {
+      changes: vi.fn().mockReturnValue(new Subject()),
+    } as unknown as Mocked<ElementChangeApi>;
 
     await TestBed.configureTestingModule({
       imports: [RadioGroup],
@@ -108,9 +127,11 @@ describe('RadioGroupTests', () => {
         { provide: SchemaApi, useValue: schemaApi },
         { provide: ControlReadyApi, useValue: controlReadyApi },
         { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
+        { provide: DataSourceApi, useValue: dataSourceApi },
+        { provide: ElementChangeApi, useValue: elementChangeApi },
         {
           provide: LoggerApi,
-          useValue: { debug: vi.fn(), error: vi.fn(), warn: vi.fn(), trace: vi.fn() },
+          useValue: { debug: vi.fn(), error: vi.fn(), warn: logger.warn, trace: vi.fn() },
         },
       ],
     }).compileComponents();
@@ -136,14 +157,14 @@ describe('RadioGroupTests', () => {
     expect(query('legend')?.textContent?.trim()).toBe('Plan');
   });
 
-  it('should render no choices when no choices option is provided', () => {
+  it('should render no choices when no data source is registered', () => {
     render();
 
     expect(queryAll('input[type="radio"]').length).toBe(0);
   });
 
-  it('should render the custom choices when provided', () => {
-    render({ options: { choices: [choice('Free'), choice('Pro'), choice('Team')] } });
+  it('should render choices from a registered async data source', () => {
+    render({ choices: ['Free', 'Pro', 'Team'] });
 
     const labels = queryAll('label').map((label) => label.textContent?.trim());
 
@@ -151,14 +172,8 @@ describe('RadioGroupTests', () => {
     expect(labels).toEqual(['Free', 'Pro', 'Team']);
   });
 
-  it('should render no choices when choices are invalid', () => {
-    render({ options: { choices: [1, 2] } });
-
-    expect(queryAll('input[type="radio"]').length).toBe(0);
-  });
-
   it('should give each radio an indexed id linked to its label', () => {
-    render({ options: { choices: [choice('Free'), choice('Pro')] } });
+    render({ choices: ['Free', 'Pro'] });
 
     const radios = queryAll<HTMLInputElement>('input[type="radio"]');
     const labels = queryAll<HTMLLabelElement>('label');
@@ -171,7 +186,7 @@ describe('RadioGroupTests', () => {
   });
 
   it('should give radios in the same group a unique shared native name', () => {
-    render({ options: { choices: [choice('Free'), choice('Pro')] } });
+    render({ choices: ['Free', 'Pro'] });
 
     const names = queryAll<HTMLInputElement>('input[type="radio"]').map((radio) => radio.name);
 
@@ -181,17 +196,17 @@ describe('RadioGroupTests', () => {
   });
 
   it('should isolate native radio names across component instances', () => {
-    render({ options: { choices: [choice('Free'), choice('Pro')] } });
+    render({ choices: ['Free', 'Pro'] });
     const firstName = queryAll<HTMLInputElement>('input[type="radio"]')[0].name;
 
-    render({ options: { choices: [choice('Free'), choice('Pro')] } });
+    render({ choices: ['Free', 'Pro'] });
     const secondName = queryAll<HTMLInputElement>('input[type="radio"]')[0].name;
 
     expect(firstName).not.toBe(secondName);
   });
 
   it('should reflect the form control value in the checked radio', () => {
-    render({ options: { choices: [choice('Free'), choice('Pro')] }, value: 'Pro' });
+    render({ choices: ['Free', 'Pro'], value: 'Pro' });
 
     const checked = queryAll<HTMLInputElement>('input[type="radio"]').map((radio) => radio.checked);
 
@@ -199,7 +214,7 @@ describe('RadioGroupTests', () => {
   });
 
   it('should write radio selection through the form data api', () => {
-    render({ options: { choices: [choice('Free'), choice('Pro')] } });
+    render({ choices: ['Free', 'Pro'] });
     const radio = queryAll<HTMLInputElement>('input[type="radio"]')[1];
 
     radio.checked = true;
@@ -210,7 +225,7 @@ describe('RadioGroupTests', () => {
   });
 
   it('should mark the control as untouched on focus', () => {
-    render({ options: { choices: [choice('Free'), choice('Pro')] } });
+    render({ choices: ['Free', 'Pro'] });
     const radio = queryAll<HTMLInputElement>('input[type="radio"]')[0];
 
     radio.dispatchEvent(new Event('focus'));
@@ -219,7 +234,7 @@ describe('RadioGroupTests', () => {
   });
 
   it('should mark the control as touched on blur', () => {
-    render({ options: { choices: [choice('Free'), choice('Pro')] } });
+    render({ choices: ['Free', 'Pro'] });
     const radio = queryAll<HTMLInputElement>('input[type="radio"]')[0];
 
     radio.dispatchEvent(new Event('blur'));
@@ -249,7 +264,7 @@ describe('RadioGroupTests', () => {
 
   it('should flag every radio as invalid when the control is invalid', () => {
     render({
-      options: { choices: [choice('Free'), choice('Pro')] },
+      choices: ['Free', 'Pro'],
       errors: [buildError('required', 'Choose a plan.')],
     });
 
@@ -261,7 +276,7 @@ describe('RadioGroupTests', () => {
 
   it('should render a single error container after the last choice', () => {
     render({
-      options: { choices: [choice('Free'), choice('Pro')] },
+      choices: ['Free', 'Pro'],
       errors: [buildError('required', 'Choose a plan.')],
     });
 
@@ -275,7 +290,7 @@ describe('RadioGroupTests', () => {
 
   it('should render every error message', () => {
     render({
-      options: { choices: [choice('Free'), choice('Pro')] },
+      choices: ['Free', 'Pro'],
       errors: [buildError('required', 'Choose a plan.'), buildError('enum', 'Not allowed.')],
     });
 
@@ -295,7 +310,7 @@ describe('RadioGroupTests', () => {
 
   it('should remove the errors when the control becomes valid', () => {
     render({
-      options: { choices: [choice('Free'), choice('Pro')] },
+      choices: ['Free', 'Pro'],
       errors: [buildError('required', 'Choose a plan.')],
     });
 
@@ -321,10 +336,8 @@ describe('RadioGroupTests', () => {
     'should set aria-describedby on the fieldset to $expected when helpText is $helpText and invalid is $invalid',
     ({ helpText, invalid, expected }) => {
       render({
-        options: {
-          choices: [choice('Free'), choice('Pro')],
-          ...(helpText ? { helpText } : {}),
-        },
+        choices: ['Free', 'Pro'],
+        options: helpText ? { helpText } : undefined,
         errors: invalid ? [buildError('required', 'Choose a plan.')] : undefined,
       });
 
@@ -345,20 +358,52 @@ describe('RadioGroupTests', () => {
     );
   });
 
-  it('should render no radios when choices is empty', () => {
-    render({ options: { choices: [] } });
+  it('should render no radios when the async data source is empty', () => {
+    render({ choices: [] });
 
     expect(queryAll('input[type="radio"]').length).toBe(0);
     expect(query('legend')).not.toBeNull();
   });
 
-  it('should not render the error container when choices is empty and the control is invalid', () => {
+  it('should not render the error container when the async data source is empty and the control is invalid', () => {
     render({
-      options: { choices: [] },
+      choices: [],
       errors: [buildError('required', 'Choose a plan.')],
     });
 
     expect(query(`#${controlId}-error`)).toBeNull();
     expect(query('fieldset')?.getAttribute('aria-describedby')).toBe(`${controlId}-error`);
+  });
+
+  it('should render choices from schema enum and enumNames when choicesSource is enum', () => {
+    schemaApi.getPropertySchema.mockReturnValue({
+      type: JsonSchemaType.String,
+      enum: ['free', 'pro'],
+      enumNames: ['Free', 'Pro'],
+    });
+    dataSourceApi.getAsync.mockReturnValue(of(toOptions(['Team'])));
+
+    render({ options: { [KitFormControlOption.ChoicesSource]: ChoiceSource.Enum } });
+
+    const labels = queryAll('label').map((label) => label.textContent?.trim());
+
+    expect(queryAll('input[type="radio"]').length).toBe(2);
+    expect(labels).toEqual(['Free', 'Pro']);
+    expect(dataSourceApi.getAsync).not.toHaveBeenCalled();
+  });
+
+  it('should render no radios and warn when enum and enumNames have different lengths', () => {
+    schemaApi.getPropertySchema.mockReturnValue({
+      type: JsonSchemaType.String,
+      enum: ['free', 'pro'],
+      enumNames: ['Free'],
+    });
+
+    render({ options: { [KitFormControlOption.ChoicesSource]: ChoiceSource.Enum } });
+
+    expect(queryAll('input[type="radio"]').length).toBe(0);
+    expect(logger.warn).toHaveBeenCalledWith(
+      'Control "plan" enum and enumNames must have the same length.',
+    );
   });
 });

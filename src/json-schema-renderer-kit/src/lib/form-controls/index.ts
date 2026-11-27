@@ -1,6 +1,8 @@
 export {
+  AbstractKitChoiceFormControl,
   AbstractKitSimpleFormControl,
   AbstractKitFormControl,
+  ChoiceSource,
   KitFormControlOption,
 } from './abstract';
 export { Checkbox } from './checkbox/checkbox';

@@ -3,6 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   ControlElement,
   ControlReadyApi,
+  ElementChangeApi,
+  ElementChangeEvent,
   ElementType,
   JsonSchemaType,
   SchemaApi,
@@ -10,7 +12,9 @@ import {
   TranslatableType,
   ViewDataApi,
 } from '@macrdona/json-schema-renderer-core';
+import { Subject } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
+import { ElementChange } from '../../constants';
 import { JsonSchemaRendererKitError } from '../../errors';
 import { FieldCardLayout, ReadOnlyCard } from './read-only-card';
 
@@ -20,6 +24,8 @@ describe('ReadOnlyCardTests', () => {
   let controlReadyApi: Mocked<ControlReadyApi>;
   let viewDataApi: Mocked<ViewDataApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
+  let elementChangeApi: Mocked<ElementChangeApi>;
+  let elementChanges$: Subject<ElementChangeEvent>;
 
   const controlId = 'card';
 
@@ -97,7 +103,17 @@ describe('ReadOnlyCardTests', () => {
   const labels = (selector: string): (string | undefined)[] =>
     queryAll(`${selector} dt`).map((term) => term.textContent?.trim());
 
+  const hiddenEvent = (conditionMet: boolean, bindingId = 1): ElementChangeEvent => ({
+    controlId,
+    watchedField: null,
+    conditionMet,
+    change: ElementChange.Hidden,
+    correlationId: 'corr-1',
+    bindingId,
+  });
+
   beforeEach(async () => {
+    elementChanges$ = new Subject<ElementChangeEvent>();
     schemaApi = {
       validateElementOptions: vi.fn(),
       getPropertySchema: vi.fn().mockReturnValue(cardSchema),
@@ -111,8 +127,12 @@ describe('ReadOnlyCardTests', () => {
       getValue: vi.fn(),
     } as unknown as Mocked<ViewDataApi>;
     systemConfigurationApi = {
+      getInstanceId: vi.fn().mockReturnValue('instance-1'),
       getLanguageCode: vi.fn().mockReturnValue('en'),
     } as unknown as Mocked<SystemConfigurationApi>;
+    elementChangeApi = {
+      changes: vi.fn().mockReturnValue(elementChanges$),
+    } as unknown as Mocked<ElementChangeApi>;
 
     await TestBed.configureTestingModule({
       imports: [ReadOnlyCard],
@@ -122,6 +142,7 @@ describe('ReadOnlyCardTests', () => {
         { provide: ControlReadyApi, useValue: controlReadyApi },
         { provide: ViewDataApi, useValue: viewDataApi },
         { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
+        { provide: ElementChangeApi, useValue: elementChangeApi },
       ],
     }).compileComponents();
   });
@@ -346,6 +367,28 @@ describe('ReadOnlyCardTests', () => {
           fields: [cardField('accountId', 'Account ID'), cardField('tags', 'Tags')],
         }),
       ).toThrow(JsonSchemaRendererKitError);
+    });
+  });
+
+  describe('onElementChange', () => {
+    it('should hide the card without destroying it when a hidden change is met', () => {
+      render();
+
+      elementChanges$.next(hiddenEvent(true));
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).hidden).toBe(true);
+      expect(query('.field-card')).not.toBeNull();
+    });
+
+    it('should show the card when the hidden change is cleared', () => {
+      render();
+
+      elementChanges$.next(hiddenEvent(true));
+      elementChanges$.next(hiddenEvent(false));
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
     });
   });
 });

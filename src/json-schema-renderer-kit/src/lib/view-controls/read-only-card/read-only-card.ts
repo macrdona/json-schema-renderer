@@ -110,6 +110,9 @@ type FieldCardFieldView = {
   templateUrl: './read-only-card.html',
   styleUrl: './read-only-card.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '[hidden]': 'isHidden()',
+  },
 })
 export class ReadOnlyCard extends AbstractKitViewControl {
   static readonly controlSelector = 'read-only-card';

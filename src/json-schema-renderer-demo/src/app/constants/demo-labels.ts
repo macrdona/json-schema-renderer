@@ -40,3 +40,16 @@ export const ReadyStateLabel = {
   Loading: 'loading',
   Ready: 'ready',
 } as const;
+
+export const ElementChangesDataMode = {
+  Empty: 'empty',
+  Initial: 'initial',
+} as const;
+
+export type ElementChangesDataMode =
+  (typeof ElementChangesDataMode)[keyof typeof ElementChangesDataMode];
+
+export const ElementChangesDataModeLabel = {
+  Empty: 'Empty data',
+  Initial: 'Initial data',
+} as const;

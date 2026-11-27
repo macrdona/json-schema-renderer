@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   ControlElement,
   ControlReadyApi,
+  ElementChangeApi,
   ElementType,
   JsonSchemaType,
   SchemaApi,
@@ -10,6 +11,7 @@ import {
   TranslatableType,
   ViewDataApi,
 } from '@macrdona/json-schema-renderer-core';
+import { Subject } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
 import { JsonSchemaRendererKitError } from '../../errors';
 import { ReadOnlyTable } from './read-only-table';
@@ -32,6 +34,7 @@ describe('ReadOnlyTableTests', () => {
   let controlReadyApi: Mocked<ControlReadyApi>;
   let viewDataApi: Mocked<ViewDataApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
+  let elementChangeApi: Mocked<ElementChangeApi>;
 
   const controlId = 'table';
 
@@ -102,8 +105,12 @@ describe('ReadOnlyTableTests', () => {
       getValue: vi.fn(),
     } as unknown as Mocked<ViewDataApi>;
     systemConfigurationApi = {
+      getInstanceId: vi.fn().mockReturnValue('instance-1'),
       getLanguageCode: vi.fn().mockReturnValue('en'),
     } as unknown as Mocked<SystemConfigurationApi>;
+    elementChangeApi = {
+      changes: vi.fn().mockReturnValue(new Subject()),
+    } as unknown as Mocked<ElementChangeApi>;
 
     await TestBed.configureTestingModule({
       imports: [ReadOnlyTable],
@@ -113,6 +120,7 @@ describe('ReadOnlyTableTests', () => {
         { provide: ControlReadyApi, useValue: controlReadyApi },
         { provide: ViewDataApi, useValue: viewDataApi },
         { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
+        { provide: ElementChangeApi, useValue: elementChangeApi },
       ],
     }).compileComponents();
   });

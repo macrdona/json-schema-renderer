@@ -1,11 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
-import {
-  AbstractCustomLayout,
-  JsonSchema,
-  JsonSchemaType,
-  UiElementMap,
-} from '@macrdona/json-schema-renderer-core';
+import { JsonSchema, JsonSchemaType, UiElementMap } from '@macrdona/json-schema-renderer-core';
 import { readInteger } from '../../shared';
+import { AbstractKitLayout } from '../abstract';
 
 const DEFAULT_GUTTER = 3;
 
@@ -23,7 +19,7 @@ const DEFAULT_GUTTER = 3;
  * - `gutterClass` (protected): a signal of the gutter class for the `gutter` option
  *
  * Inherited:
- * - every input, property, and method of {@link AbstractCustomLayout}
+ * - every input, property, and method of {@link AbstractKitLayout}
  */
 @Component({
   selector: 'jsr-row-layout',
@@ -31,8 +27,11 @@ const DEFAULT_GUTTER = 3;
   styleUrl: './row-layout.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [UiElementMap],
+  host: {
+    '[hidden]': 'isHidden()',
+  },
 })
-export class RowLayout extends AbstractCustomLayout {
+export class RowLayout extends AbstractKitLayout {
   static readonly layoutSelector = 'row-layout';
 
   readonly optionsSchema: JsonSchema = {

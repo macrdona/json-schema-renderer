@@ -9,18 +9,35 @@ import {
   UiSchema,
 } from '@macrdona/json-schema-renderer-core';
 import { type Mocked, vi } from 'vitest';
+import { ElementChange } from '../../constants';
+import { ElementChangeStateService } from '../../domain/services';
 import { RowLayout } from './row-layout';
+
+const InstanceId = 'instance-1';
 
 describe('RowLayoutTests', () => {
   let fixture: ComponentFixture<RowLayout>;
   let schemaApi: Mocked<SchemaApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
+  let elementChangeStateService: ElementChangeStateService;
 
   const paragraph = (text: string): UiSchema => ({
     elementType: ElementType.Content,
     contentSelector: 'paragraph',
     options: { text },
   });
+
+  const control = (controlId: string): UiSchema => ({
+    elementType: ElementType.Control,
+    controlId,
+    controlSelector: 'text-input',
+  });
+
+  const emitHidden = (elementId: string, bindingId = 1): void => {
+    elementChangeStateService.emit(InstanceId, elementId, [
+      { bindingId, change: ElementChange.Hidden },
+    ]);
+  };
 
   const render = (options?: Record<string, unknown>, elements: UiSchema[] = []): void => {
     const element: LayoutElement = {
@@ -48,6 +65,7 @@ describe('RowLayoutTests', () => {
       validateElementOptions: vi.fn(),
     } as unknown as Mocked<SchemaApi>;
     systemConfigurationApi = {
+      getInstanceId: vi.fn().mockReturnValue(InstanceId),
       getLanguageCode: vi.fn().mockReturnValue('en'),
     } as unknown as Mocked<SystemConfigurationApi>;
 
@@ -63,6 +81,8 @@ describe('RowLayoutTests', () => {
         { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
       ],
     }).compileComponents();
+
+    elementChangeStateService = TestBed.inject(ElementChangeStateService);
   });
 
   it('should render a bootstrap row with the default gutter', () => {
@@ -111,5 +131,28 @@ describe('RowLayoutTests', () => {
 
     expect(queryAll('.jsr-row-layout > .col-12.col-md').length).toBe(3);
     expect(queryAll('.col-12.col-md > ui-element-map').length).toBe(3);
+  });
+
+  it('should hide a child column when that control is hidden', () => {
+    render({}, [control('name'), control('email')]);
+
+    emitHidden('name');
+    fixture.detectChanges();
+
+    const columns = queryAll('.jsr-row-layout > .col-12.col-md');
+    expect((columns[0] as HTMLElement).hidden).toBe(true);
+    expect((columns[1] as HTMLElement).hidden).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
+  });
+
+  it('should hide the layout when every near child control is hidden', () => {
+    render({}, [control('name'), control('email')]);
+
+    emitHidden('name');
+    emitHidden('email', 2);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).hidden).toBe(true);
+    expect(queryAll('.col-12.col-md').length).toBe(2);
   });
 });
