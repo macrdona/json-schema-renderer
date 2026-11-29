@@ -50,7 +50,8 @@ export class LandingPage {
     },
     {
       title: DemoNavLabel.Performance,
-      description: 'A long nested form used to measure render time and memory for complex layouts.',
+      description:
+        'Two long forms that exercise every kit form control and validator, used to measure render time and memory.',
       path: DemoRoutePath.Performance,
     },
   ] as const;

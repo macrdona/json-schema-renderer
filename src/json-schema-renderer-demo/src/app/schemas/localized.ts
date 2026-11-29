@@ -93,9 +93,10 @@ const SpanishByEnglish: Readonly<Record<string, string>> = {
   'Kit validators': 'Validadores del kit',
   'Last name': 'Apellido',
   'Line items': 'Elementos',
-  'Long form': 'Formulario largo',
-  'A long nested form used to measure render time and memory for complex layouts.':
-    'Un formulario anidado largo usado para medir el tiempo de renderizado y la memoria.',
+  'Performance form 1': 'Formulario de rendimiento 1',
+  'Performance form 2': 'Formulario de rendimiento 2',
+  'A long nested form that exercises every kit form control and validator, used to measure render time and memory.':
+    'Un formulario anidado largo que ejercita cada control de formulario y validador del kit, usado para medir el tiempo de renderizado y la memoria.',
   'Loaded from enum and enumNames.': 'Cargado desde enum y enumNames.',
   'Loaded once from an async data source.': 'Cargado una vez desde una fuente de datos asíncrona.',
   Locality: 'Localidad',
