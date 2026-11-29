@@ -1,7 +1,8 @@
 <section aria-labelledby="performance-heading">
   <h1 id="performance-heading" class="h3 mb-2">{{ DemoPageTitle.Performance }}</h1>
   <p class="text-body-secondary mb-3">
-    A long nested form used to measure render time and memory. Switch between empty and filled data.
+    Two forms that exercise every kit form control and validator. Switch between empty and filled
+    data to measure render time and memory.
   </p>
 
   <app-demo-toolbar
@@ -18,11 +19,15 @@
   </p>
 
   @if (showHost()) {
-    <json-schema-form
-      [formDefinition]="formDefinition"
-      [systemConfiguration]="systemConfiguration()"
-      [formData]="formData()"
-      (formReady)="onFormReady()"
-    />
+    @for (form of forms(); track form.id) {
+      <div class="mb-5" [attr.data-testid]="form.testId">
+        <json-schema-form
+          [formDefinition]="form.definition"
+          [systemConfiguration]="systemConfiguration()"
+          [formData]="form.data"
+          (formReady)="onFormReady()"
+        />
+      </div>
+    }
   }
 </section>

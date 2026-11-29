@@ -65,7 +65,7 @@ export type {
   ValidationPlan as ValidationPlanValue,
   ValidationTopic as ValidationTopicValue,
 } from './form-validation';
-export { emptyLongFormData, filledLongFormData, longFormDefinition } from './long-form';
+export { longFormInstances, registerLongFormDataSources } from './long-form';
 export {
   emptyViewControlsData,
   filledViewControlsData,
