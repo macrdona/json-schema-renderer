@@ -42,4 +42,5 @@ export const DemoNavLabel = {
   ControlActions: 'Control actions',
   DataSources: 'Data sources',
   FormValidation: 'Submission',
+  Performance: 'Performance',
 } as const;

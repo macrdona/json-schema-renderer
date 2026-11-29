@@ -7,7 +7,7 @@ import {
   JsonSchemaType,
   TriggerEvent,
 } from '@macrdona/json-schema-renderer-core';
-import { DataSourceApi, ElementChange } from '@macrdona/json-schema-renderer-kit';
+import { DataSourceApi } from '@macrdona/json-schema-renderer-kit';
 import { localized } from './localized';
 import { registerAsyncSources, translationKeyOptions } from './register-data-sources';
 
@@ -133,21 +133,6 @@ export const controlActionsFormDefinition: FormDefinition = {
       {
         controlId: 'hoursPerWeek',
         bindings: [
-          {
-            type: BindingType.ElementChange,
-            change: ElementChange.Disabled,
-            rule: {
-              trigger: {
-                event: TriggerEvent.Always,
-                watchFields: ['employmentType'],
-              },
-              condition: {
-                propertyId: 'employmentType',
-                operator: ConditionOperator.Ne,
-                value: EmploymentType.PartTime,
-              },
-            },
-          },
           {
             type: BindingType.ControlAction,
             action: ControlAction.DisableControl,

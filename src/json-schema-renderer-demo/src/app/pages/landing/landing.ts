@@ -48,5 +48,10 @@ export class LandingPage {
         'Empty, invalid, and valid data; kit validators; and external validation errors.',
       path: DemoRoutePath.FormValidation,
     },
+    {
+      title: DemoNavLabel.Performance,
+      description: 'A long nested form used to measure render time and memory for complex layouts.',
+      path: DemoRoutePath.Performance,
+    },
   ] as const;
 }

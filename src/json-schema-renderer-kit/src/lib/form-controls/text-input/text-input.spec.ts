@@ -9,6 +9,7 @@ import {
   ElementRegistryKind,
   ElementType,
   FormControlEventType,
+  FormControlStatuses,
   FormDataApi,
   JsonSchemaType,
   LoggerApi,
@@ -466,6 +467,40 @@ describe('TextInputTests', () => {
 
       expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
       expect(formDataApi.disable).not.toHaveBeenCalled();
+    });
+
+    it('should disable the native input when the form API disables the control', () => {
+      render();
+
+      formDataApi.disable(controlId);
+      events$.next({
+        type: FormControlEventType.StatusChange,
+        status: FormControlStatuses.Disabled,
+      });
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
+      expect(query<HTMLInputElement>('input')?.disabled).toBe(true);
+    });
+
+    it('should enable the native input when the form API enables the control', () => {
+      render();
+
+      formDataApi.disable(controlId);
+      events$.next({
+        type: FormControlEventType.StatusChange,
+        status: FormControlStatuses.Disabled,
+      });
+      fixture.detectChanges();
+
+      formDataApi.enable(controlId);
+      events$.next({
+        type: FormControlEventType.StatusChange,
+        status: FormControlStatuses.Valid,
+      });
+      fixture.detectChanges();
+
+      expect(query<HTMLInputElement>('input')?.disabled).toBe(false);
     });
 
     it('should disable the control without hiding it when a disabled change is met', () => {

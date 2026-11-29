@@ -32,6 +32,7 @@ export class App {
     { label: DemoNavLabel.ControlActions, path: DemoRoutePath.ControlActions },
     { label: DemoNavLabel.DataSources, path: DemoRoutePath.DataSources },
     { label: DemoNavLabel.FormValidation, path: DemoRoutePath.FormValidation },
+    { label: DemoNavLabel.Performance, path: DemoRoutePath.Performance },
   ] as const;
 
   protected setTheme(theme: ThemeValue): void {

@@ -42,7 +42,7 @@ const HiddenControlSubmitWarning = (controlId: string): string =>
  * - `label` (protected): a signal of the `label` option, defaulting to the control identifier
  * - `helpText` (protected): a signal of the `helpText` option, or undefined when not provided
  * - `isHidden` (protected): a signal of whether the control has an active hidden element change
- * - `isDisabled` (protected): a signal of whether the control has an active disabled or hidden element change
+ * - `isDisabled` (protected): a signal of whether the control is disabled by a disabled or hidden element change, or by the form API
  *
  * Methods:
  * - `validateSchemaTypeCompatibility(controlId)` (protected): checks the property schema against `compatibleSchemaTypes`
@@ -73,11 +73,15 @@ export abstract class AbstractKitFormControl extends AbstractCustomFormControl {
   protected readonly isHidden = computed(() =>
     this.elementChangeStateService.has(this.elementChangeEntries(), ElementChange.Hidden),
   );
-  protected readonly isDisabled = computed(
+  readonly #hasDisableElementChange = computed(
     () =>
       this.elementChangeStateService.has(this.elementChangeEntries(), ElementChange.Disabled) ||
       this.elementChangeStateService.has(this.elementChangeEntries(), ElementChange.Hidden),
   );
+  protected readonly isDisabled = computed(() => {
+    this.controlSynced();
+    return this.#hasDisableElementChange() || this.formDataApi.isDisabled(this.controlId());
+  });
 
   constructor() {
     super();
@@ -88,7 +92,7 @@ export abstract class AbstractKitFormControl extends AbstractCustomFormControl {
 
     effect(() => {
       const controlId = this.controlId();
-      const disabled = this.isDisabled();
+      const disabled = this.#hasDisableElementChange();
       if (disabled) {
         if (!this.formDataApi.isDisabled(controlId)) {
           this.formDataApi.disable(controlId);
