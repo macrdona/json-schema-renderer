@@ -1,0 +1,69 @@
+<div class="demo-toolbar d-flex flex-wrap gap-3 mb-3">
+  <div class="btn-group" role="group" aria-label="Form data">
+    @for (mode of dataModes(); track mode.value) {
+      <button
+        type="button"
+        class="btn btn-sm"
+        [class.btn-primary]="dataMode() === mode.value"
+        [class.btn-outline-secondary]="dataMode() !== mode.value"
+        [attr.aria-pressed]="dataMode() === mode.value"
+        [attr.data-testid]="dataTestId(mode.value)"
+        (click)="dataModeChange.emit(mode.value)"
+      >
+        {{ mode.label }}
+      </button>
+    }
+  </div>
+
+  <div class="btn-group" role="group" aria-label="Language">
+    <button
+      type="button"
+      class="btn btn-sm"
+      [class.btn-primary]="languageCode() === LanguageCode.English"
+      [class.btn-outline-secondary]="languageCode() !== LanguageCode.English"
+      [attr.aria-pressed]="languageCode() === LanguageCode.English"
+      [attr.data-testid]="languageTestId(LanguageCode.English)"
+      (click)="languageChange.emit(LanguageCode.English)"
+    >
+      {{ LanguageLabel.English }}
+    </button>
+    <button
+      type="button"
+      class="btn btn-sm"
+      [class.btn-primary]="languageCode() === LanguageCode.Spanish"
+      [class.btn-outline-secondary]="languageCode() !== LanguageCode.Spanish"
+      [attr.aria-pressed]="languageCode() === LanguageCode.Spanish"
+      [attr.data-testid]="languageTestId(LanguageCode.Spanish)"
+      (click)="languageChange.emit(LanguageCode.Spanish)"
+    >
+      {{ LanguageLabel.Spanish }}
+    </button>
+  </div>
+
+  @if (renderMode(); as mode) {
+    <div class="btn-group" role="group" aria-label="Render mode">
+      <button
+        type="button"
+        class="btn btn-sm"
+        [class.btn-primary]="mode === DemoRenderMode.Form"
+        [class.btn-outline-secondary]="mode !== DemoRenderMode.Form"
+        [attr.aria-pressed]="mode === DemoRenderMode.Form"
+        [attr.data-testid]="renderTestId(DemoRenderMode.Form)"
+        (click)="renderModeChange.emit(DemoRenderMode.Form)"
+      >
+        {{ DemoRenderModeLabel.Form }}
+      </button>
+      <button
+        type="button"
+        class="btn btn-sm"
+        [class.btn-primary]="mode === DemoRenderMode.View"
+        [class.btn-outline-secondary]="mode !== DemoRenderMode.View"
+        [attr.aria-pressed]="mode === DemoRenderMode.View"
+        [attr.data-testid]="renderTestId(DemoRenderMode.View)"
+        (click)="renderModeChange.emit(DemoRenderMode.View)"
+      >
+        {{ DemoRenderModeLabel.View }}
+      </button>
+    </div>
+  }
+</div>

@@ -7,76 +7,39 @@ test.describe('Demo landing', () => {
     await expect(page.getByRole('heading', { name: 'Demo showcase' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Demo pages' })).toBeVisible();
 
-    await page.getByRole('link', { name: 'View / Form toggle' }).first().click();
-    await expect(page).toHaveURL(/\/view-form-toggle$/);
-    await expect(page.getByRole('heading', { name: 'View and form toggle' })).toBeVisible();
+    await page.getByRole('link', { name: 'Form controls' }).first().click();
+    await expect(page).toHaveURL(/\/form-controls$/);
+    await expect(page.getByRole('heading', { name: 'Form controls', level: 1 })).toBeVisible();
 
-    await page.getByRole('link', { name: 'Empty form' }).first().click();
-    await expect(page).toHaveURL(/\/empty-form$/);
-    await expect(page.getByRole('heading', { name: 'Empty form' })).toBeVisible();
-
-    await page.getByRole('link', { name: 'Partial form' }).first().click();
-    await expect(page).toHaveURL(/\/partial-form$/);
-    await expect(page.getByRole('heading', { name: 'Partial form' })).toBeVisible();
-
-    await page.getByRole('link', { name: 'Control actions' }).first().click();
-    await expect(page).toHaveURL(/\/control-actions$/);
-    await expect(page.getByRole('heading', { name: 'Control actions', level: 1 })).toBeVisible();
+    await page.getByRole('link', { name: 'View controls' }).first().click();
+    await expect(page).toHaveURL(/\/view-controls$/);
+    await expect(page.getByRole('heading', { name: 'View controls', level: 1 })).toBeVisible();
 
     await page.getByRole('link', { name: 'Element changes' }).first().click();
     await expect(page).toHaveURL(/\/element-changes$/);
     await expect(page.getByRole('heading', { name: 'Element changes', level: 1 })).toBeVisible();
 
+    await page.getByRole('link', { name: 'Control actions' }).first().click();
+    await expect(page).toHaveURL(/\/control-actions$/);
+    await expect(page.getByRole('heading', { name: 'Control actions', level: 1 })).toBeVisible();
+
     await page.getByRole('link', { name: 'Data sources' }).first().click();
     await expect(page).toHaveURL(/\/data-sources$/);
     await expect(page.getByRole('heading', { name: 'Data sources', level: 1 })).toBeVisible();
 
-    await page.getByRole('link', { name: 'Form validation' }).first().click();
+    await page.getByRole('link', { name: 'Submission' }).first().click();
     await expect(page).toHaveURL(/\/form-validation$/);
-    await expect(page.getByRole('heading', { name: 'Form validation', level: 1 })).toBeVisible();
-
-    await page.getByRole('link', { name: 'Translations' }).first().click();
-    await expect(page).toHaveURL(/\/translations$/);
-    await expect(page.getByRole('heading', { name: 'Translations', level: 1 })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Form submission and validation', level: 1 }),
+    ).toBeVisible();
   });
 });
 
-test.describe('View and form toggle', () => {
-  test('should switch each of the three sections between view and form', async ({ page }) => {
-    await page.goto('/view-form-toggle');
+test.describe('Form controls', () => {
+  test('should render every form control, content, and nested layout', async ({ page }) => {
+    await page.goto('/form-controls');
 
-    await expect(page.getByTestId('mode-profile')).toHaveText(/Mode: view/);
-    await expect(page.getByTestId('mode-preferences')).toHaveText(/Mode: view/);
-    await expect(page.getByTestId('mode-line-items')).toHaveText(/Mode: view/);
-    await expect(page.getByTestId('ready-profile')).toHaveText(/State: ready/);
-
-    await page.getByTestId('toggle-profile').click();
-    await expect(page.getByTestId('mode-profile')).toHaveText(/Mode: form/);
-    await expect(page.getByLabel('First name')).toBeVisible();
-    await expect(page.getByLabel('Email address')).toBeVisible();
-    await expect(page.getByTestId('ready-profile')).toHaveText(/State: ready/);
-
-    await page.getByTestId('toggle-profile').click();
-    await expect(page.getByTestId('mode-profile')).toHaveText(/Mode: view/);
-    await expect(page.getByLabel('First name')).toHaveCount(0);
-
-    await page.getByTestId('toggle-preferences').click();
-    await expect(page.getByTestId('mode-preferences')).toHaveText(/Mode: form/);
-    await expect(page.getByText('Preferred channel')).toBeVisible();
-    await expect(page.getByLabel('Send a weekly digest')).toBeVisible();
-
-    await page.getByTestId('toggle-line-items').click();
-    await expect(page.getByTestId('mode-line-items')).toHaveText(/Mode: form/);
-    await expect(page.getByLabel('Ship to country')).toBeVisible();
-    await expect(page.getByRole('button', { name: /add row/i })).toBeVisible();
-  });
-});
-
-test.describe('Empty form', () => {
-  test('should render every edit control with empty values', async ({ page }) => {
-    await page.goto('/empty-form');
-
-    await expect(page.getByTestId('empty-form-ready')).toHaveText(/Form state: ready/);
+    await expect(page.getByTestId('form-controls-ready')).toHaveText(/Form state: ready/);
     await expect(page.getByRole('heading', { name: 'Account intake' })).toBeVisible();
     await expect(
       page.getByText('A nested layout that exercises every kit edit control.'),
@@ -102,10 +65,13 @@ test.describe('Empty form', () => {
     await expect(page.getByRole('table')).toBeVisible();
     await expect(page.getByRole('button', { name: /add row/i })).toBeVisible();
     await expect(page.locator('table.table-edit tbody:not(.table-add) tr')).toHaveCount(0);
+    await expect(
+      page.getByRole('listitem').filter({ hasText: 'Review your details' }),
+    ).toBeVisible();
   });
 
   test('should keep row-layout children inside responsive columns', async ({ page }) => {
-    await page.goto('/empty-form');
+    await page.goto('/form-controls');
 
     const firstName = page.getByLabel('First name');
     const lastName = page.getByLabel('Last name');
@@ -121,39 +87,56 @@ test.describe('Empty form', () => {
     await expect(lastNameColumn).toHaveClass(/col-12/);
     await expect(lastNameColumn).toHaveClass(/col-md/);
   });
-});
 
-test.describe('Partial form', () => {
-  test('should render filled and empty fields from partial data', async ({ page }) => {
-    await page.goto('/partial-form');
+  test('should fill the form from filled data and switch translations', async ({ page }) => {
+    await page.goto('/form-controls');
+    await expect(page.getByTestId('form-controls-ready')).toHaveText(/Form state: ready/);
 
-    await expect(page.getByTestId('partial-form-ready')).toHaveText(/Form state: ready/);
+    await page.getByTestId('form-controls-filled').click();
+    await expect(page.getByTestId('form-controls-ready')).toHaveText(/Form state: ready/);
 
     await expect(page.getByLabel('First name')).toHaveValue('Ada');
     await expect(page.getByLabel('Last name')).toHaveValue('Lovelace');
     await expect(page.getByLabel('Email address')).toHaveValue('ada@example.com');
     await expect(page.getByLabel('Organization')).toHaveValue('Analytical Engines');
-    await expect(page.getByLabel('Job title')).toHaveValue('');
-
-    await expect(page.getByRole('radio', { name: 'Growth' })).toBeChecked();
-    await expect(
-      page.getByRole('checkbox', { name: 'Product updates', exact: true }),
-    ).toBeChecked();
-    await expect(page.getByRole('checkbox', { name: 'Security', exact: true })).toBeChecked();
-    await expect(page.getByRole('checkbox', { name: 'Billing', exact: true })).not.toBeChecked();
-    await expect(page.getByRole('checkbox', { name: 'Email me product updates' })).toBeChecked();
-
-    await expect(page.getByLabel('Country')).toContainText('United Kingdom');
-    await expect(page.locator('table.table-edit tbody:not(.table-add) tr')).toHaveCount(2);
-    await expect(page.locator('#items-item-0')).toHaveValue('Difference engine');
-    await expect(page.locator('#items-quantity-0')).toHaveValue('1');
-  });
-
-  test('should accept input in rendered text controls', async ({ page }) => {
-    await page.goto('/partial-form');
-
-    await page.getByLabel('Job title').fill('Mathematician');
     await expect(page.getByLabel('Job title')).toHaveValue('Mathematician');
+    await expect(page.getByRole('radio', { name: 'Growth' })).toBeChecked();
+    await expect(page.getByLabel('Country')).toContainText('United Kingdom');
+
+    await page.getByTestId('form-controls-language-es').click();
+    await expect(page.getByTestId('form-controls-ready')).toHaveText(/Form state: ready/);
+    await expect(page.getByRole('heading', { name: 'Alta de cuenta' })).toBeVisible();
+    await expect(page.getByLabel('Nombre')).toHaveValue('Ada');
+    await expect(page.getByLabel('Apellido')).toHaveValue('Lovelace');
+    await expect(page.getByRole('button', { name: 'Agregar fila' })).toBeVisible();
+  });
+});
+
+test.describe('View controls', () => {
+  test('should render every view control, content, and nested layout', async ({ page }) => {
+    await page.goto('/view-controls');
+
+    await expect(page.getByTestId('view-controls-ready')).toHaveText(/View state: ready/);
+    await expect(page.getByRole('heading', { name: 'Account overview' })).toBeVisible();
+    await expect(page.getByText('Profile', { exact: true })).toBeVisible();
+    await expect(page.getByText('Preferences', { exact: true })).toBeVisible();
+    await expect(page.getByRole('table')).toBeVisible();
+    await expect(page.getByText('Not provided').first()).toBeVisible();
+
+    await page.getByTestId('view-controls-filled').click();
+    await expect(page.getByTestId('view-controls-ready')).toHaveText(/View state: ready/);
+    await expect(page.getByText('ACC-20418')).toBeVisible();
+    await expect(page.getByText('Ada Lovelace')).toBeVisible();
+    await expect(page.getByText('Difference engine')).toBeVisible();
+    await expect(
+      page.getByRole('listitem').filter({ hasText: 'Review your details' }),
+    ).toBeVisible();
+
+    await page.getByTestId('view-controls-language-es').click();
+    await expect(page.getByTestId('view-controls-ready')).toHaveText(/View state: ready/);
+    await expect(page.getByRole('heading', { name: 'Resumen de la cuenta' })).toBeVisible();
+    await expect(page.getByText('Perfil', { exact: true })).toBeVisible();
+    await expect(page.getByText('Preferencias', { exact: true })).toBeVisible();
   });
 });
 
@@ -190,13 +173,13 @@ test.describe('Control actions', () => {
 });
 
 test.describe('Element changes', () => {
-  test('should hide nested layouts on empty data and load dependent choices from initial data', async ({
+  test('should hide nested layouts on empty data and load dependent choices from filled data', async ({
     page,
   }) => {
     await page.goto('/element-changes');
 
-    const nickname = page.getByRole('textbox', { name: 'Nickname', exact: true });
-    const street = page.getByRole('textbox', { name: 'Street address', exact: true });
+    const nickname = page.locator('#nickname');
+    const street = page.locator('#street');
     const country = page.getByRole('combobox', { name: 'Country', exact: true });
     const region = page.getByRole('combobox', { name: 'Region', exact: true });
     const locality = page.getByRole('combobox', { name: 'Locality', exact: true });
@@ -207,17 +190,19 @@ test.describe('Element changes', () => {
     await expect(page.getByTestId('element-changes-ready')).toHaveText(/Form state: ready/);
     await expect(page.getByTestId('element-changes-empty')).toHaveAttribute('aria-pressed', 'true');
     await expect(nickname).toBeHidden();
+    await expect(nickname).toBeDisabled();
     await expect(nicknameHeading).toBeHidden();
     await expect(street).toBeHidden();
+    await expect(street).toBeDisabled();
     await expect(shippingHeading).toBeHidden();
     await expect(country).toHaveValue('');
     await expect(region).toBeHidden();
     await expect(locality).toBeHidden();
     await expect(locationHeading).toBeHidden();
 
-    await page.getByTestId('element-changes-initial').click();
+    await page.getByTestId('element-changes-filled').click();
     await expect(page.getByTestId('element-changes-ready')).toHaveText(/Form state: ready/);
-    await expect(page.getByTestId('element-changes-initial')).toHaveAttribute(
+    await expect(page.getByTestId('element-changes-filled')).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -230,6 +215,7 @@ test.describe('Element changes', () => {
     await expect(locality).toContainText('San Diego');
     await expect(locationHeading).toBeVisible();
     await expect(street).toBeVisible();
+    await expect(street).toBeEnabled();
     await expect(shippingHeading).toBeVisible();
     await expect(nickname).toBeHidden();
     await expect(nicknameHeading).toBeHidden();
@@ -247,11 +233,11 @@ test.describe('Element changes', () => {
   }) => {
     await page.goto('/element-changes');
 
-    const nickname = page.getByRole('textbox', { name: 'Nickname', exact: true });
-    const street = page.getByRole('textbox', { name: 'Street address', exact: true });
-    const shippingCity = page.getByRole('textbox', { name: 'Shipping city', exact: true });
-    const postalCode = page.getByRole('textbox', { name: 'Postal code', exact: true });
-    const deliveryNotes = page.getByRole('textbox', { name: 'Delivery notes', exact: true });
+    const nickname = page.locator('#nickname');
+    const street = page.locator('#street');
+    const shippingCity = page.locator('#shippingCity');
+    const postalCode = page.locator('#postalCode');
+    const deliveryNotes = page.locator('#deliveryNotes');
     const country = page.getByRole('combobox', { name: 'Country', exact: true });
     const region = page.getByRole('combobox', { name: 'Region', exact: true });
     const locality = page.getByRole('combobox', { name: 'Locality', exact: true });
@@ -261,18 +247,20 @@ test.describe('Element changes', () => {
     const shippingHeading = page.getByRole('heading', { name: 'Shipping address' });
     const locationHeading = page.getByRole('heading', { name: 'Region and locality' });
 
-    await page.getByTestId('element-changes-initial').click();
+    await page.getByTestId('element-changes-filled').click();
     await expect(page.getByTestId('element-changes-ready')).toHaveText(/Form state: ready/);
     await expect(nickname).toBeHidden();
     await expect(nicknameHeading).toBeHidden();
 
     await page.getByRole('checkbox', { name: 'I have a nickname' }).check();
     await expect(nickname).toBeVisible();
+    await expect(nickname).toBeEnabled();
     await expect(nicknameHeading).toBeVisible();
 
     await nickname.fill('Ada');
     await page.getByRole('checkbox', { name: 'I have a nickname' }).uncheck();
     await expect(nickname).toBeHidden();
+    await expect(nickname).toBeDisabled();
     await page.getByRole('checkbox', { name: 'I have a nickname' }).check();
     await expect(nickname).toBeVisible();
     await expect(nickname).toHaveValue('Ada');
@@ -361,7 +349,7 @@ test.describe('Element changes', () => {
     await expect(accountNumber).toBeVisible();
     await expect(accountNumber).toHaveValue('ACC-42');
 
-    await page.getByTestId('element-changes-initial').click();
+    await page.getByTestId('element-changes-filled').click();
     await expect(page.getByTestId('element-changes-ready')).toHaveText(/Form state: ready/);
     await expect(accountNumber).toBeVisible();
     await expect(accountNumber).toBeEnabled();
@@ -373,6 +361,24 @@ test.describe('Element changes', () => {
     await lockAccountNumber.uncheck();
     await expect(accountNumber).toBeEnabled();
     await expect(accountNumber).toHaveValue('ACC-1001');
+  });
+
+  test('should hide view cards from element changes on empty and filled data', async ({ page }) => {
+    await page.goto('/element-changes');
+
+    await page.getByTestId('element-changes-view').click();
+    await expect(page.getByTestId('element-changes-ready')).toHaveText(/View state: ready/);
+    await expect(page.getByText('Nickname details')).toBeHidden();
+    await expect(page.getByText('Shipping address')).toBeHidden();
+    await expect(page.getByText('Account number details')).toBeVisible();
+
+    await page.getByTestId('element-changes-filled').click();
+    await expect(page.getByTestId('element-changes-ready')).toHaveText(/View state: ready/);
+    await expect(page.getByText('Nickname details')).toBeHidden();
+    await expect(page.getByText('Shipping address')).toBeVisible();
+    await expect(page.getByText('1 Market Street')).toBeVisible();
+    await expect(page.getByText('ACC-1001')).toBeVisible();
+    await expect(page.getByText('United States')).toBeVisible();
   });
 });
 
@@ -386,6 +392,7 @@ test.describe('Data sources', () => {
     const region = page.getByRole('combobox', { name: 'Region', exact: true });
 
     await expect(page.getByTestId('data-sources-ready')).toHaveText(/Form state: ready/);
+    await expect(page.getByTestId('data-sources-filled')).toHaveAttribute('aria-pressed', 'true');
     await expect(department).toHaveValue('Engineering');
     await expect(department).toContainText('Sales');
     await expect(department).toContainText('Support');
@@ -409,6 +416,11 @@ test.describe('Data sources', () => {
     await expect(region).not.toContainText('California');
 
     await country.selectOption('');
+    await expect(region).toBeHidden();
+
+    await page.getByTestId('data-sources-empty').click();
+    await expect(page.getByTestId('data-sources-ready')).toHaveText(/Form state: ready/);
+    await expect(department).toHaveValue('');
     await expect(region).toBeHidden();
   });
 });

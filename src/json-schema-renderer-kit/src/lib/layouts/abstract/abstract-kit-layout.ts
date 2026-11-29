@@ -25,15 +25,13 @@ import { ElementChangeStateService } from '../../domain/services';
 export abstract class AbstractKitLayout extends AbstractCustomLayout {
   protected readonly destroyRef = inject(DestroyRef);
   protected readonly elementChangeStateService = inject(ElementChangeStateService);
-  private readonly instanceId = this.systemConfigurationApi.getInstanceId();
-  private readonly childEntries = signal<ReadonlyMap<string, readonly ElementChangeStateEntry[]>>(
+  readonly #instanceId = this.systemConfigurationApi.getInstanceId();
+  readonly #childEntries = signal<ReadonlyMap<string, readonly ElementChangeStateEntry[]>>(
     new Map(),
   );
-  private readonly childElementIds = computed(() =>
-    descendantControlIds(this.uiElement().elements),
-  );
+  readonly #childElementIds = computed(() => descendantControlIds(this.uiElement().elements));
 
-  protected readonly isHidden = computed(() => this.areAllNearChildrenHidden());
+  protected readonly isHidden = computed(() => this.#areAllNearChildrenHidden());
 
   constructor() {
     super();
@@ -43,12 +41,12 @@ export abstract class AbstractKitLayout extends AbstractCustomLayout {
       .pipe(
         filter(
           (state) =>
-            state.instanceId === this.instanceId && this.childElementIds().has(state.elementId),
+            state.instanceId === this.#instanceId && this.#childElementIds().has(state.elementId),
         ),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((state) => {
-        this.childEntries.update((current) => {
+        this.#childEntries.update((current) => {
           const next = new Map(current);
           next.set(state.elementId, state.entries);
           return next;
@@ -69,7 +67,7 @@ export abstract class AbstractKitLayout extends AbstractCustomLayout {
       return false;
     }
 
-    return this.isElementHidden(element);
+    return this.#isElementHidden(element);
   }
 
   /**
@@ -80,33 +78,33 @@ export abstract class AbstractKitLayout extends AbstractCustomLayout {
    * @returns whether every hideable near child is hidden
    * @see isChildHidden
    */
-  private areAllNearChildrenHidden(): boolean {
-    this.childEntries();
-    return this.areHideableChildrenHidden(this.uiElement().elements);
+  #areAllNearChildrenHidden(): boolean {
+    this.#childEntries();
+    return this.#areHideableChildrenHidden(this.uiElement().elements);
   }
 
-  private isElementHidden(element: UiSchema): boolean {
+  #isElementHidden(element: UiSchema): boolean {
     if (element.elementType === ElementType.Content) {
       return false;
     }
 
     if (element.elementType === ElementType.Control) {
       return this.elementChangeStateService.has(
-        this.childEntries().get(element.controlId) ?? [],
+        this.#childEntries().get(element.controlId) ?? [],
         ElementChange.Hidden,
       );
     }
 
-    return this.areHideableChildrenHidden(element.elements);
+    return this.#areHideableChildrenHidden(element.elements);
   }
 
-  private areHideableChildrenHidden(elements: readonly UiSchema[]): boolean {
+  #areHideableChildrenHidden(elements: readonly UiSchema[]): boolean {
     const hideable = elements.filter((element) => element.elementType !== ElementType.Content);
     if (hideable.length === 0) {
       return false;
     }
 
-    return hideable.every((element) => this.isElementHidden(element));
+    return hideable.every((element) => this.#isElementHidden(element));
   }
 }
 

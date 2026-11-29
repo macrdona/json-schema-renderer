@@ -26,14 +26,12 @@ export class App {
 
   protected readonly navItems = [
     { label: DemoNavLabel.Landing, path: DemoRoutePath.Landing },
-    { label: DemoNavLabel.ViewFormToggle, path: DemoRoutePath.ViewFormToggle },
-    { label: DemoNavLabel.EmptyForm, path: DemoRoutePath.EmptyForm },
-    { label: DemoNavLabel.PartialForm, path: DemoRoutePath.PartialForm },
-    { label: DemoNavLabel.ControlActions, path: DemoRoutePath.ControlActions },
+    { label: DemoNavLabel.FormControls, path: DemoRoutePath.FormControls },
+    { label: DemoNavLabel.ViewControls, path: DemoRoutePath.ViewControls },
     { label: DemoNavLabel.ElementChanges, path: DemoRoutePath.ElementChanges },
+    { label: DemoNavLabel.ControlActions, path: DemoRoutePath.ControlActions },
     { label: DemoNavLabel.DataSources, path: DemoRoutePath.DataSources },
     { label: DemoNavLabel.FormValidation, path: DemoRoutePath.FormValidation },
-    { label: DemoNavLabel.Translations, path: DemoRoutePath.Translations },
   ] as const;
 
   protected setTheme(theme: ThemeValue): void {

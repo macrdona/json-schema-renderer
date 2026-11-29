@@ -73,7 +73,7 @@ export abstract class AbstractKitChoiceFormControl extends AbstractKitSimpleForm
         return;
       }
 
-      const subscription = this.subscribeToAsyncSource();
+      const subscription = this.#subscribeToAsyncSource();
       onCleanup(() => subscription?.unsubscribe());
     });
   }
@@ -90,7 +90,7 @@ export abstract class AbstractKitChoiceFormControl extends AbstractKitSimpleForm
   protected setChoicesFromDataSource(options: DataSourceOptions): void {
     const choices = toKitChoices(options);
     this.choices.set(choices);
-    if (!this.isCurrentValueAllowed(choices)) {
+    if (!this.#isCurrentValueAllowed(choices)) {
       this.formDataApi.clearValue(this.controlId());
     }
   }
@@ -108,7 +108,7 @@ export abstract class AbstractKitChoiceFormControl extends AbstractKitSimpleForm
    */
   protected loadChoicesFromSchemaEnum(): readonly KitChoice[] {
     const controlId = this.controlId();
-    const schema = this.enumSourceSchema(controlId);
+    const schema = this.#enumSourceSchema(controlId);
     const enumValues = schema.enum;
     const enumNames = schema.enumNames;
     if (
@@ -126,7 +126,7 @@ export abstract class AbstractKitChoiceFormControl extends AbstractKitSimpleForm
     }));
   }
 
-  private isCurrentValueAllowed(choices: readonly KitChoice[]): boolean {
+  #isCurrentValueAllowed(choices: readonly KitChoice[]): boolean {
     const value = this.formDataApi.getValue(this.controlId());
     const allowed = new Set(choices.map((choice) => choice.value));
     if (value === null || value === undefined || value === '') {
@@ -144,7 +144,7 @@ export abstract class AbstractKitChoiceFormControl extends AbstractKitSimpleForm
     return false;
   }
 
-  private enumSourceSchema(controlId: string): JsonSchema {
+  #enumSourceSchema(controlId: string): JsonSchema {
     const schema = this.schemaApi.getPropertySchema(controlId);
     if (primaryType(schema) === JsonSchemaType.Array) {
       return getItemsSchema(schema) ?? schema;
@@ -153,7 +153,7 @@ export abstract class AbstractKitChoiceFormControl extends AbstractKitSimpleForm
     return schema;
   }
 
-  private subscribeToAsyncSource(): Subscription | undefined {
+  #subscribeToAsyncSource(): Subscription | undefined {
     const source = this.dataSourceApi.getAsync(this.controlId());
     if (source === undefined) {
       this.choices.set(EMPTY_CHOICES);

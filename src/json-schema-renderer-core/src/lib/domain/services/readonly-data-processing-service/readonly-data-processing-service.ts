@@ -19,9 +19,9 @@ const InvalidPropertyIdMessage = (propertyId: string): string =>
  * Implementations decide how property parse errors are handled (e.g. rethrow or log) through {@link handleParseError}.
  */
 export abstract class ReadonlyDataProcessingService {
-  private readonly schemaUtils = inject(SchemaUtils);
+  readonly #schemaUtils = inject(SchemaUtils);
 
-  private values: Record<string, unknown> = {};
+  #values: Record<string, unknown> = {};
 
   /**
    * Handles an error thrown while parsing a property. Properties that fail to parse are omitted from the parsed values.
@@ -40,10 +40,10 @@ export abstract class ReadonlyDataProcessingService {
    * @throws {InvalidPropertyIdError} when the property identifier is not a valid property identifier
    */
   getValue(propertyId: string): unknown {
-    if (!this.schemaUtils.isValidPropertyId(propertyId)) {
+    if (!this.#schemaUtils.isValidPropertyId(propertyId)) {
       throw new InvalidPropertyIdError(InvalidPropertyIdMessage(propertyId), propertyId);
     }
-    const value = this.readPath(propertyId);
+    const value = this.#readPath(propertyId);
     return value === undefined ? undefined : structuredClone(value);
   }
 
@@ -56,11 +56,11 @@ export abstract class ReadonlyDataProcessingService {
    * @throws {InvalidPropertyIdError} when the property identifier is not a valid property identifier
    */
   hasProperty(propertyId: string): boolean {
-    if (!this.schemaUtils.isValidPropertyId(propertyId)) {
+    if (!this.#schemaUtils.isValidPropertyId(propertyId)) {
       throw new InvalidPropertyIdError(InvalidPropertyIdMessage(propertyId), propertyId);
     }
 
-    let current: unknown = this.values;
+    let current: unknown = this.#values;
     for (const segment of propertyId.split(PropertyPathSeparator)) {
       if (!this.isPlainObject(current) || !Object.prototype.hasOwnProperty.call(current, segment)) {
         return false;
@@ -82,18 +82,18 @@ export abstract class ReadonlyDataProcessingService {
    * @throws {JsonSchemaTypeError} when the root schema has a missing or invalid type
    */
   protected parseData(rootSchema: JsonSchema, data: Record<string, unknown>): void {
-    if (this.schemaUtils.getPropertyType(rootSchema) !== JsonSchemaType.Object) {
+    if (this.#schemaUtils.getPropertyType(rootSchema) !== JsonSchemaType.Object) {
       throw new JsonSchemaParserError(ObjectParseMessage, EmptyPropertyId, JsonSchemaType.Object);
     }
 
-    this.values = this.parseObject(rootSchema, data, EmptyPropertyId);
+    this.#values = this.#parseObject(rootSchema, data, EmptyPropertyId);
   }
 
   protected isPlainObject(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
   }
 
-  private parseObject(
+  #parseObject(
     schema: JsonSchema,
     data: Record<string, unknown>,
     path: string,
@@ -105,9 +105,9 @@ export abstract class ReadonlyDataProcessingService {
         continue;
       }
 
-      const propertyPath = this.joinPath(path, key);
+      const propertyPath = this.#joinPath(path, key);
       try {
-        result[key] = this.parseProperty(propertySchema, data[key], propertyPath);
+        result[key] = this.#parseProperty(propertySchema, data[key], propertyPath);
       } catch (error) {
         this.handleParseError(propertyPath, error);
       }
@@ -116,39 +116,39 @@ export abstract class ReadonlyDataProcessingService {
     return result;
   }
 
-  private parseProperty(schema: JsonSchema, value: unknown, path: string): unknown {
+  #parseProperty(schema: JsonSchema, value: unknown, path: string): unknown {
     if (value === null) {
-      return this.schemaUtils.parseValue(schema, null, path);
+      return this.#schemaUtils.parseValue(schema, null, path);
     }
 
-    const type = this.schemaUtils.getPropertyType(schema, path);
+    const type = this.#schemaUtils.getPropertyType(schema, path);
     if (type === JsonSchemaType.Object) {
       if (!this.isPlainObject(value)) {
         throw new JsonSchemaParserError(ObjectParseMessage, path, JsonSchemaType.Object);
       }
 
-      return this.parseObject(schema, value, path);
+      return this.#parseObject(schema, value, path);
     }
 
     if (type === JsonSchemaType.Array) {
-      return this.parseArray(schema, value, path);
+      return this.#parseArray(schema, value, path);
     }
 
-    return this.schemaUtils.parseValue(schema, value, path);
+    return this.#schemaUtils.parseValue(schema, value, path);
   }
 
-  private parseArray(schema: JsonSchema, value: unknown, path: string): unknown[] {
+  #parseArray(schema: JsonSchema, value: unknown, path: string): unknown[] {
     if (!Array.isArray(value)) {
       throw new JsonSchemaParserError(ArrayParseMessage, path, JsonSchemaType.Array);
     }
 
-    const itemSchema = this.schemaUtils.getItemsSchema(schema, path);
+    const itemSchema = this.#schemaUtils.getItemsSchema(schema, path);
     const result: unknown[] = [];
 
     value.forEach((entry, index) => {
-      const entryPath = this.joinPath(path, String(index));
+      const entryPath = this.#joinPath(path, String(index));
       try {
-        result.push(this.parseProperty(itemSchema, entry, entryPath));
+        result.push(this.#parseProperty(itemSchema, entry, entryPath));
       } catch (error) {
         this.handleParseError(entryPath, error);
       }
@@ -157,8 +157,8 @@ export abstract class ReadonlyDataProcessingService {
     return result;
   }
 
-  private readPath(propertyId: string): unknown {
-    let current: unknown = this.values;
+  #readPath(propertyId: string): unknown {
+    let current: unknown = this.#values;
     for (const segment of propertyId.split(PropertyPathSeparator)) {
       if (!this.isPlainObject(current) || !Object.prototype.hasOwnProperty.call(current, segment)) {
         return undefined;
@@ -170,7 +170,7 @@ export abstract class ReadonlyDataProcessingService {
     return current;
   }
 
-  private joinPath(parent: string, key: string): string {
+  #joinPath(parent: string, key: string): string {
     return parent.length === 0 ? key : `${parent}${PropertyPathSeparator}${key}`;
   }
 }

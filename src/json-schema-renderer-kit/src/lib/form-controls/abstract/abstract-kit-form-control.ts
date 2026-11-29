@@ -26,9 +26,10 @@ const HiddenControlSubmitWarning = (controlId: string): string =>
  * `helpText` options, the identifiers used by `aria-describedby`, the disabled state, marking the control as touched on form submit,
  * and tracking element change events.
  *
- * A hidden change hides the control without destroying it. The value is kept. A disabled change disables the control through the
- * form API. The control is only enabled again when no disabled entries remain. Pair a disabled binding with the same trigger and
- * conditions as a hidden binding to keep a hidden control out of submit and validation.
+ * A hidden change hides the control without destroying it and disables it through the form API so the value is kept out of submit
+ * and validation. A disabled change disables the control without hiding it. Prefer hidden and disabled element changes over
+ * disableControl and enableControl actions so the state is recorded and the control is disabled and enabled as expected. The
+ * control is only enabled again when no hidden or disabled entries remain.
  *
  * Subclasses declare the schema types they support in `compatibleSchemaTypes`. The property schema of the control is checked against
  * them every time the UI element changes, and a {@link JsonSchemaRendererKitError} is thrown when it is not compatible.
@@ -40,9 +41,8 @@ const HiddenControlSubmitWarning = (controlId: string): string =>
  * - `errorId` (protected): a signal of the identifier of the error message element
  * - `label` (protected): a signal of the `label` option, defaulting to the control identifier
  * - `helpText` (protected): a signal of the `helpText` option, or undefined when not provided
- * - `isControlDisabled` (protected): a signal of whether the control is disabled
  * - `isHidden` (protected): a signal of whether the control has an active hidden element change
- * - `isDisabled` (protected): a signal of whether the control has an active disabled element change
+ * - `isDisabled` (protected): a signal of whether the control has an active disabled or hidden element change
  *
  * Methods:
  * - `validateSchemaTypeCompatibility(controlId)` (protected): checks the property schema against `compatibleSchemaTypes`
@@ -67,18 +67,16 @@ export abstract class AbstractKitFormControl extends AbstractCustomFormControl {
   protected readonly helpText = computed(() =>
     readOptionalTranslatable(this.uiElement().options, KitFormControlOption.HelpText),
   );
-  protected readonly isControlDisabled = computed(() => {
-    this.controlSynced();
-    return this.formDataApi.isDisabled(this.controlId());
-  });
   protected readonly elementChangeApi = inject(ElementChangeApi);
   protected readonly elementChangeStateService = inject(ElementChangeStateService);
   protected readonly elementChangeEntries = signal<readonly ElementChangeStateEntry[]>([]);
   protected readonly isHidden = computed(() =>
     this.elementChangeStateService.has(this.elementChangeEntries(), ElementChange.Hidden),
   );
-  protected readonly isDisabled = computed(() =>
-    this.elementChangeStateService.has(this.elementChangeEntries(), ElementChange.Disabled),
+  protected readonly isDisabled = computed(
+    () =>
+      this.elementChangeStateService.has(this.elementChangeEntries(), ElementChange.Disabled) ||
+      this.elementChangeStateService.has(this.elementChangeEntries(), ElementChange.Hidden),
   );
 
   constructor() {

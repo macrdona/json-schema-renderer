@@ -23,9 +23,9 @@ const ParseWarningMessage = (propertyPath: string): string =>
  */
 @Injectable()
 export class SupplementalDataService extends ReadonlyDataProcessingService {
-  private readonly logger = inject(LoggerService);
-  private readonly schemaService = inject(SchemaService);
-  private initialized = false;
+  readonly #logger = inject(LoggerService);
+  readonly #schemaService = inject(SchemaService);
+  #initialized = false;
 
   /**
    * Parses the supplemental data against the supplemental data schema. Nothing is parsed when no data is provided.
@@ -41,12 +41,12 @@ export class SupplementalDataService extends ReadonlyDataProcessingService {
     schema: JsonSchema | undefined,
     data: Record<string, unknown> | null | undefined,
   ): void {
-    if (this.initialized) {
+    if (this.#initialized) {
       throw new JsonSchemaRendererCoreError(AlreadyInitializedMessage);
     }
 
     if (data === undefined || data === null) {
-      this.initialized = true;
+      this.#initialized = true;
       return;
     }
 
@@ -58,11 +58,11 @@ export class SupplementalDataService extends ReadonlyDataProcessingService {
       throw new JsonSchemaParserError(ObjectParseMessage, EmptyPropertyId, JsonSchemaType.Object);
     }
 
-    this.parseData(this.schemaService.cloneAndDereferenceSchema(schema), data);
-    this.initialized = true;
+    this.parseData(this.#schemaService.cloneAndDereferenceSchema(schema), data);
+    this.#initialized = true;
   }
 
   protected override handleParseError(propertyPath: string, _error: unknown): void {
-    this.logger.warn(ParseWarningMessage(propertyPath));
+    this.#logger.warn(ParseWarningMessage(propertyPath));
   }
 }

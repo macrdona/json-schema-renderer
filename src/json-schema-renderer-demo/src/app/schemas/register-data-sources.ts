@@ -1,11 +1,9 @@
-import { TranslatableType } from '@macrdona/json-schema-renderer-core';
 import { DataSourceApi, type DataSourceOptions } from '@macrdona/json-schema-renderer-kit';
 import { of } from 'rxjs';
+import { localized } from './localized';
 
 export function translationKeyOptions(values: readonly string[]): DataSourceOptions {
-  return new Map(
-    values.map((value) => [value, { type: TranslatableType.TranslationKey, translation: value }]),
-  );
+  return new Map(values.map((value) => [value, localized(value)]));
 }
 
 export function registerAsyncSources(

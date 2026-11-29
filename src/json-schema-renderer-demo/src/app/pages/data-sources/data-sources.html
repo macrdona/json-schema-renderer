@@ -1,18 +1,29 @@
 <section aria-labelledby="data-sources-heading">
   <h1 id="data-sources-heading" class="h3 mb-2">{{ DemoPageTitle.DataSources }}</h1>
   <p class="text-body-secondary mb-3">
-    A control uses one choice source: async from DataSourceApi, enum from the property schema, or
-    multi from DataSourceApi on loadChoices and valueChanged. Multi sources are not combined with
-    async.
+    Async, enum, and multi data sources, including element changes that reload options and hide
+    dependent controls.
   </p>
+
+  <app-demo-toolbar
+    [testIdPrefix]="testIdPrefix"
+    [dataMode]="dataMode()"
+    [languageCode]="languageCode()"
+    (dataModeChange)="setDataMode($event)"
+    (languageChange)="setLanguage($event)"
+  />
+
   <p class="small text-body-secondary" role="status" data-testid="data-sources-ready">
-    Form state:
+    {{ ReadyStateKind.Form }}:
     {{ isReady() ? ReadyStateLabel.Ready : ReadyStateLabel.Loading }}
   </p>
-  <json-schema-form
-    [formDefinition]="formDefinition"
-    [systemConfiguration]="systemConfiguration"
-    [formData]="formData"
-    (formReady)="onFormReady()"
-  />
+
+  @if (showHost()) {
+    <json-schema-form
+      [formDefinition]="formDefinition"
+      [systemConfiguration]="systemConfiguration()"
+      [formData]="formData()"
+      (formReady)="onFormReady()"
+    />
+  }
 </section>

@@ -14,46 +14,39 @@ export class LandingPage {
   protected readonly DemoRoutePath = DemoRoutePath;
   protected readonly cards = [
     {
-      title: DemoNavLabel.ViewFormToggle,
-      description: 'Switch three independent sections between view and form with Edit.',
-      path: DemoRoutePath.ViewFormToggle,
-    },
-    {
-      title: DemoNavLabel.EmptyForm,
-      description: 'A nested layout with every edit control and no starting data.',
-      path: DemoRoutePath.EmptyForm,
-    },
-    {
-      title: DemoNavLabel.PartialForm,
-      description: 'The same complex form with only some fields prefilled.',
-      path: DemoRoutePath.PartialForm,
-    },
-    {
-      title: DemoNavLabel.ControlActions,
+      title: DemoNavLabel.FormControls,
       description:
-        'Drive setValue, clearValue, copyValue, disable, and enable from the view model.',
-      path: DemoRoutePath.ControlActions,
+        'Every form control, content, and nested layout. Switch empty or filled data and language.',
+      path: DemoRoutePath.FormControls,
+    },
+    {
+      title: DemoNavLabel.ViewControls,
+      description:
+        'Every view control, content, and nested layout. Switch empty or filled data and language.',
+      path: DemoRoutePath.ViewControls,
     },
     {
       title: DemoNavLabel.ElementChanges,
       description:
-        'Hide and disable controls, hide nested layouts, and reload dropdown choices with valueChanged.',
+        'Hidden and disabled element changes on form and view controls, with empty or filled data.',
       path: DemoRoutePath.ElementChanges,
     },
     {
+      title: DemoNavLabel.ControlActions,
+      description:
+        'setValue, clearValue, copyValue, disable, and enable. Prefer element changes to disable.',
+      path: DemoRoutePath.ControlActions,
+    },
+    {
       title: DemoNavLabel.DataSources,
-      description: 'Load choices from async, enum, and multi data sources.',
+      description: 'Async, enum, and multi data sources, plus hide and reload option changes.',
       path: DemoRoutePath.DataSources,
     },
     {
       title: DemoNavLabel.FormValidation,
-      description: 'Exercise kit validators, external errors, and inspect form submit results.',
+      description:
+        'Empty, invalid, and valid data; kit validators; and external validation errors.',
       path: DemoRoutePath.FormValidation,
-    },
-    {
-      title: DemoNavLabel.Translations,
-      description: 'Switch language to showcase localized kit validator messages.',
-      path: DemoRoutePath.Translations,
     },
   ] as const;
 }

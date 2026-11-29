@@ -2,11 +2,11 @@
   @if (hasHeader()) {
     <div class="card-header">
       @if (title()) {
-        <h2 class="h5 mb-0">{{ title() }}</h2>
+        <h2 class="h5 mb-0">{{ title() | translate: languageCode() }}</h2>
       }
       @if (actionLabel()) {
         <a class="btn btn-outline-secondary btn-sm" [attr.href]="actionHref()">{{
-          actionLabel()
+          actionLabel() | translate: languageCode()
         }}</a>
       }
     </div>

@@ -110,7 +110,7 @@ export class Dropdown extends AbstractKitChoiceFormControl {
     const value = this.controlValue();
     return typeof value === 'string' ? value : EmptyString;
   });
-  private dataSourceRequest = 0;
+  #dataSourceRequest = 0;
 
   /**
    * Records the element change and, when `choicesSource` is `multi` and a loadChoices or valueChanged event is met, loads
@@ -127,15 +127,15 @@ export class Dropdown extends AbstractKitChoiceFormControl {
       return;
     }
 
-    this.onMultiSourceChange(event);
+    this.#onMultiSourceChange(event);
   }
 
-  private onMultiSourceChange(event: ElementChangeEvent): void {
+  #onMultiSourceChange(event: ElementChangeEvent): void {
     if (!event.conditionMet || this.choicesSource() !== ChoiceSource.Multi) {
       return;
     }
 
-    const parameter = this.resolveMultiParameter(event);
+    const parameter = this.#resolveMultiParameter(event);
     if (parameter === undefined) {
       return;
     }
@@ -147,10 +147,10 @@ export class Dropdown extends AbstractKitChoiceFormControl {
       return;
     }
 
-    const request = ++this.dataSourceRequest;
+    const request = ++this.#dataSourceRequest;
     source.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (options) => {
-        if (request !== this.dataSourceRequest) {
+        if (request !== this.#dataSourceRequest) {
           return;
         }
 
@@ -162,7 +162,7 @@ export class Dropdown extends AbstractKitChoiceFormControl {
     });
   }
 
-  private resolveMultiParameter(event: ElementChangeEvent): unknown {
+  #resolveMultiParameter(event: ElementChangeEvent): unknown {
     if (event.change === ElementChange.LoadChoices) {
       const propertyId = event.payload?.[ElementChangePayloadKey.PropertyId];
       if (typeof propertyId !== 'string') {

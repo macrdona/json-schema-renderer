@@ -16,12 +16,12 @@ export class SchemaValidationError extends JsonSchemaRendererCoreError {
     super(
       errors === undefined
         ? schemaNameOrMessage
-        : SchemaValidationError.format(schemaNameOrMessage, errors),
+        : SchemaValidationError.#format(schemaNameOrMessage, errors),
     );
     this.name = 'SchemaValidationError';
   }
 
-  private static format(schemaName: string, errors: ErrorObject[]): string {
+  static #format(schemaName: string, errors: ErrorObject[]): string {
     return errors
       .map((error) => {
         const instancePath =

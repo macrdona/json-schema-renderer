@@ -7,7 +7,7 @@ import { ElementChangeEvent } from '../../models';
  */
 @Injectable()
 export class ElementChangeService {
-  private readonly changesSubject = new Subject<ElementChangeEvent>();
+  readonly #changesSubject = new Subject<ElementChangeEvent>();
 
   /**
    * Emits an element change event to every subscriber of {@link changes}.
@@ -15,7 +15,7 @@ export class ElementChangeService {
    * @param event - the element change event to emit
    */
   emit(event: ElementChangeEvent): void {
-    this.changesSubject.next(event);
+    this.#changesSubject.next(event);
   }
 
   /**
@@ -24,6 +24,6 @@ export class ElementChangeService {
    * @returns an observable of the element change events
    */
   changes(): Observable<ElementChangeEvent> {
-    return this.changesSubject.asObservable();
+    return this.#changesSubject.asObservable();
   }
 }

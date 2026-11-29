@@ -162,7 +162,7 @@ describe('ReadOnlyCardTests', () => {
     });
 
     it('should render the custom title', () => {
-      render({ title: 'Customer' });
+      render({ title: translationKey('Customer') });
 
       expect(query('.card-header h2')?.textContent).toBe('Customer');
     });
@@ -292,7 +292,7 @@ describe('ReadOnlyCardTests', () => {
     });
 
     it('should render the action link when the label is present', () => {
-      render({ actionLabel: 'Edit' });
+      render({ actionLabel: translationKey('Edit') });
 
       const link = query<HTMLAnchorElement>('.card-header a');
       expect(link?.textContent).toBe('Edit');
@@ -300,13 +300,13 @@ describe('ReadOnlyCardTests', () => {
     });
 
     it('should render the action link with the custom href', () => {
-      render({ actionLabel: 'Edit', actionHref: '/accounts/1' });
+      render({ actionLabel: translationKey('Edit'), actionHref: '/accounts/1' });
 
       expect(query('.card-header a')?.getAttribute('href')).toBe('/accounts/1');
     });
 
     it('should fall back to the default href when the custom href is empty', () => {
-      render({ actionLabel: 'Edit', actionHref: '' });
+      render({ actionLabel: translationKey('Edit'), actionHref: '' });
 
       expect(query('.card-header a')?.getAttribute('href')).toBe('#');
     });

@@ -10,7 +10,7 @@
         [name]="radioName"
         [value]="choice.value"
         [checked]="isSelected(choice.value)"
-        [disabled]="isControlDisabled()"
+        [disabled]="isDisabled()"
         [attr.aria-invalid]="isInvalid() ? true : null"
         (focus)="onFocus()"
         (change)="onChange(choice.value)"

@@ -417,7 +417,7 @@ describe('TextInputTests', () => {
   });
 
   describe('onElementChange', () => {
-    it('should hide the control without destroying it when a hidden change is met', () => {
+    it('should hide and disable the control without destroying it when a hidden change is met', () => {
       render();
 
       elementChanges$.next(hiddenEvent(true));
@@ -425,7 +425,8 @@ describe('TextInputTests', () => {
 
       expect((fixture.nativeElement as HTMLElement).hidden).toBe(true);
       expect(query('input')).not.toBeNull();
-      expect(formDataApi.disable).not.toHaveBeenCalled();
+      expect(query<HTMLInputElement>('input')?.disabled).toBe(true);
+      expect(formDataApi.disable).toHaveBeenCalledWith(controlId);
       expect(formDataApi.clearValue).not.toHaveBeenCalled();
     });
 
@@ -442,17 +443,19 @@ describe('TextInputTests', () => {
       expect(formDataApi.enable).not.toHaveBeenCalled();
     });
 
-    it('should show the control when every hidden binding is cleared', () => {
+    it('should show and enable the control when every hidden binding is cleared', () => {
       render();
 
       elementChanges$.next(hiddenEvent(true, 1));
       elementChanges$.next(hiddenEvent(true, 2));
+      fixture.detectChanges();
       elementChanges$.next(hiddenEvent(false, 1));
       elementChanges$.next(hiddenEvent(false, 2));
       fixture.detectChanges();
 
       expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
-      expect(formDataApi.enable).not.toHaveBeenCalled();
+      expect(query<HTMLInputElement>('input')?.disabled).toBe(false);
+      expect(formDataApi.enable).toHaveBeenCalledWith(controlId);
     });
 
     it('should ignore hidden events for a different control', () => {
@@ -472,6 +475,7 @@ describe('TextInputTests', () => {
       fixture.detectChanges();
 
       expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
+      expect(query<HTMLInputElement>('input')?.disabled).toBe(true);
       expect(formDataApi.disable).toHaveBeenCalledWith(controlId);
       expect(formDataApi.clearValue).not.toHaveBeenCalled();
     });
@@ -497,6 +501,7 @@ describe('TextInputTests', () => {
       fixture.detectChanges();
 
       expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
+      expect(query<HTMLInputElement>('input')?.disabled).toBe(true);
       expect(formDataApi.disable).toHaveBeenCalledWith(controlId);
       expect(formDataApi.enable).not.toHaveBeenCalled();
     });
@@ -512,6 +517,7 @@ describe('TextInputTests', () => {
       fixture.detectChanges();
 
       expect((fixture.nativeElement as HTMLElement).hidden).toBe(false);
+      expect(query<HTMLInputElement>('input')?.disabled).toBe(false);
       expect(formDataApi.enable).toHaveBeenCalledWith(controlId);
     });
 

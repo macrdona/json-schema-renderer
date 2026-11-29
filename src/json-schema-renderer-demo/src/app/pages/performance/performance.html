@@ -1,0 +1,28 @@
+<section aria-labelledby="performance-heading">
+  <h1 id="performance-heading" class="h3 mb-2">{{ DemoPageTitle.Performance }}</h1>
+  <p class="text-body-secondary mb-3">
+    A long nested form used to measure render time and memory. Switch between empty and filled data.
+  </p>
+
+  <app-demo-toolbar
+    [testIdPrefix]="testIdPrefix"
+    [dataMode]="dataMode()"
+    [languageCode]="languageCode()"
+    (dataModeChange)="setDataMode($event)"
+    (languageChange)="setLanguage($event)"
+  />
+
+  <p class="small text-body-secondary" role="status" data-testid="performance-ready">
+    {{ ReadyStateKind.Form }}:
+    {{ isReady() ? ReadyStateLabel.Ready : ReadyStateLabel.Loading }}
+  </p>
+
+  @if (showHost()) {
+    <json-schema-form
+      [formDefinition]="formDefinition"
+      [systemConfiguration]="systemConfiguration()"
+      [formData]="formData()"
+      (formReady)="onFormReady()"
+    />
+  }
+</section>

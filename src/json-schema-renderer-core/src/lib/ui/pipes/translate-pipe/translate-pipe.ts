@@ -15,7 +15,7 @@ import { TranslationService } from '../../../domain/services';
   name: 'translate',
 })
 export class TranslatePipe implements PipeTransform {
-  private readonly translationService = inject(TranslationService);
+  readonly #translationService = inject(TranslationService);
 
   /**
    * Resolves a translatable value into display text for the given language.
@@ -30,6 +30,6 @@ export class TranslatePipe implements PipeTransform {
       return '';
     }
 
-    return this.translationService.resolve(value, languageCode);
+    return this.#translationService.resolve(value, languageCode);
   }
 }

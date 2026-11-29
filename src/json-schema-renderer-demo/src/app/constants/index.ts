@@ -1,18 +1,17 @@
 export { DemoNavLabel, DemoPageTitle, DemoRoute, DemoRoutePath } from './demo-routes';
 export {
-  ElementChangesDataMode,
-  ElementChangesDataModeLabel,
+  DemoDataMode,
+  DemoDataModeLabel,
+  DemoRenderMode,
+  DemoRenderModeLabel,
+  LanguageLabel,
+  ReadyStateKind,
   ReadyStateLabel,
-  SectionActionLabel,
-  SectionMode,
   Theme,
   ThemeLabel,
-  ToggleSectionId,
-  ToggleSectionTitle,
 } from './demo-labels';
 export type {
-  ElementChangesDataMode as ElementChangesDataModeValue,
-  SectionMode as SectionModeValue,
+  DemoDataMode as DemoDataModeValue,
+  DemoRenderMode as DemoRenderModeValue,
   Theme as ThemeValue,
-  ToggleSectionId as ToggleSectionIdValue,
 } from './demo-labels';

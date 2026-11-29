@@ -2,13 +2,14 @@ export {
   ComplexFormChoice,
   complexFormDefinition,
   emptyComplexFormData,
-  partialComplexFormData,
+  filledComplexFormData,
   registerComplexFormDataSources,
 } from './complex-form';
 export {
   ControlActionDemoValue,
   controlActionsFormData,
   controlActionsFormDefinition,
+  emptyControlActionsFormData,
   EmploymentType,
   registerControlActionsDataSources,
 } from './control-actions';
@@ -22,6 +23,7 @@ export {
   DataSourceTopic,
   dataSourcesFormData,
   dataSourcesFormDefinition,
+  emptyDataSourcesFormData,
   registerDataSourcesDemoSources,
 } from './data-sources';
 export type {
@@ -38,7 +40,10 @@ export {
   ElementChangeRegion,
   elementChangesFormData,
   elementChangesFormDefinition,
+  elementChangesViewDefinition,
   emptyElementChangesFormData,
+  emptyElementChangesViewData,
+  filledElementChangesViewData,
   registerElementChangesDataSources,
 } from './element-changes';
 export type {
@@ -52,6 +57,7 @@ export {
   ValidationTopic,
   emptyValidationFormData,
   formValidationDefinition,
+  invalidValidationFormData,
   registerFormValidationDataSources,
   validValidationFormData,
 } from './form-validation';
@@ -59,10 +65,10 @@ export type {
   ValidationPlan as ValidationPlanValue,
   ValidationTopic as ValidationTopicValue,
 } from './form-validation';
-export { registerToggleSectionsDataSources, toggleSections } from './toggle-sections';
-export type { ToggleSectionFixture } from './toggle-sections';
+export { emptyLongFormData, filledLongFormData, longFormDefinition } from './long-form';
 export {
-  emptyTranslationsFormData,
-  registerTranslationsDataSources,
-  translationsFormDefinition,
-} from './translations';
+  emptyViewControlsData,
+  filledViewControlsData,
+  viewControlsDefinition,
+} from './view-controls';
+export { localized, localizedChoice, localizedTableColumn } from './localized';

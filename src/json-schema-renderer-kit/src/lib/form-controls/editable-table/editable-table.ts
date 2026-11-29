@@ -145,10 +145,10 @@ export class EditableTable extends AbstractKitFormControl {
     const value = this.controlValue();
     return Array.isArray(value) ? value : [];
   });
-  private readonly activeCell = signal<ActiveCell | null>(null);
+  readonly #activeCell = signal<ActiveCell | null>(null);
   protected readonly rowViews = computed((): readonly RowView[] => {
     this.controlSynced();
-    const active = this.activeCell();
+    const active = this.#activeCell();
     const columns = this.columns();
     return this.rows().map((row, rowIndex) => {
       const record = isPlainObject(row) ? row : {};
@@ -157,10 +157,10 @@ export class EditableTable extends AbstractKitFormControl {
           const value = record[column.propertyId];
           return {
             column,
-            inputId: this.cellInputId(rowIndex, column.propertyId),
+            inputId: this.#cellInputId(rowIndex, column.propertyId),
             value: formatDisplayValue(value),
             checked: value === true,
-            ...this.cellView(rowIndex, column.propertyId, active),
+            ...this.#cellView(rowIndex, column.propertyId, active),
           };
         }),
       };
@@ -168,7 +168,7 @@ export class EditableTable extends AbstractKitFormControl {
   });
   protected readonly tableErrors = computed(() => {
     this.controlSynced();
-    const show = this.activeCell() === null && this.formDataApi.isTouched(this.controlId());
+    const show = this.#activeCell() === null && this.formDataApi.isTouched(this.controlId());
     return show ? this.controlErrors() : [];
   });
   protected readonly isTableInvalid = computed(() => this.tableErrors().length > 0);
@@ -191,21 +191,21 @@ export class EditableTable extends AbstractKitFormControl {
       this.logger.warn(HiddenControlSubmitWarning(this.controlId()));
     }
 
-    this.touchAll();
+    this.#touchAll();
   }
 
   protected addRow(): void {
     const controlId = this.controlId();
     this.formDataApi.markAsDirty(controlId);
     this.formDataApi.addArrayValue(controlId, createEmptyRow(this.columns()));
-    this.syncTableTouched();
+    this.#syncTableTouched();
   }
 
   protected removeRow(index: number): void {
     const controlId = this.controlId();
     this.formDataApi.markAsDirty(controlId);
     this.formDataApi.removeArrayValue(controlId, index);
-    this.syncTableTouched();
+    this.#syncTableTouched();
   }
 
   protected onCellInput(
@@ -221,7 +221,7 @@ export class EditableTable extends AbstractKitFormControl {
       return;
     }
 
-    this.writeCell(
+    this.#writeCell(
       rowIndex,
       propertyId,
       isEmpty ? undefined : isNumber ? input.valueAsNumber : input.value,
@@ -230,27 +230,27 @@ export class EditableTable extends AbstractKitFormControl {
 
   protected onCheckboxChange(rowIndex: number, propertyId: string, event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.writeCell(rowIndex, propertyId, input.checked);
+    this.#writeCell(rowIndex, propertyId, input.checked);
   }
 
   protected onSelectChange(rowIndex: number, propertyId: string, event: Event): void {
     const select = event.target as HTMLSelectElement;
-    this.writeCell(rowIndex, propertyId, select.value.length === 0 ? undefined : select.value);
+    this.#writeCell(rowIndex, propertyId, select.value.length === 0 ? undefined : select.value);
   }
 
   protected onCellFocus(rowIndex: number, propertyId: string): void {
-    this.untouch(this.cellControlId(rowIndex, propertyId));
-    this.activeCell.set({ rowIndex, propertyId, edited: false });
+    this.#untouch(this.#cellControlId(rowIndex, propertyId));
+    this.#activeCell.set({ rowIndex, propertyId, edited: false });
   }
 
   protected onCellBlur(rowIndex: number, propertyId: string): void {
-    this.touch(this.cellControlId(rowIndex, propertyId));
-    this.activeCell.set(null);
-    this.syncTableTouched();
+    this.#touch(this.#cellControlId(rowIndex, propertyId));
+    this.#activeCell.set(null);
+    this.#syncTableTouched();
   }
 
-  private writeCell(rowIndex: number, propertyId: string, value: unknown | undefined): void {
-    const controlId = this.cellControlId(rowIndex, propertyId);
+  #writeCell(rowIndex: number, propertyId: string, value: unknown | undefined): void {
+    const controlId = this.#cellControlId(rowIndex, propertyId);
     this.formDataApi.markAsDirty(controlId);
     if (value === undefined) {
       this.formDataApi.clearValue(controlId);
@@ -258,22 +258,22 @@ export class EditableTable extends AbstractKitFormControl {
       this.formDataApi.updateValue(controlId, value);
     }
 
-    this.activeCell.update((cell) => (cell === null ? null : { ...cell, edited: true }));
+    this.#activeCell.update((cell) => (cell === null ? null : { ...cell, edited: true }));
   }
 
-  private touchAll(): void {
+  #touchAll(): void {
     const columns = this.columns();
     for (let rowIndex = 0; rowIndex < this.rows().length; rowIndex++) {
       for (const column of columns) {
-        this.touch(this.cellControlId(rowIndex, column.propertyId));
+        this.#touch(this.#cellControlId(rowIndex, column.propertyId));
       }
     }
 
-    this.touch(this.controlId());
-    this.activeCell.update((cell) => (cell === null ? null : { ...cell, edited: false }));
+    this.#touch(this.controlId());
+    this.#activeCell.update((cell) => (cell === null ? null : { ...cell, edited: false }));
   }
 
-  private touch(controlId: string): void {
+  #touch(controlId: string): void {
     if (!this.formDataApi.hasControl(controlId)) {
       return;
     }
@@ -281,7 +281,7 @@ export class EditableTable extends AbstractKitFormControl {
     this.markControlTouched(controlId, true);
   }
 
-  private untouch(controlId: string): void {
+  #untouch(controlId: string): void {
     if (!this.formDataApi.hasControl(controlId)) {
       return;
     }
@@ -289,16 +289,16 @@ export class EditableTable extends AbstractKitFormControl {
     this.markControlUntouched(controlId, true);
   }
 
-  private syncTableTouched(): void {
-    if (this.activeCell() !== null) {
+  #syncTableTouched(): void {
+    if (this.#activeCell() !== null) {
       return;
     }
 
     this.formDataApi.markAsTouched(this.controlId(), true);
   }
 
-  private cellView(rowIndex: number, propertyId: string, active: ActiveCell | null): CellView {
-    const controlId = this.cellControlId(rowIndex, propertyId);
+  #cellView(rowIndex: number, propertyId: string, active: ActiveCell | null): CellView {
+    const controlId = this.#cellControlId(rowIndex, propertyId);
     const editing =
       active !== null &&
       active.edited &&
@@ -316,11 +316,11 @@ export class EditableTable extends AbstractKitFormControl {
     return { invalid: errors.length > 0, errors };
   }
 
-  private cellInputId(rowIndex: number, propertyId: string): string {
+  #cellInputId(rowIndex: number, propertyId: string): string {
     return `${this.controlId()}-${propertyId}-${rowIndex}`;
   }
 
-  private cellControlId(rowIndex: number, propertyId: string): string {
+  #cellControlId(rowIndex: number, propertyId: string): string {
     return `${this.controlId()}${PropertyPathSeparator}${rowIndex}${PropertyPathSeparator}${propertyId}`;
   }
 }

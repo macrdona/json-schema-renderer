@@ -107,13 +107,13 @@ export class CheckboxGroup extends AbstractKitChoiceFormControl {
       return;
     }
 
-    const index = this.arrayValues().indexOf(choice);
+    const index = this.#arrayValues().indexOf(choice);
     if (index >= 0) {
       this.formDataApi.removeArrayValue(controlId, index);
     }
   }
 
-  private arrayValues(): unknown[] {
+  #arrayValues(): unknown[] {
     const value = this.controlValue();
     return Array.isArray(value) ? value : [];
   }

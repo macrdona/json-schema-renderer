@@ -1,11 +1,21 @@
 <section aria-labelledby="form-validation-heading">
   <h1 id="form-validation-heading" class="h3 mb-2">{{ DemoPageTitle.FormValidation }}</h1>
   <p class="text-body-secondary mb-3">
-    Submit to exercise kit validators and inspect the form submit result. Apply external errors to
-    showcase server-side validation feedback.
+    Submit to exercise kit validators, empty data, invalid data, valid data, and external validation
+    errors. Switch language to inspect translated validator messages.
   </p>
+
+  <app-demo-toolbar
+    [testIdPrefix]="testIdPrefix"
+    [dataMode]="dataMode()"
+    [languageCode]="languageCode()"
+    [includeInvalid]="true"
+    (dataModeChange)="setDataMode($event)"
+    (languageChange)="setLanguage($event)"
+  />
+
   <p class="small text-body-secondary" role="status" data-testid="form-validation-ready">
-    Form state:
+    {{ ReadyStateKind.Form }}:
     {{ isReady() ? ReadyStateLabel.Ready : ReadyStateLabel.Loading }}
   </p>
 
@@ -18,22 +28,6 @@
       (click)="onSubmit()"
     >
       {{ SubmitActionLabel.Submit }}
-    </button>
-    <button
-      type="button"
-      class="btn btn-outline-secondary"
-      data-testid="form-validation-load-valid"
-      (click)="loadValidValues()"
-    >
-      {{ SubmitActionLabel.LoadValid }}
-    </button>
-    <button
-      type="button"
-      class="btn btn-outline-secondary"
-      data-testid="form-validation-load-empty"
-      (click)="loadEmptyValues()"
-    >
-      {{ SubmitActionLabel.LoadEmpty }}
     </button>
     <button
       type="button"
@@ -72,10 +66,10 @@
     </p>
   }
 
-  @if (showForm()) {
+  @if (showHost()) {
     <json-schema-form
       [formDefinition]="formDefinition"
-      [systemConfiguration]="systemConfiguration"
+      [systemConfiguration]="systemConfiguration()"
       [formData]="formData()"
       [externalErrors]="externalErrors()"
       (formReady)="onFormReady()"

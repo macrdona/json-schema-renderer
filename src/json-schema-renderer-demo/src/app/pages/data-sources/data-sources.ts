@@ -1,17 +1,19 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { JsonSchemaForm } from '@macrdona/json-schema-renderer-core';
 import { DataSourceApi } from '@macrdona/json-schema-renderer-kit';
-import { DemoPageTitle, ReadyStateLabel } from '../../constants';
+import { DemoDataMode, DemoPageTitle, ReadyStateKind, ReadyStateLabel } from '../../constants';
 import {
   dataSourcesFormData,
   dataSourcesFormDefinition,
+  emptyDataSourcesFormData,
   registerDataSourcesDemoSources,
 } from '../../schemas';
-import { demoSystemConfiguration } from '../../schemas/system-configuration';
+import { createDemoHostState } from '../../shared/demo-host';
+import { DemoToolbar } from '../../shared/demo-toolbar/demo-toolbar';
 
 @Component({
   selector: 'app-data-sources',
-  imports: [JsonSchemaForm],
+  imports: [JsonSchemaForm, DemoToolbar],
   templateUrl: './data-sources.html',
   styleUrl: './data-sources.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -22,14 +24,22 @@ export class DataSourcesPage {
     registerDataSourcesDemoSources(inject(DataSourceApi));
   }
 
-  protected readonly DemoPageTitle = DemoPageTitle;
-  protected readonly ReadyStateLabel = ReadyStateLabel;
-  protected readonly formDefinition = dataSourcesFormDefinition;
-  protected readonly formData = dataSourcesFormData;
-  protected readonly systemConfiguration = demoSystemConfiguration;
-  protected readonly isReady = signal(false);
+  readonly #host = createDemoHostState({ dataMode: DemoDataMode.Filled });
 
-  protected onFormReady(): void {
-    this.isReady.set(true);
-  }
+  protected readonly DemoPageTitle = DemoPageTitle;
+  protected readonly ReadyStateKind = ReadyStateKind;
+  protected readonly ReadyStateLabel = ReadyStateLabel;
+  protected readonly testIdPrefix = 'data-sources';
+  protected readonly formDefinition = dataSourcesFormDefinition;
+  protected readonly dataMode = this.#host.dataMode;
+  protected readonly languageCode = this.#host.languageCode;
+  protected readonly isReady = this.#host.isReady;
+  protected readonly showHost = this.#host.showHost;
+  protected readonly systemConfiguration = this.#host.systemConfiguration;
+  protected readonly setDataMode = this.#host.setDataMode;
+  protected readonly setLanguage = this.#host.setLanguage;
+  protected readonly onFormReady = this.#host.onReady;
+  protected readonly formData = computed(() =>
+    this.dataMode() === DemoDataMode.Filled ? dataSourcesFormData : emptyDataSourcesFormData,
+  );
 }

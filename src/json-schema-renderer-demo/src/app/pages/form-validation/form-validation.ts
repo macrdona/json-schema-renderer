@@ -1,5 +1,12 @@
 import { JsonPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import {
   CustomValidationError,
   ExternalValidationErrors,
@@ -8,20 +15,26 @@ import {
   JsonSchemaForm,
   TranslatableType,
 } from '@macrdona/json-schema-renderer-core';
-import { DataSourceApi } from '@macrdona/json-schema-renderer-kit';
-import { DemoPageTitle, ReadyStateLabel } from '../../constants';
+import { DataSourceApi, LanguageCode } from '@macrdona/json-schema-renderer-kit';
+import {
+  DemoDataMode,
+  DemoPageTitle,
+  ReadyStateKind,
+  ReadyStateLabel,
+  type DemoDataModeValue,
+} from '../../constants';
 import {
   emptyValidationFormData,
   formValidationDefinition,
+  invalidValidationFormData,
   registerFormValidationDataSources,
   validValidationFormData,
 } from '../../schemas';
-import { demoValidationSystemConfiguration } from '../../schemas/system-configuration';
+import { createDemoHostState, recreateHost } from '../../shared/demo-host';
+import { DemoToolbar } from '../../shared/demo-toolbar/demo-toolbar';
 
 const SubmitActionLabel = {
   Submit: 'Submit form',
-  LoadValid: 'Load valid values',
-  LoadEmpty: 'Load empty values',
   ApplyExternalErrors: 'Apply external errors',
   ClearExternalErrors: 'Clear external errors',
 } as const;
@@ -61,7 +74,7 @@ const externalValidationErrors: ExternalValidationErrors = {
 
 @Component({
   selector: 'app-form-validation',
-  imports: [JsonSchemaForm, JsonPipe],
+  imports: [JsonSchemaForm, JsonPipe, DemoToolbar],
   templateUrl: './form-validation.html',
   styleUrl: './form-validation.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -72,23 +85,47 @@ export class FormValidationPage {
     registerFormValidationDataSources(inject(DataSourceApi));
   }
 
+  readonly #host = createDemoHostState({ enableFormDataValidation: true });
+  private readonly form = viewChild(JsonSchemaForm);
+
   protected readonly DemoPageTitle = DemoPageTitle;
+  protected readonly ReadyStateKind = ReadyStateKind;
   protected readonly ReadyStateLabel = ReadyStateLabel;
   protected readonly FormSubmitStatus = FormSubmitStatus;
   protected readonly SubmitActionLabel = SubmitActionLabel;
   protected readonly SubmitResultLabel = SubmitResultLabel;
+  protected readonly testIdPrefix = 'form-validation';
   protected readonly formDefinition = formValidationDefinition;
-  protected readonly systemConfiguration = demoValidationSystemConfiguration;
-  protected readonly formData = signal<Record<string, unknown>>(emptyValidationFormData);
+  protected readonly dataMode = this.#host.dataMode;
+  protected readonly languageCode = this.#host.languageCode;
+  protected readonly isReady = this.#host.isReady;
+  protected readonly showHost = this.#host.showHost;
+  protected readonly systemConfiguration = this.#host.systemConfiguration;
+  protected readonly onFormReady = this.#host.onReady;
   protected readonly externalErrors = signal<ExternalValidationErrors | null>(null);
-  protected readonly showForm = signal(true);
-  protected readonly isReady = signal(false);
   protected readonly submitResult = signal<FormSubmitResult | null>(null);
+  protected readonly formData = computed(() => {
+    if (this.dataMode() === DemoDataMode.Filled) {
+      return validValidationFormData;
+    }
 
-  private readonly form = viewChild(JsonSchemaForm);
+    if (this.dataMode() === DemoDataMode.Invalid) {
+      return invalidValidationFormData;
+    }
 
-  protected onFormReady(): void {
-    this.isReady.set(true);
+    return emptyValidationFormData;
+  });
+
+  protected setDataMode(mode: DemoDataModeValue): void {
+    this.submitResult.set(null);
+    this.externalErrors.set(null);
+    this.#host.setDataMode(mode);
+  }
+
+  protected setLanguage(languageCode: LanguageCode): void {
+    this.submitResult.set(null);
+    this.externalErrors.set(null);
+    this.#host.setLanguage(languageCode);
   }
 
   protected onSubmit(): void {
@@ -98,14 +135,6 @@ export class FormValidationPage {
     }
 
     this.submitResult.set(form.submit());
-  }
-
-  protected loadValidValues(): void {
-    this.reloadForm(validValidationFormData);
-  }
-
-  protected loadEmptyValues(): void {
-    this.reloadForm(emptyValidationFormData);
   }
 
   protected applyExternalErrors(): void {
@@ -121,15 +150,8 @@ export class FormValidationPage {
   }
 
   protected clearExternalErrors(): void {
-    this.reloadForm(this.formData());
-  }
-
-  private reloadForm(data: Record<string, unknown>): void {
-    this.isReady.set(false);
-    this.submitResult.set(null);
     this.externalErrors.set(null);
-    this.formData.set(data);
-    this.showForm.set(false);
-    setTimeout(() => this.showForm.set(true));
+    this.submitResult.set(null);
+    recreateHost(this.isReady, this.showHost);
   }
 }

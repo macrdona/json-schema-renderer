@@ -76,15 +76,15 @@ const EmptyString = '';
  */
 @Injectable()
 export class FormService {
-  private readonly schemaService = inject(SchemaService);
-  private readonly schemaUtils = inject(SchemaUtils);
-  private readonly systemConfigurationService = inject(SystemConfigurationService);
-  private readonly logger = inject(LoggerService);
-  private readonly validators = inject(CUSTOM_VALIDATORS_TOKENS, { optional: true }) as
+  readonly #schemaService = inject(SchemaService);
+  readonly #schemaUtils = inject(SchemaUtils);
+  readonly #systemConfigurationService = inject(SystemConfigurationService);
+  readonly #logger = inject(LoggerService);
+  readonly #validators = inject(CUSTOM_VALIDATORS_TOKENS, { optional: true }) as
     readonly CustomValidatorToken[] | null;
 
-  private form: FormGroup | null = null;
-  private readonly formSubmittedSubject = new Subject<FormSubmittedEvent>();
+  #form: FormGroup | null = null;
+  readonly #formSubmittedSubject = new Subject<FormSubmittedEvent>();
 
   // #region Form details
 
@@ -97,10 +97,10 @@ export class FormService {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   hasControl(controlId: string): boolean {
-    if (!this.schemaUtils.isValidIndexedPropertyId(controlId)) {
+    if (!this.#schemaUtils.isValidIndexedPropertyId(controlId)) {
       throw new InvalidPropertyIdError(InvalidControlIdMessage(controlId), controlId);
     }
-    const control = this.getForm().get(controlId);
+    const control = this.#getForm().get(controlId);
     return control instanceof FormControl || control instanceof FormArray;
   }
 
@@ -118,7 +118,7 @@ export class FormService {
       return false;
     }
 
-    return this.getForm().get(controlId) instanceof FormControl;
+    return this.#getForm().get(controlId) instanceof FormControl;
   }
 
   /**
@@ -135,7 +135,7 @@ export class FormService {
       return false;
     }
 
-    const control = this.getForm().get(controlId);
+    const control = this.#getForm().get(controlId);
     if (!(control instanceof FormArray)) {
       return false;
     }
@@ -153,7 +153,7 @@ export class FormService {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   getValue(controlId: string): unknown {
-    const control = this.getControl(controlId);
+    const control = this.#getControl(controlId);
     if (control.disabled) {
       return control instanceof FormArray ? [] : null;
     }
@@ -171,7 +171,7 @@ export class FormService {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   valueChanges(controlId: string): Observable<unknown> {
-    return this.getControl(controlId).valueChanges as Observable<unknown>;
+    return this.#getControl(controlId).valueChanges as Observable<unknown>;
   }
 
   /**
@@ -184,7 +184,7 @@ export class FormService {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   statusChanges(controlId: string): Observable<FormControlStatus> {
-    return this.getControl(controlId).statusChanges;
+    return this.#getControl(controlId).statusChanges;
   }
 
   /**
@@ -197,7 +197,7 @@ export class FormService {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   events(controlId: string): Observable<unknown> {
-    return this.getControl(controlId).events as Observable<unknown>;
+    return this.#getControl(controlId).events as Observable<unknown>;
   }
 
   /**
@@ -207,7 +207,7 @@ export class FormService {
    * @see submit
    */
   formSubmittedEvents(): Observable<FormSubmittedEvent> {
-    return this.formSubmittedSubject.asObservable();
+    return this.#formSubmittedSubject.asObservable();
   }
 
   /**
@@ -220,7 +220,7 @@ export class FormService {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   isInvalid(controlId: string): boolean {
-    return this.getControl(controlId).invalid;
+    return this.#getControl(controlId).invalid;
   }
 
   /**
@@ -233,7 +233,7 @@ export class FormService {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   isTouched(controlId: string): boolean {
-    return this.getControl(controlId).touched;
+    return this.#getControl(controlId).touched;
   }
 
   /**
@@ -246,7 +246,7 @@ export class FormService {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   isDirty(controlId: string): boolean {
-    return this.getControl(controlId).dirty;
+    return this.#getControl(controlId).dirty;
   }
 
   /**
@@ -259,7 +259,7 @@ export class FormService {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   isDisabled(controlId: string): boolean {
-    return this.getControl(controlId).disabled;
+    return this.#getControl(controlId).disabled;
   }
 
   /**
@@ -272,24 +272,24 @@ export class FormService {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   getStatus(controlId: string): FormControlStatus {
-    return this.getControl(controlId).status;
+    return this.#getControl(controlId).status;
   }
 
-  private getForm(): FormGroup {
-    this.ensureInitialized();
-    return this.form as FormGroup;
+  #getForm(): FormGroup {
+    this.#ensureInitialized();
+    return this.#form as FormGroup;
   }
 
-  private getControl(controlId: string): FormControl | FormArray {
+  #getControl(controlId: string): FormControl | FormArray {
     if (!this.hasControl(controlId)) {
       throw new MissingControlError(MissingControlMessage(controlId), controlId);
     }
 
-    return this.getForm().get(controlId) as FormControl | FormArray;
+    return this.#getForm().get(controlId) as FormControl | FormArray;
   }
 
-  private getFormControl(controlId: string): FormControl {
-    const control = this.getControl(controlId);
+  #getFormControl(controlId: string): FormControl {
+    const control = this.#getControl(controlId);
     if (control instanceof FormControl) {
       return control;
     }
@@ -297,8 +297,8 @@ export class FormService {
     throw new MissingControlError(NotFormControlMessage(controlId), controlId);
   }
 
-  private getFormArray(controlId: string): FormArray {
-    const control = this.getControl(controlId);
+  #getFormArray(controlId: string): FormArray {
+    const control = this.#getControl(controlId);
     if (control instanceof FormArray) {
       return control;
     }
@@ -306,8 +306,8 @@ export class FormService {
     throw new MissingControlError(NotFormArrayMessage(controlId), controlId);
   }
 
-  private ensureInitialized(): void {
-    if (this.form === null) {
+  #ensureInitialized(): void {
+    if (this.#form === null) {
       throw new JsonSchemaRendererCoreError(UninitializedMessage);
     }
   }
@@ -331,8 +331,8 @@ export class FormService {
    * @throws {JsonSchemaPropertyError} when an array schema does not declare a single items schema
    */
   updateValue(controlId: string, value: unknown): void {
-    const control = this.getFormControl(controlId);
-    const parsed = this.parsePropertyValue(controlId, value);
+    const control = this.#getFormControl(controlId);
+    const parsed = this.#parsePropertyValue(controlId, value);
     control.setValue(parsed);
   }
 
@@ -345,7 +345,7 @@ export class FormService {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   clearValue(controlId: string): void {
-    const control = this.getControl(controlId);
+    const control = this.#getControl(controlId);
     if (control instanceof FormArray) {
       control.clear();
       return;
@@ -364,7 +364,7 @@ export class FormService {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   disable(controlId: string, onlySelf = false): void {
-    this.getControl(controlId).disable({ onlySelf });
+    this.#getControl(controlId).disable({ onlySelf });
   }
 
   /**
@@ -377,7 +377,7 @@ export class FormService {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   enable(controlId: string, onlySelf = false): void {
-    this.getControl(controlId).enable({ onlySelf });
+    this.#getControl(controlId).enable({ onlySelf });
   }
 
   /**
@@ -390,7 +390,7 @@ export class FormService {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   markAsDirty(controlId: string, onlySelf = false): void {
-    this.getControl(controlId).markAsDirty({ onlySelf });
+    this.#getControl(controlId).markAsDirty({ onlySelf });
   }
 
   /**
@@ -403,7 +403,7 @@ export class FormService {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   markAsPristine(controlId: string, onlySelf = false): void {
-    this.getControl(controlId).markAsPristine({ onlySelf });
+    this.#getControl(controlId).markAsPristine({ onlySelf });
   }
 
   /**
@@ -416,7 +416,7 @@ export class FormService {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   markAsTouched(controlId: string, onlySelf = false): void {
-    this.getControl(controlId).markAsTouched({ onlySelf });
+    this.#getControl(controlId).markAsTouched({ onlySelf });
   }
 
   /**
@@ -429,7 +429,7 @@ export class FormService {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   markAsUntouched(controlId: string, onlySelf = false): void {
-    this.getControl(controlId).markAsUntouched({ onlySelf });
+    this.#getControl(controlId).markAsUntouched({ onlySelf });
   }
 
   /**
@@ -448,9 +448,9 @@ export class FormService {
    * @throws {JsonSchemaPropertyError} when an array schema does not declare a single items schema
    */
   updateArrayValue(controlId: string, index: number, value: unknown): void {
-    const array = this.getFormArray(controlId);
-    this.assertIndex(array, controlId, index);
-    const replacement = this.createArrayItem(value, this.joinIndexedPropertyId(controlId, index));
+    const array = this.#getFormArray(controlId);
+    this.#assertIndex(array, controlId, index);
+    const replacement = this.#createArrayItem(value, this.#joinIndexedPropertyId(controlId, index));
     array.setControl(index, replacement);
   }
 
@@ -469,10 +469,10 @@ export class FormService {
    * @throws {JsonSchemaPropertyError} when an array schema does not declare a single items schema
    */
   addArrayValue(controlId: string, value: unknown): void {
-    const array = this.getFormArray(controlId);
-    const control = this.createArrayItem(
+    const array = this.#getFormArray(controlId);
+    const control = this.#createArrayItem(
       value,
-      this.joinIndexedPropertyId(controlId, array.length),
+      this.#joinIndexedPropertyId(controlId, array.length),
     );
     array.push(control);
   }
@@ -489,32 +489,32 @@ export class FormService {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   removeArrayValue(controlId: string, index: number): void {
-    const array = this.getFormArray(controlId);
-    this.assertIndex(array, controlId, index);
+    const array = this.#getFormArray(controlId);
+    this.#assertIndex(array, controlId, index);
     array.removeAt(index);
   }
 
-  private parsePropertyValue(propertyId: string, value: unknown): unknown {
-    let schema = this.propertySchema(propertyId);
-    if (this.schemaUtils.getPropertyType(schema, propertyId) === JsonSchemaType.Array) {
-      schema = this.schemaUtils.getItemsSchema(schema, propertyId);
+  #parsePropertyValue(propertyId: string, value: unknown): unknown {
+    let schema = this.#propertySchema(propertyId);
+    if (this.#schemaUtils.getPropertyType(schema, propertyId) === JsonSchemaType.Array) {
+      schema = this.#schemaUtils.getItemsSchema(schema, propertyId);
     }
 
-    return this.schemaUtils.parseValue(schema, value, propertyId);
+    return this.#schemaUtils.parseValue(schema, value, propertyId);
   }
 
-  private arrayItemSchema(controlId: string): JsonSchema {
-    return this.schemaUtils.getItemsSchema(this.propertySchema(controlId), controlId);
+  #arrayItemSchema(controlId: string): JsonSchema {
+    return this.#schemaUtils.getItemsSchema(this.#propertySchema(controlId), controlId);
   }
 
-  private assertIndex(array: FormArray, controlId: string, index: number): void {
+  #assertIndex(array: FormArray, controlId: string, index: number): void {
     if (!Number.isInteger(index) || index < 0 || index >= array.length) {
       throw new MissingControlError(ArrayIndexMessage(controlId, index), controlId);
     }
   }
 
-  private propertySchema(propertyId: string): JsonSchema {
-    return this.schemaUtils.resolvePropertySchema(this.getRootDataSchema(), propertyId);
+  #propertySchema(propertyId: string): JsonSchema {
+    return this.#schemaUtils.resolvePropertySchema(this.#getRootDataSchema(), propertyId);
   }
 
   // #endregion
@@ -533,84 +533,84 @@ export class FormService {
    * @throws {JsonSchemaPropertyError} when an array schema does not declare a single items schema, or an array of objects contains nested objects or arrays of non-primitive items
    */
   initialize(data: Record<string, unknown> | null | undefined): void {
-    if (this.form !== null) {
+    if (this.#form !== null) {
       throw new JsonSchemaRendererCoreError(AlreadyInitializedMessage);
     }
 
     const source = data ?? {};
-    if (!this.isPlainObject(source)) {
+    if (!this.#isPlainObject(source)) {
       throw new JsonSchemaParserError(ObjectParseMessage, EmptyString, JsonSchemaType.Object);
     }
 
-    const rootSchema = this.getRootDataSchema();
-    if (this.schemaUtils.getPropertyType(rootSchema) !== JsonSchemaType.Object) {
+    const rootSchema = this.#getRootDataSchema();
+    if (this.#schemaUtils.getPropertyType(rootSchema) !== JsonSchemaType.Object) {
       throw new JsonSchemaParserError(ObjectParseMessage, EmptyString, JsonSchemaType.Object);
     }
 
-    this.form = this.buildGroup(rootSchema, source, EmptyString);
+    this.#form = this.#buildGroup(rootSchema, source, EmptyString);
   }
 
-  private buildGroup(schema: JsonSchema, value: unknown, propertyIdPrefix: string): FormGroup {
-    const data = this.readObjectValue(schema, value, propertyIdPrefix);
+  #buildGroup(schema: JsonSchema, value: unknown, propertyIdPrefix: string): FormGroup {
+    const data = this.#readObjectValue(schema, value, propertyIdPrefix);
     const controls: Record<string, FormControl | FormGroup | FormArray> = {};
 
     for (const key of Object.keys(schema.properties ?? {})) {
       const childValue = Object.prototype.hasOwnProperty.call(data, key) ? data[key] : undefined;
-      const propertyId = this.joinPropertyId(propertyIdPrefix, key);
-      controls[key] = this.buildProperty(childValue, propertyId);
+      const propertyId = this.#joinPropertyId(propertyIdPrefix, key);
+      controls[key] = this.#buildProperty(childValue, propertyId);
     }
 
     return new FormGroup(controls);
   }
 
-  private buildProperty(value: unknown, propertyId: string): FormControl | FormGroup | FormArray {
-    const resolved = this.propertySchema(propertyId);
-    const type = this.schemaUtils.getPropertyType(resolved, propertyId);
+  #buildProperty(value: unknown, propertyId: string): FormControl | FormGroup | FormArray {
+    const resolved = this.#propertySchema(propertyId);
+    const type = this.#schemaUtils.getPropertyType(resolved, propertyId);
 
     if (type === JsonSchemaType.Object) {
-      return this.buildGroup(resolved, value, propertyId);
+      return this.#buildGroup(resolved, value, propertyId);
     }
 
     if (type === JsonSchemaType.Array) {
-      return this.buildArray(resolved, value, propertyId);
+      return this.#buildArray(resolved, value, propertyId);
     }
 
     const parsed =
-      value === undefined ? null : this.schemaUtils.parseValue(resolved, value, propertyId);
+      value === undefined ? null : this.#schemaUtils.parseValue(resolved, value, propertyId);
     return new FormControl(parsed, {
-      validators: this.createValidators(resolved, propertyId),
+      validators: this.#createValidators(resolved, propertyId),
     });
   }
 
-  private buildArray(schema: JsonSchema, value: unknown, propertyId: string): FormArray {
-    const entries = this.readArrayValue(schema, value, propertyId);
-    const itemSchema = this.arrayItemSchema(propertyId);
-    const itemType = this.schemaUtils.getPropertyType(itemSchema, propertyId);
+  #buildArray(schema: JsonSchema, value: unknown, propertyId: string): FormArray {
+    const entries = this.#readArrayValue(schema, value, propertyId);
+    const itemSchema = this.#arrayItemSchema(propertyId);
+    const itemType = this.#schemaUtils.getPropertyType(itemSchema, propertyId);
 
     if (itemType === JsonSchemaType.Object) {
-      this.assertArrayItemIsValid(itemSchema, propertyId);
+      this.#assertArrayItemIsValid(itemSchema, propertyId);
     } else if (itemType === JsonSchemaType.Array || itemType === JsonSchemaType.Jsonb) {
       throw new JsonSchemaTypeError(UnsupportedArrayItemsMessage, propertyId, itemType);
     }
 
     return new FormArray(
       entries.map((entry, index) =>
-        this.createArrayItem(entry, this.joinIndexedPropertyId(propertyId, index)),
+        this.#createArrayItem(entry, this.#joinIndexedPropertyId(propertyId, index)),
       ),
-      { validators: this.createValidators(schema, propertyId) },
+      { validators: this.#createValidators(schema, propertyId) },
     );
   }
 
-  private createArrayItem(value: unknown, itemPropertyId: string): FormControl | FormGroup {
-    const resolved = this.arrayItemSchema(itemPropertyId);
-    const type = this.schemaUtils.getPropertyType(resolved, itemPropertyId);
+  #createArrayItem(value: unknown, itemPropertyId: string): FormControl | FormGroup {
+    const resolved = this.#arrayItemSchema(itemPropertyId);
+    const type = this.#schemaUtils.getPropertyType(resolved, itemPropertyId);
 
     if (type === JsonSchemaType.Object) {
-      return this.buildGroup(resolved, value, itemPropertyId);
+      return this.#buildGroup(resolved, value, itemPropertyId);
     }
 
-    return new FormControl(this.schemaUtils.parseValue(resolved, value, itemPropertyId), {
-      validators: this.createValidators(resolved, itemPropertyId),
+    return new FormControl(this.#schemaUtils.parseValue(resolved, value, itemPropertyId), {
+      validators: this.#createValidators(resolved, itemPropertyId),
     });
   }
 
@@ -620,11 +620,11 @@ export class FormService {
    * @param itemSchema - the schema definition of the array items
    * @param arrayPropertyId - the property identifier of the array
    */
-  private assertArrayItemIsValid(itemSchema: JsonSchema, arrayPropertyId: string): void {
+  #assertArrayItemIsValid(itemSchema: JsonSchema, arrayPropertyId: string): void {
     for (const key of Object.keys(itemSchema.properties ?? {})) {
-      const propertyId = this.joinPropertyId(arrayPropertyId, key);
-      const resolved = this.propertySchema(propertyId);
-      const type = this.schemaUtils.getPropertyType(resolved, propertyId);
+      const propertyId = this.#joinPropertyId(arrayPropertyId, key);
+      const resolved = this.#propertySchema(propertyId);
+      const type = this.#schemaUtils.getPropertyType(resolved, propertyId);
 
       if (type === JsonSchemaType.Object) {
         throw new JsonSchemaPropertyError(ArrayItemObjectDepthMessage(propertyId), propertyId);
@@ -634,8 +634,8 @@ export class FormService {
         continue;
       }
 
-      const resolvedItems = this.schemaUtils.getItemsSchema(resolved, propertyId);
-      const itemType = this.schemaUtils.getPropertyType(resolvedItems, propertyId);
+      const resolvedItems = this.#schemaUtils.getItemsSchema(resolved, propertyId);
+      const itemType = this.#schemaUtils.getPropertyType(resolvedItems, propertyId);
       if (
         itemType === JsonSchemaType.Object ||
         itemType === JsonSchemaType.Array ||
@@ -646,7 +646,7 @@ export class FormService {
     }
   }
 
-  private readObjectValue(
+  #readObjectValue(
     schema: JsonSchema,
     value: unknown,
     propertyId = EmptyString,
@@ -656,24 +656,24 @@ export class FormService {
     }
 
     if (value === null) {
-      this.schemaUtils.parseValue(schema, null, propertyId);
+      this.#schemaUtils.parseValue(schema, null, propertyId);
       return {};
     }
 
-    if (!this.isPlainObject(value)) {
+    if (!this.#isPlainObject(value)) {
       throw new JsonSchemaParserError(ObjectParseMessage, propertyId, JsonSchemaType.Object);
     }
 
     return value;
   }
 
-  private readArrayValue(schema: JsonSchema, value: unknown, propertyId = EmptyString): unknown[] {
+  #readArrayValue(schema: JsonSchema, value: unknown, propertyId = EmptyString): unknown[] {
     if (value === undefined) {
       return [];
     }
 
     if (value === null) {
-      this.schemaUtils.parseValue(schema, null, propertyId);
+      this.#schemaUtils.parseValue(schema, null, propertyId);
       return [];
     }
 
@@ -692,18 +692,18 @@ export class FormService {
    * @param propertyId - the property identifier of the property
    * @returns an array of validators to attach to the form control or form array
    */
-  private createValidators(schema: JsonSchema, propertyId: string): ValidatorFn[] {
-    if (!this.systemConfigurationService.getEnableFormDataValidation()) {
+  #createValidators(schema: JsonSchema, propertyId: string): ValidatorFn[] {
+    if (!this.#systemConfigurationService.getEnableFormDataValidation()) {
       return [];
     }
 
-    const validators = this.validators ?? [];
+    const validators = this.#validators ?? [];
     if (validators.length === 0) {
       return [];
     }
 
-    const validatorPropertyId = this.schemaUtils.stripIndexSegments(propertyId);
-    const rootSchema = this.getRootDataSchema();
+    const validatorPropertyId = this.#schemaUtils.stripIndexSegments(propertyId);
+    const rootSchema = this.#getRootDataSchema();
     const customValidators = validators.map((validator) =>
       validator.func({
         schema,
@@ -722,20 +722,20 @@ export class FormService {
           }
         }
 
-        return this.toCustomValidationErrors(customValidationErrors);
+        return this.#toCustomValidationErrors(customValidationErrors);
       },
     ];
   }
 
-  private getRootDataSchema(): JsonSchema {
-    return this.schemaService.getDataSchema(this.systemConfigurationService.getInstanceId());
+  #getRootDataSchema(): JsonSchema {
+    return this.#schemaService.getDataSchema(this.#systemConfigurationService.getInstanceId());
   }
 
-  private joinPropertyId(prefix: string, key: string): string {
+  #joinPropertyId(prefix: string, key: string): string {
     return prefix.length === 0 ? key : `${prefix}${PropertyPathSeparator}${key}`;
   }
 
-  private isPlainObject(value: unknown): value is Record<string, unknown> {
+  #isPlainObject(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
   }
 
@@ -753,7 +753,7 @@ export class FormService {
    * @throws {JsonSchemaRendererCoreError} when the form has not been initialized
    */
   getErrors(controlId: string): CustomValidationError[] {
-    return this.readCustomErrors(this.getControl(controlId).errors);
+    return this.#readCustomErrors(this.#getControl(controlId).errors);
   }
 
   /**
@@ -769,14 +769,14 @@ export class FormService {
     const errorsByControl = new Map<FormControl | FormArray, CustomValidationError[]>();
 
     for (const entry of errors) {
-      if (!this.schemaUtils.isValidIndexedPropertyId(entry.controlId)) {
-        this.logger.warn(ExternalErrorInvalidIdWarning(entry.controlId));
+      if (!this.#schemaUtils.isValidIndexedPropertyId(entry.controlId)) {
+        this.#logger.warn(ExternalErrorInvalidIdWarning(entry.controlId));
         continue;
       }
 
-      const control = this.findExternalErrorControl(entry.controlId);
+      const control = this.#findExternalErrorControl(entry.controlId);
       if (control === null) {
-        this.logger.warn(ExternalErrorOmittedWarning(entry.controlId));
+        this.#logger.warn(ExternalErrorOmittedWarning(entry.controlId));
         continue;
       }
 
@@ -784,12 +784,12 @@ export class FormService {
     }
 
     for (const [control, controlErrors] of errorsByControl) {
-      this.setCustomErrors(control, controlErrors);
+      this.#setCustomErrors(control, controlErrors);
     }
   }
 
-  private findExternalErrorControl(controlId: string): FormControl | FormArray | null {
-    const control = this.getForm().get(controlId);
+  #findExternalErrorControl(controlId: string): FormControl | FormArray | null {
+    const control = this.#getForm().get(controlId);
     return control instanceof FormControl || control instanceof FormArray ? control : null;
   }
 
@@ -799,32 +799,32 @@ export class FormService {
    * @param path - the control ID path used to identify errors
    * @returns the collected validation errors
    */
-  private collectErrors(control: AbstractControl, path: string): FormSubmitControlError[] {
+  #collectErrors(control: AbstractControl, path: string): FormSubmitControlError[] {
     const errors: FormSubmitControlError[] = [];
 
     if (control instanceof FormControl || control instanceof FormArray) {
-      for (const error of this.readCustomErrors(control.errors)) {
+      for (const error of this.#readCustomErrors(control.errors)) {
         errors.push({ controlId: path, error });
       }
     }
 
     if (control instanceof FormGroup) {
       for (const [key, child] of Object.entries(control.controls)) {
-        errors.push(...this.collectErrors(child, this.joinPropertyId(path, key)));
+        errors.push(...this.#collectErrors(child, this.#joinPropertyId(path, key)));
       }
       return errors;
     }
 
     if (control instanceof FormArray) {
       control.controls.forEach((child, index) => {
-        errors.push(...this.collectErrors(child, this.joinIndexedPropertyId(path, index)));
+        errors.push(...this.#collectErrors(child, this.#joinIndexedPropertyId(path, index)));
       });
     }
 
     return errors;
   }
 
-  private readCustomErrors(errors: ValidationErrors | null): CustomValidationError[] {
+  #readCustomErrors(errors: ValidationErrors | null): CustomValidationError[] {
     if (errors === null) {
       return [];
     }
@@ -839,7 +839,7 @@ export class FormService {
     );
   }
 
-  private joinIndexedPropertyId(prefix: string, index: number): string {
+  #joinIndexedPropertyId(prefix: string, index: number): string {
     return prefix.length === 0 ? String(index) : `${prefix}${PropertyPathSeparator}${index}`;
   }
 
@@ -856,22 +856,22 @@ export class FormService {
    * @throws {JsonSchemaRendererCoreError} when the form or the system configuration has not been initialized
    */
   submit(): FormSubmitResult {
-    const form = this.getForm();
-    this.updateTreeValueAndValidity(form);
-    this.formSubmittedSubject.next(new FormSubmittedEvent(form));
+    const form = this.#getForm();
+    this.#updateTreeValueAndValidity(form);
+    this.#formSubmittedSubject.next(new FormSubmittedEvent(form));
 
     if (form.invalid) {
       return {
         status: FormSubmitStatus.Invalid,
-        errors: this.collectErrors(form, EmptyString),
+        errors: this.#collectErrors(form, EmptyString),
       };
     }
 
     const data = form.value as Record<string, unknown>;
-    if (this.systemConfigurationService.getEnableFormDataCleanup()) {
+    if (this.#systemConfigurationService.getEnableFormDataCleanup()) {
       return {
         status: FormSubmitStatus.Valid,
-        data: this.cleanupValue(data) as Record<string, unknown>,
+        data: this.#cleanupValue(data) as Record<string, unknown>,
       };
     }
 
@@ -886,9 +886,9 @@ export class FormService {
    *
    * @param control - the control to update
    */
-  private updateTreeValueAndValidity(control: AbstractControl): void {
+  #updateTreeValueAndValidity(control: AbstractControl): void {
     if (control instanceof FormGroup) {
-      Object.values(control.controls).forEach((child) => this.updateTreeValueAndValidity(child));
+      Object.values(control.controls).forEach((child) => this.#updateTreeValueAndValidity(child));
       control.updateValueAndValidity({
         onlySelf: true,
         emitEvent: false,
@@ -897,13 +897,13 @@ export class FormService {
     }
 
     if (control instanceof FormArray) {
-      control.controls.forEach((child) => this.updateTreeValueAndValidity(child));
-      this.updateControlValueAndValidity(control);
+      control.controls.forEach((child) => this.#updateTreeValueAndValidity(child));
+      this.#updateControlValueAndValidity(control);
       return;
     }
 
     if (control instanceof FormControl) {
-      this.updateControlValueAndValidity(control);
+      this.#updateControlValueAndValidity(control);
     }
   }
 
@@ -912,13 +912,13 @@ export class FormService {
    *
    * @param control - the control to update
    */
-  private updateControlValueAndValidity(control: FormControl | FormArray): void {
-    const existingErrors = this.readCustomErrors(control.errors);
+  #updateControlValueAndValidity(control: FormControl | FormArray): void {
+    const existingErrors = this.#readCustomErrors(control.errors);
     control.updateValueAndValidity({
       onlySelf: true,
       emitEvent: false,
     });
-    this.restoreCustomErrors(control, existingErrors);
+    this.#restoreCustomErrors(control, existingErrors);
   }
 
   /**
@@ -927,7 +927,7 @@ export class FormService {
    * @param control - the control to restore errors on
    * @param existingErrors - the custom validation errors to restore
    */
-  private restoreCustomErrors(
+  #restoreCustomErrors(
     control: FormControl | FormArray,
     existingErrors: CustomValidationError[],
   ): void {
@@ -935,7 +935,7 @@ export class FormService {
       return;
     }
 
-    const nextErrors = this.readCustomErrors(control.errors);
+    const nextErrors = this.#readCustomErrors(control.errors);
     const merged = [...nextErrors];
     for (const error of existingErrors) {
       if (!merged.some((entry) => entry.type === error.type)) {
@@ -947,14 +947,14 @@ export class FormService {
       return;
     }
 
-    this.setCustomErrors(control, merged);
+    this.#setCustomErrors(control, merged);
   }
 
-  private setCustomErrors(control: FormControl | FormArray, errors: CustomValidationError[]): void {
-    control.setErrors(this.toCustomValidationErrors(errors));
+  #setCustomErrors(control: FormControl | FormArray, errors: CustomValidationError[]): void {
+    control.setErrors(this.#toCustomValidationErrors(errors));
   }
 
-  private toCustomValidationErrors(errors: CustomValidationError[]): ValidationErrors | null {
+  #toCustomValidationErrors(errors: CustomValidationError[]): ValidationErrors | null {
     if (errors.length === 0) {
       return null;
     }
@@ -968,25 +968,25 @@ export class FormService {
    * @param value - the value to clean up
    * @returns the cleaned value, or undefined if the value is empty
    */
-  private cleanupValue(value: unknown): unknown {
-    if (this.isEmptyValue(value)) {
+  #cleanupValue(value: unknown): unknown {
+    if (this.#isEmptyValue(value)) {
       return undefined;
     }
 
     if (Array.isArray(value)) {
       return value
-        .map((entry) => this.cleanupValue(entry))
-        .filter((entry) => !this.isEmptyValue(entry));
+        .map((entry) => this.#cleanupValue(entry))
+        .filter((entry) => !this.#isEmptyValue(entry));
     }
 
-    if (!this.isPlainObject(value)) {
+    if (!this.#isPlainObject(value)) {
       return value;
     }
 
     const result: Record<string, unknown> = {};
     for (const [key, entry] of Object.entries(value)) {
-      const cleaned = this.cleanupValue(entry);
-      if (!this.isEmptyValue(cleaned)) {
+      const cleaned = this.#cleanupValue(entry);
+      if (!this.#isEmptyValue(cleaned)) {
         result[key] = cleaned;
       }
     }
@@ -994,7 +994,7 @@ export class FormService {
     return result;
   }
 
-  private isEmptyValue(value: unknown): boolean {
+  #isEmptyValue(value: unknown): boolean {
     return value === null || value === undefined || value === EmptyString;
   }
 

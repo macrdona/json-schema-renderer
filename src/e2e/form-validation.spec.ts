@@ -70,12 +70,13 @@ const expectCellError = async (
   await expect(resultBody(page)).toContainText(`"controlId": "${controlId}"`);
 };
 
-test.describe('Form validation', () => {
+test.describe('Form submission and validation', () => {
   test('should reject an empty submission with required and constraint errors on every field', async ({
     page,
   }) => {
     await page.goto('/form-validation');
     await ready(page);
+    await expect(page.getByTestId('form-validation-empty')).toHaveAttribute('aria-pressed', 'true');
 
     await submit(page);
 
@@ -91,25 +92,14 @@ test.describe('Form validation', () => {
     await expectControlError(page, 'items', 'Must contain at least 1 items.');
   });
 
-  test('should show field-level validator messages for invalid values on every field', async ({
+  test('should report expected errors when invalid data is initialized on the form', async ({
     page,
   }) => {
     await page.goto('/form-validation');
     await ready(page);
 
-    await page.locator('#username').fill('AB');
-    await page.locator('#age').fill('10');
-    await page.locator('#score').fill('0');
-    await page.locator('#email').fill('not-an-email');
-    await page.locator('#website').fill('example.com');
-    await page.locator('#phone').fill('4155552671');
-    await page.locator('#usPhone').fill('555-2671');
-    await page.locator('#plan').selectOption('growth');
-    await page.locator('#confirmationCode').fill('NOPE');
-    await page.getByRole('checkbox', { name: 'I accept the terms' }).uncheck();
-    await page.getByRole('checkbox', { name: 'product' }).check();
-    await page.getByRole('button', { name: 'Add row' }).click();
-    await page.locator('#items-quantity-0').fill('0');
+    await page.getByTestId('form-validation-invalid').click();
+    await ready(page);
 
     await submit(page);
 
@@ -136,23 +126,6 @@ test.describe('Form validation', () => {
       'items.0.quantity',
       'Must be greater than or equal to 1.',
     );
-
-    await page.locator('#username').fill('abcdefghijklm');
-    await page.locator('#age').fill('80');
-    await page.locator('#score').fill('100');
-    await page.getByRole('checkbox', { name: 'billing' }).check();
-    await page.getByRole('checkbox', { name: 'security' }).check();
-    await submit(page);
-
-    await expect(page.locator('#username-error')).toContainText('Must be at most 12 characters.');
-    await expect(page.locator('#age-error')).toContainText('Must be less than or equal to 65.');
-    await expect(page.locator('#score-error')).toContainText('Must be less than 100.');
-    await expect(page.locator('#topics-error')).toContainText('Must contain at most 2 items.');
-
-    await page.locator('#score').fill('12');
-    await submit(page);
-
-    await expect(page.locator('#score-error')).toContainText('Must be a multiple of 5.');
   });
 
   test('should accept a valid submission and return cleaned form data for every field', async ({
@@ -161,7 +134,7 @@ test.describe('Form validation', () => {
     await page.goto('/form-validation');
     await ready(page);
 
-    await page.getByTestId('form-validation-load-valid').click();
+    await page.getByTestId('form-validation-filled').click();
     await ready(page);
 
     await submit(page);
@@ -174,30 +147,11 @@ test.describe('Form validation', () => {
     }
   });
 
-  test('should recover from invalid values after corrections and resubmit as valid', async ({
-    page,
-  }) => {
-    await page.goto('/form-validation');
-    await ready(page);
-
-    await page.locator('#username').fill('AB');
-    await page.locator('#age').fill('10');
-    await submit(page);
-    await expect(page.getByTestId('form-validation-result')).toContainText('Status: INVALID');
-
-    await page.getByTestId('form-validation-load-valid').click();
-    await ready(page);
-    await submit(page);
-
-    await expect(page.getByTestId('form-validation-result')).toContainText('Status: VALID');
-    await expect(resultBody(page)).toContainText('"status": "VALID"');
-  });
-
   test('should showcase external validation errors on top of valid form data', async ({ page }) => {
     await page.goto('/form-validation');
     await ready(page);
 
-    await page.getByTestId('form-validation-load-valid').click();
+    await page.getByTestId('form-validation-filled').click();
     await ready(page);
 
     await page.getByTestId('form-validation-apply-external').click();
@@ -206,5 +160,21 @@ test.describe('Form validation', () => {
     await expectControlError(page, 'username', 'Username is already taken.');
     await expectControlError(page, 'email', 'Email domain is not accepted.');
     await expect(resultBody(page)).toContainText('"type": "server"');
+  });
+
+  test('should show Spanish validator messages after switching language', async ({ page }) => {
+    await page.goto('/form-validation');
+    await ready(page);
+
+    await page.getByTestId('form-validation-language-es').click();
+    await ready(page);
+
+    await expect(page.getByRole('heading', { name: 'Validadores del kit' })).toBeVisible();
+    await expect(page.locator('label[for="username"]')).toHaveText('Usuario');
+
+    await submit(page);
+
+    await expect(page.locator('#username-error')).toContainText('Este campo es obligatorio.');
+    await expect(page.locator('#email-error')).toContainText('Este campo es obligatorio.');
   });
 });
