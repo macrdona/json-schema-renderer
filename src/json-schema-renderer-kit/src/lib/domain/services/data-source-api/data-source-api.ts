@@ -14,8 +14,8 @@ const MultiAlreadyRegisteredMessage = (controlId: string): string =>
  */
 @Injectable({ providedIn: 'root' })
 export class DataSourceApi {
-  private readonly asyncSources = new Map<string, Observable<DataSourceOptions>>();
-  private readonly multiSources = new Map<string, MultiDataSource>();
+  readonly #asyncSources = new Map<string, Observable<DataSourceOptions>>();
+  readonly #multiSources = new Map<string, MultiDataSource>();
 
   /**
    * Registers an async data source for a control. The observable is subscribed to at most once and its first emission is reused.
@@ -27,11 +27,11 @@ export class DataSourceApi {
    * @see registerMulti
    */
   registerAsync(controlId: string, source: AsyncDataSource): void {
-    if (this.asyncSources.has(controlId)) {
+    if (this.#asyncSources.has(controlId)) {
       throw new JsonSchemaRendererKitError(AsyncAlreadyRegisteredMessage(controlId));
     }
 
-    this.asyncSources.set(controlId, source.pipe(take(1), shareReplay(1)));
+    this.#asyncSources.set(controlId, source.pipe(take(1), shareReplay(1)));
   }
 
   /**
@@ -45,11 +45,11 @@ export class DataSourceApi {
    * @see registerAsync
    */
   registerMulti(controlId: string, source: MultiDataSource): void {
-    if (this.multiSources.has(controlId)) {
+    if (this.#multiSources.has(controlId)) {
       throw new JsonSchemaRendererKitError(MultiAlreadyRegisteredMessage(controlId));
     }
 
-    this.multiSources.set(controlId, source);
+    this.#multiSources.set(controlId, source);
   }
 
   /**
@@ -60,7 +60,7 @@ export class DataSourceApi {
    * @see registerAsync
    */
   getAsync(controlId: string): Observable<DataSourceOptions> | undefined {
-    return this.asyncSources.get(controlId);
+    return this.#asyncSources.get(controlId);
   }
 
   /**
@@ -73,7 +73,7 @@ export class DataSourceApi {
    * @see registerMulti
    */
   getMulti(controlId: string, parameter: unknown): Observable<DataSourceOptions> | undefined {
-    const source = this.multiSources.get(controlId);
+    const source = this.#multiSources.get(controlId);
     if (source === undefined) {
       return undefined;
     }

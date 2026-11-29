@@ -13,7 +13,9 @@ import {
   readEnum,
   readInteger,
   readOptionalString,
+  readOptionalTranslatable,
   requireCardFields,
+  TranslatableOptionSchema,
   type CardField,
 } from '../../shared';
 import { isEmptyValue } from '../../validators/validator-utils';
@@ -74,10 +76,10 @@ type FieldCardFieldView = {
  * Options:
  * - `fields` (required): the fields of the card, each with a `propertyId`, a translatable `label`, and optional `monospace`, `multiline`,
  *   and `span` settings
- * - `title`: the title of the card
+ * - `title`: the translatable title of the card
  * - `layout`: one of columns or rows. Defaults to columns.
  * - `columns`: the number of columns of the columns layout, from 1 to 4. Defaults to 3.
- * - `actionLabel`: the label of the action link displayed in the card header
+ * - `actionLabel`: the translatable label of the action link displayed in the card header
  * - `actionHref`: the URL of the action link. Defaults to "#".
  *
  * A {@link JsonSchemaRendererKitError} is thrown when a field does not match a property of the object schema.
@@ -123,10 +125,10 @@ export class ReadOnlyCard extends AbstractKitViewControl {
     type: JsonSchemaType.Object,
     required: [FieldCardOption.Fields],
     properties: {
-      title: { type: JsonSchemaType.String },
+      title: TranslatableOptionSchema,
       layout: { type: JsonSchemaType.String, enum: [...LAYOUTS] },
       columns: { type: JsonSchemaType.Integer, minimum: MinColumnCount, maximum: MaxColumnCount },
-      actionLabel: { type: JsonSchemaType.String },
+      actionLabel: TranslatableOptionSchema,
       actionHref: { type: JsonSchemaType.String },
       fields: {
         type: JsonSchemaType.Array,
@@ -137,7 +139,7 @@ export class ReadOnlyCard extends AbstractKitViewControl {
   };
 
   protected readonly title = computed(() =>
-    readOptionalString(this.uiElement().options, FieldCardOption.Title),
+    readOptionalTranslatable(this.uiElement().options, FieldCardOption.Title),
   );
   protected readonly layout = computed(() =>
     readEnum(this.uiElement().options, FieldCardOption.Layout, LAYOUTS, FieldCardLayout.Columns),
@@ -154,7 +156,7 @@ export class ReadOnlyCard extends AbstractKitViewControl {
     Math.min(TabletMaxColumns, this.columnCount()),
   );
   protected readonly actionLabel = computed(() =>
-    readOptionalString(this.uiElement().options, FieldCardOption.ActionLabel),
+    readOptionalTranslatable(this.uiElement().options, FieldCardOption.ActionLabel),
   );
   protected readonly actionHref = computed(
     () =>
@@ -174,7 +176,7 @@ export class ReadOnlyCard extends AbstractKitViewControl {
   );
   protected readonly fields = computed((): readonly FieldCardFieldView[] => {
     const useColumns = this.useColumns();
-    return this.cardFields().map((field) => this.toFieldView(field, useColumns));
+    return this.cardFields().map((field) => this.#toFieldView(field, useColumns));
   });
 
   protected override validateSchemaTypeCompatibility(controlId: string): void {
@@ -189,8 +191,8 @@ export class ReadOnlyCard extends AbstractKitViewControl {
     );
   }
 
-  private toFieldView(field: CardField, useColumns: boolean): FieldCardFieldView {
-    const rawValue = this.resolveFieldValue(field.propertyId);
+  #toFieldView(field: CardField, useColumns: boolean): FieldCardFieldView {
+    const rawValue = this.#resolveFieldValue(field.propertyId);
     const empty = isEmptyValue(rawValue);
     return {
       propertyId: field.propertyId,
@@ -203,7 +205,7 @@ export class ReadOnlyCard extends AbstractKitViewControl {
     };
   }
 
-  private resolveFieldValue(propertyId: string): unknown {
+  #resolveFieldValue(propertyId: string): unknown {
     const path = `${this.uiElement().controlId}${PropertyPathSeparator}${propertyId}`;
     return this.viewDataApi.hasProperty(path) ? this.viewDataApi.getValue(path) : undefined;
   }

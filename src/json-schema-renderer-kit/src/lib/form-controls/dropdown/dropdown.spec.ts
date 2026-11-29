@@ -457,7 +457,7 @@ describe('DropdownTests', () => {
   describe('onElementChange', () => {
     const multiOptions = { [KitFormControlOption.ChoicesSource]: ChoiceSource.Multi };
 
-    it('should hide the dropdown without destroying it when a hidden change is met', () => {
+    it('should hide and disable the dropdown without destroying it when a hidden change is met', () => {
       render({ choices: ['Peru'] });
 
       elementChanges$.next(hiddenEvent(true));
@@ -465,7 +465,7 @@ describe('DropdownTests', () => {
 
       expect((fixture.nativeElement as HTMLElement).hidden).toBe(true);
       expect(query('select')).not.toBeNull();
-      expect(formDataApi.disable).not.toHaveBeenCalled();
+      expect(formDataApi.disable).toHaveBeenCalledWith(controlId);
       expect(formDataApi.clearValue).not.toHaveBeenCalled();
     });
 

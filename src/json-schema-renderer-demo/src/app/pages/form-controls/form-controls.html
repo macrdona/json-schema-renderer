@@ -1,0 +1,29 @@
+<section aria-labelledby="form-controls-heading">
+  <h1 id="form-controls-heading" class="h3 mb-2">{{ DemoPageTitle.FormControls }}</h1>
+  <p class="text-body-secondary mb-3">
+    Nested layouts with every kit form control, content, and layout. Switch between empty and filled
+    data, and between English and Spanish.
+  </p>
+
+  <app-demo-toolbar
+    [testIdPrefix]="testIdPrefix"
+    [dataMode]="dataMode()"
+    [languageCode]="languageCode()"
+    (dataModeChange)="setDataMode($event)"
+    (languageChange)="setLanguage($event)"
+  />
+
+  <p class="small text-body-secondary" role="status" data-testid="form-controls-ready">
+    {{ ReadyStateKind.Form }}:
+    {{ isReady() ? ReadyStateLabel.Ready : ReadyStateLabel.Loading }}
+  </p>
+
+  @if (showHost()) {
+    <json-schema-form
+      [formDefinition]="formDefinition"
+      [systemConfiguration]="systemConfiguration()"
+      [formData]="formData()"
+      (formReady)="onFormReady()"
+    />
+  }
+</section>

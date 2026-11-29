@@ -5,7 +5,6 @@ import {
   ElementType,
   FormDefinition,
   JsonSchemaType,
-  TranslatableType,
   TriggerEvent,
   type ControlActionBinding,
   type ElementChangeBinding,
@@ -19,12 +18,8 @@ import {
   type DataSourceOptions,
 } from '@macrdona/json-schema-renderer-kit';
 import { of } from 'rxjs';
+import { localized } from './localized';
 import { registerAsyncSources, translationKeyOptions } from './register-data-sources';
-
-const translationKey = (translation: string) => ({
-  type: TranslatableType.TranslationKey,
-  translation,
-});
 
 const ControlId = {
   Department: 'department',
@@ -227,13 +222,13 @@ export const dataSourcesFormDefinition: FormDefinition = {
       {
         elementType: ElementType.Content,
         contentSelector: 'headings',
-        options: { level: 2, text: translationKey('Async') },
+        options: { level: 2, text: localized('Async') },
       },
       {
         elementType: ElementType.Content,
         contentSelector: 'paragraph',
         options: {
-          text: translationKey(
+          text: localized(
             'choicesSource async (the default) loads options from DataSourceApi.registerAsync.',
           ),
         },
@@ -243,20 +238,20 @@ export const dataSourcesFormDefinition: FormDefinition = {
         controlId: ControlId.Department,
         controlSelector: 'dropdown',
         options: {
-          label: translationKey('Department'),
-          helpText: translationKey('Loaded once from an async data source.'),
+          label: localized('Department'),
+          helpText: localized('Loaded once from an async data source.'),
         },
       },
       {
         elementType: ElementType.Content,
         contentSelector: 'headings',
-        options: { level: 2, text: translationKey('Enum') },
+        options: { level: 2, text: localized('Enum') },
       },
       {
         elementType: ElementType.Content,
         contentSelector: 'paragraph',
         options: {
-          text: translationKey(
+          text: localized(
             'choicesSource enum pairs schema enum values with enumNames labels at the same index.',
           ),
         },
@@ -266,8 +261,8 @@ export const dataSourcesFormDefinition: FormDefinition = {
         controlId: ControlId.Status,
         controlSelector: 'dropdown',
         options: {
-          label: translationKey('Status'),
-          helpText: translationKey('Loaded from enum and enumNames.'),
+          label: localized('Status'),
+          helpText: localized('Loaded from enum and enumNames.'),
           [KitFormControlOption.ChoicesSource]: ChoiceSource.Enum,
         },
       },
@@ -276,21 +271,21 @@ export const dataSourcesFormDefinition: FormDefinition = {
         controlId: ControlId.Channel,
         controlSelector: 'radio-group',
         options: {
-          label: translationKey('Preferred channel'),
-          helpText: translationKey('Radio group using the same enum source.'),
+          label: localized('Preferred channel'),
+          helpText: localized('Radio group using the same enum source.'),
           [KitFormControlOption.ChoicesSource]: ChoiceSource.Enum,
         },
       },
       {
         elementType: ElementType.Content,
         contentSelector: 'headings',
-        options: { level: 2, text: translationKey('Multi') },
+        options: { level: 2, text: localized('Multi') },
       },
       {
         elementType: ElementType.Content,
         contentSelector: 'paragraph',
         options: {
-          text: translationKey(
+          text: localized(
             'choicesSource multi loads options from DataSourceApi.registerMulti on loadChoices and valueChanged. loadChoices onInit reads the country property so region options load from initial data.',
           ),
         },
@@ -300,8 +295,8 @@ export const dataSourcesFormDefinition: FormDefinition = {
         controlId: ControlId.Country,
         controlSelector: 'dropdown',
         options: {
-          label: translationKey('Country'),
-          helpText: translationKey('Async parent. Changing it reloads region options.'),
+          label: localized('Country'),
+          helpText: localized('Async parent. Changing it reloads region options.'),
         },
       },
       {
@@ -309,23 +304,23 @@ export const dataSourcesFormDefinition: FormDefinition = {
         controlId: ControlId.Region,
         controlSelector: 'dropdown',
         options: {
-          label: translationKey('Region'),
-          helpText: translationKey('Multi child. Hidden until a country is selected.'),
+          label: localized('Region'),
+          helpText: localized('Multi child. Hidden until a country is selected.'),
           [KitFormControlOption.ChoicesSource]: ChoiceSource.Multi,
         },
       },
       {
         elementType: ElementType.Content,
         contentSelector: 'headings',
-        options: { level: 2, text: translationKey('Async checkbox group') },
+        options: { level: 2, text: localized('Async checkbox group') },
       },
       {
         elementType: ElementType.Control,
         controlId: ControlId.Topics,
         controlSelector: 'checkbox-group',
         options: {
-          label: translationKey('Topics'),
-          helpText: translationKey('Checkbox group loaded from an async data source.'),
+          label: localized('Topics'),
+          helpText: localized('Checkbox group loaded from an async data source.'),
         },
       },
     ],
@@ -357,6 +352,15 @@ export function registerDataSourcesDemoSources(dataSourceApi: DataSourceApi): vo
     of(optionsFor(regionsByCountry, country)),
   );
 }
+
+export const emptyDataSourcesFormData: Record<string, unknown> = {
+  [ControlId.Department]: null,
+  [ControlId.Status]: null,
+  [ControlId.Country]: null,
+  [ControlId.Region]: null,
+  [ControlId.Channel]: null,
+  [ControlId.Topics]: [],
+};
 
 export const dataSourcesFormData: Record<string, unknown> = {
   [ControlId.Department]: DataSourceDepartment.Engineering,

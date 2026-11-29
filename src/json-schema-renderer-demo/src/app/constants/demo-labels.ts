@@ -10,30 +10,35 @@ export const ThemeLabel = {
   Dark: 'Dark',
 } as const;
 
-export const SectionMode = {
-  View: 'view',
+export const DemoDataMode = {
+  Empty: 'empty',
+  Filled: 'filled',
+  Invalid: 'invalid',
+} as const;
+
+export type DemoDataMode = (typeof DemoDataMode)[keyof typeof DemoDataMode];
+
+export const DemoDataModeLabel = {
+  Empty: 'Empty data',
+  Filled: 'Filled data',
+  Invalid: 'Invalid data',
+} as const;
+
+export const DemoRenderMode = {
   Form: 'form',
+  View: 'view',
 } as const;
 
-export type SectionMode = (typeof SectionMode)[keyof typeof SectionMode];
+export type DemoRenderMode = (typeof DemoRenderMode)[keyof typeof DemoRenderMode];
 
-export const SectionActionLabel = {
-  Edit: 'Edit',
-  Done: 'Done',
+export const DemoRenderModeLabel = {
+  Form: 'Form controls',
+  View: 'View controls',
 } as const;
 
-export const ToggleSectionId = {
-  Profile: 'profile',
-  Preferences: 'preferences',
-  LineItems: 'line-items',
-} as const;
-
-export type ToggleSectionId = (typeof ToggleSectionId)[keyof typeof ToggleSectionId];
-
-export const ToggleSectionTitle = {
-  Profile: 'Profile',
-  Preferences: 'Preferences',
-  LineItems: 'Line items',
+export const LanguageLabel = {
+  English: 'English',
+  Spanish: 'Español',
 } as const;
 
 export const ReadyStateLabel = {
@@ -41,15 +46,7 @@ export const ReadyStateLabel = {
   Ready: 'ready',
 } as const;
 
-export const ElementChangesDataMode = {
-  Empty: 'empty',
-  Initial: 'initial',
-} as const;
-
-export type ElementChangesDataMode =
-  (typeof ElementChangesDataMode)[keyof typeof ElementChangesDataMode];
-
-export const ElementChangesDataModeLabel = {
-  Empty: 'Empty data',
-  Initial: 'Initial data',
+export const ReadyStateKind = {
+  Form: 'Form state',
+  View: 'View state',
 } as const;

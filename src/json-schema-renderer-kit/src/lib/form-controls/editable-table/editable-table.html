@@ -40,7 +40,7 @@
                     type="checkbox"
                     [class.is-invalid]="cell.invalid"
                     [checked]="cell.checked"
-                    [disabled]="isControlDisabled()"
+                    [disabled]="isDisabled()"
                     (change)="onCheckboxChange(rowIndex, cell.column.propertyId, $event)"
                     (focus)="onCellFocus(rowIndex, cell.column.propertyId)"
                     (blur)="onCellBlur(rowIndex, cell.column.propertyId)"
@@ -52,7 +52,7 @@
                     class="form-select"
                     [class.is-invalid]="cell.invalid"
                     [value]="cell.value"
-                    [disabled]="isControlDisabled()"
+                    [disabled]="isDisabled()"
                     (change)="onSelectChange(rowIndex, cell.column.propertyId, $event)"
                     (focus)="onCellFocus(rowIndex, cell.column.propertyId)"
                     (blur)="onCellBlur(rowIndex, cell.column.propertyId)"
@@ -84,7 +84,7 @@
                     [attr.step]="cell.column.step"
                     [class.is-invalid]="cell.invalid"
                     [value]="cell.value"
-                    [disabled]="isControlDisabled()"
+                    [disabled]="isDisabled()"
                     (input)="
                       onCellInput(rowIndex, cell.column.propertyId, cell.column.kind, $event)
                     "
@@ -108,7 +108,7 @@
                 class="btn btn-outline-danger btn-sm btn-icon"
                 [attr.aria-label]="RemoveRowLabel"
                 [attr.title]="RemoveRowLabel"
-                [disabled]="isControlDisabled()"
+                [disabled]="isDisabled()"
                 (click)="removeRow(rowIndex)"
               >
                 <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
@@ -125,7 +125,7 @@
             <button
               type="button"
               class="btn btn-add-row"
-              [disabled]="isControlDisabled()"
+              [disabled]="isDisabled()"
               (click)="addRow()"
             >
               <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">

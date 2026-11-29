@@ -24,16 +24,16 @@ import { ElementRegistryService } from '../../services/element-registry-service/
 export class UiControlMap {
   readonly uiElement = input.required<ControlElement>();
 
-  private readonly elementRegistry = inject(ElementRegistryService);
-  private readonly systemConfigurationService = inject(SystemConfigurationService);
+  readonly #elementRegistry = inject(ElementRegistryService);
+  readonly #systemConfigurationService = inject(SystemConfigurationService);
 
   protected readonly componentType = computed((): Type<unknown> => {
     const selector = this.uiElement().controlSelector;
-    if (this.systemConfigurationService.getRenderType() === RenderType.Form) {
-      return this.elementRegistry.getFormControl(selector);
+    if (this.#systemConfigurationService.getRenderType() === RenderType.Form) {
+      return this.#elementRegistry.getFormControl(selector);
     }
 
-    return this.elementRegistry.getViewControl(selector);
+    return this.#elementRegistry.getViewControl(selector);
   });
 
   protected readonly componentInputs = computed(() => ({

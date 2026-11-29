@@ -2,21 +2,11 @@ import {
   ElementType,
   FormDefinition,
   JsonSchemaType,
-  TranslatableType,
   UiSchema,
 } from '@macrdona/json-schema-renderer-core';
 import { DataSourceApi } from '@macrdona/json-schema-renderer-kit';
+import { localized, localizedTableColumn } from './localized';
 import { registerAsyncSources, translationKeyOptions } from './register-data-sources';
-
-const translationKey = (translation: string) => ({
-  type: TranslatableType.TranslationKey,
-  translation,
-});
-
-const tableColumn = (propertyId: string, label: string) => ({
-  propertyId,
-  label: translationKey(label),
-});
 
 const PlanChoice = {
   Starter: 'Starter',
@@ -76,13 +66,13 @@ export const complexFormDefinition: FormDefinition = {
       {
         elementType: ElementType.Content,
         contentSelector: 'headings',
-        options: { level: 2, text: translationKey('Account intake') },
+        options: { level: 2, text: localized('Account intake') },
       },
       {
         elementType: ElementType.Content,
         contentSelector: 'paragraph',
         options: {
-          text: translationKey('A nested layout that exercises every kit edit control.'),
+          text: localized('A nested layout that exercises every kit edit control.'),
         },
       },
       {
@@ -90,8 +80,8 @@ export const complexFormDefinition: FormDefinition = {
         contentSelector: 'banner',
         options: {
           variant: 'info',
-          title: translationKey('Demo form'),
-          message: translationKey('Use this page to inspect empty or partially filled values.'),
+          title: localized('Demo form'),
+          message: localized('Use this page to inspect empty or filled values.'),
         },
       },
       {
@@ -101,7 +91,7 @@ export const complexFormDefinition: FormDefinition = {
           {
             elementType: ElementType.Content,
             contentSelector: 'headings',
-            options: { level: 3, text: translationKey('Personal details') },
+            options: { level: 3, text: localized('Personal details') },
           },
           {
             elementType: ElementType.Layout,
@@ -111,13 +101,13 @@ export const complexFormDefinition: FormDefinition = {
                 elementType: ElementType.Control,
                 controlId: 'firstName',
                 controlSelector: 'text-input',
-                options: { label: translationKey('First name') },
+                options: { label: localized('First name') },
               },
               {
                 elementType: ElementType.Control,
                 controlId: 'lastName',
                 controlSelector: 'text-input',
-                options: { label: translationKey('Last name') },
+                options: { label: localized('Last name') },
               },
             ],
           },
@@ -130,15 +120,15 @@ export const complexFormDefinition: FormDefinition = {
                 controlId: 'email',
                 controlSelector: 'text-input',
                 options: {
-                  label: translationKey('Email address'),
-                  helpText: translationKey('We only use it to send receipts.'),
+                  label: localized('Email address'),
+                  helpText: localized('We only use it to send receipts.'),
                 },
               },
               {
                 elementType: ElementType.Control,
                 controlId: 'organization',
                 controlSelector: 'text-input',
-                options: { label: translationKey('Organization') },
+                options: { label: localized('Organization') },
               },
             ],
           },
@@ -147,8 +137,8 @@ export const complexFormDefinition: FormDefinition = {
             controlId: 'jobTitle',
             controlSelector: 'text-input',
             options: {
-              label: translationKey('Job title'),
-              placeholder: translationKey('Optional role'),
+              label: localized('Job title'),
+              placeholder: localized('Optional role'),
             },
           },
         ],
@@ -160,7 +150,7 @@ export const complexFormDefinition: FormDefinition = {
           {
             elementType: ElementType.Content,
             contentSelector: 'headings',
-            options: { level: 3, text: translationKey('Preferences') },
+            options: { level: 3, text: localized('Preferences') },
           },
           {
             elementType: ElementType.Layout,
@@ -171,7 +161,7 @@ export const complexFormDefinition: FormDefinition = {
                 controlId: 'plan',
                 controlSelector: 'radio-group',
                 options: {
-                  label: translationKey('Plan'),
+                  label: localized('Plan'),
                 },
               },
               {
@@ -179,7 +169,7 @@ export const complexFormDefinition: FormDefinition = {
                 controlId: 'topics',
                 controlSelector: 'checkbox-group',
                 options: {
-                  label: translationKey('Notify me about'),
+                  label: localized('Notify me about'),
                 },
               },
             ],
@@ -193,14 +183,14 @@ export const complexFormDefinition: FormDefinition = {
                 controlId: 'country',
                 controlSelector: 'dropdown',
                 options: {
-                  label: translationKey('Country'),
+                  label: localized('Country'),
                 },
               },
               {
                 elementType: ElementType.Control,
                 controlId: 'subscribe',
                 controlSelector: 'checkbox',
-                options: { label: translationKey('Email me product updates') },
+                options: { label: localized('Email me product updates') },
               },
             ],
           },
@@ -213,15 +203,19 @@ export const complexFormDefinition: FormDefinition = {
           {
             elementType: ElementType.Content,
             contentSelector: 'headings',
-            options: { level: 3, text: translationKey('Line items') },
+            options: { level: 3, text: localized('Line items') },
           },
           {
             elementType: ElementType.Control,
             controlId: 'items',
             controlSelector: 'editable-table',
             options: {
-              caption: translationKey('Add products or services for this account.'),
-              columns: [tableColumn('item', 'Item'), tableColumn('quantity', 'Qty')],
+              caption: localized('Add products or services for this account.'),
+              addRowLabel: localized('Add row'),
+              columns: [
+                localizedTableColumn('item', 'Item'),
+                localizedTableColumn('quantity', 'Qty'),
+              ],
             },
           },
         ],
@@ -229,16 +223,16 @@ export const complexFormDefinition: FormDefinition = {
       {
         elementType: ElementType.Content,
         contentSelector: 'headings',
-        options: { level: 3, text: translationKey('Before you submit') },
+        options: { level: 3, text: localized('Before you submit') },
       },
       {
         elementType: ElementType.Content,
         contentSelector: 'bullet-list',
         options: {
           items: [
-            translationKey('Review your details'),
-            translationKey('Confirm the plan'),
-            translationKey('Add at least one line item'),
+            localized('Review your details'),
+            localized('Confirm the plan'),
+            localized('Add at least one line item'),
           ],
         },
       },
@@ -247,7 +241,7 @@ export const complexFormDefinition: FormDefinition = {
         contentSelector: 'status-icon',
         options: {
           kind: 'success',
-          message: translationKey('Draft changes stay on this page only.'),
+          message: localized('Draft changes stay on this page only.'),
         },
       },
     ] satisfies UiSchema[],
@@ -264,11 +258,12 @@ export function registerComplexFormDataSources(dataSourceApi: DataSourceApi): vo
 
 export const emptyComplexFormData: Record<string, unknown> | null = null;
 
-export const partialComplexFormData: Record<string, unknown> = {
+export const filledComplexFormData: Record<string, unknown> = {
   firstName: 'Ada',
   lastName: 'Lovelace',
   email: 'ada@example.com',
   organization: 'Analytical Engines',
+  jobTitle: 'Mathematician',
   plan: PlanChoice.Growth,
   topics: [TopicChoice.Product, TopicChoice.Security],
   country: CountryChoice.UnitedKingdom,

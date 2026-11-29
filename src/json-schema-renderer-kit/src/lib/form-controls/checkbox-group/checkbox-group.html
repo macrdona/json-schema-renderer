@@ -10,7 +10,7 @@
         [attr.name]="controlId()"
         [attr.value]="choice.value"
         [checked]="isSelected(choice.value)"
-        [disabled]="isControlDisabled()"
+        [disabled]="isDisabled()"
         [attr.aria-invalid]="isInvalid() ? true : null"
         (change)="onChange(choice.value, $event)"
         (focus)="onFocus()"

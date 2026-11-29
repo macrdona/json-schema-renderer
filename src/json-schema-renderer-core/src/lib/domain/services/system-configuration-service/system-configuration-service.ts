@@ -21,9 +21,9 @@ const InvalidLogLevelMessage = (logLevel: string): string => `Invalid logLevel "
  */
 @Injectable()
 export class SystemConfigurationService {
-  private readonly instanceId = crypto.randomUUID();
-  private configuration: SystemConfiguration | null = null;
-  private renderType: RenderType | null = null;
+  readonly #instanceId = crypto.randomUUID();
+  #configuration: SystemConfiguration | null = null;
+  #renderType: RenderType | null = null;
 
   /**
    * Applies defaults to the optional configuration values, validates the configuration, and stores it with the render type.
@@ -35,14 +35,14 @@ export class SystemConfigurationService {
    * `enableFormDataValidation`, or `enableFormDataCleanup` values are invalid
    */
   initialize(configuration: Partial<SystemConfiguration>, renderType: RenderType): void {
-    if (this.configuration !== null) {
+    if (this.#configuration !== null) {
       throw new JsonSchemaRendererCoreError(AlreadyInitializedMessage);
     }
 
-    const resolved = this.applyDefaults(configuration);
-    this.validate(resolved);
-    this.configuration = resolved;
-    this.renderType = renderType;
+    const resolved = this.#applyDefaults(configuration);
+    this.#validate(resolved);
+    this.#configuration = resolved;
+    this.#renderType = renderType;
   }
 
   /**
@@ -51,7 +51,7 @@ export class SystemConfigurationService {
    * @returns the instance identifier
    */
   getInstanceId(): string {
-    return this.instanceId;
+    return this.#instanceId;
   }
 
   /**
@@ -61,7 +61,7 @@ export class SystemConfigurationService {
    * @throws {JsonSchemaRendererCoreError} when the system configuration has not been initialized
    */
   getLogLevel(): LogLevel {
-    return this.requireConfiguration().logLevel;
+    return this.#requireConfiguration().logLevel;
   }
 
   /**
@@ -71,7 +71,7 @@ export class SystemConfigurationService {
    * @throws {JsonSchemaRendererCoreError} when the system configuration has not been initialized
    */
   getLanguageCode(): string {
-    return this.requireConfiguration().languageCode;
+    return this.#requireConfiguration().languageCode;
   }
 
   /**
@@ -81,7 +81,7 @@ export class SystemConfigurationService {
    * @throws {JsonSchemaRendererCoreError} when the system configuration has not been initialized
    */
   getEnableFormDataValidation(): boolean {
-    return this.requireConfiguration().enableFormDataValidation;
+    return this.#requireConfiguration().enableFormDataValidation;
   }
 
   /**
@@ -91,7 +91,7 @@ export class SystemConfigurationService {
    * @throws {JsonSchemaRendererCoreError} when the system configuration has not been initialized
    */
   getEnableFormDataCleanup(): boolean {
-    return this.requireConfiguration().enableFormDataCleanup;
+    return this.#requireConfiguration().enableFormDataCleanup;
   }
 
   /**
@@ -101,33 +101,33 @@ export class SystemConfigurationService {
    * @throws {JsonSchemaRendererCoreError} when the system configuration has not been initialized
    */
   getRenderType(): RenderType {
-    if (this.renderType === null) {
+    if (this.#renderType === null) {
       throw new JsonSchemaRendererCoreError(UninitializedMessage);
     }
 
-    return this.renderType;
+    return this.#renderType;
   }
 
-  private applyDefaults(configuration: Partial<SystemConfiguration>): SystemConfiguration {
+  #applyDefaults(configuration: Partial<SystemConfiguration>): SystemConfiguration {
     return {
-      logLevel: this.resolveOptional(configuration.logLevel, DEFAULT_LOG_LEVEL),
+      logLevel: this.#resolveOptional(configuration.logLevel, DEFAULT_LOG_LEVEL),
       languageCode: configuration.languageCode as string,
-      enableFormDataValidation: this.resolveOptional(
+      enableFormDataValidation: this.#resolveOptional(
         configuration.enableFormDataValidation,
         DEFAULT_ENABLE_FORM_DATA_VALIDATION,
       ),
-      enableFormDataCleanup: this.resolveOptional(
+      enableFormDataCleanup: this.#resolveOptional(
         configuration.enableFormDataCleanup,
         DEFAULT_ENABLE_FORM_DATA_CLEANUP,
       ),
     };
   }
 
-  private resolveOptional<T>(value: T | null | undefined, fallback: T): T {
+  #resolveOptional<T>(value: T | null | undefined, fallback: T): T {
     return value === null || value === undefined ? fallback : value;
   }
 
-  private validate(configuration: SystemConfiguration): void {
+  #validate(configuration: SystemConfiguration): void {
     if (
       typeof configuration.languageCode !== 'string' ||
       configuration.languageCode.length === 0 ||
@@ -151,11 +151,11 @@ export class SystemConfigurationService {
     }
   }
 
-  private requireConfiguration(): SystemConfiguration {
-    if (this.configuration === null) {
+  #requireConfiguration(): SystemConfiguration {
+    if (this.#configuration === null) {
       throw new JsonSchemaRendererCoreError(UninitializedMessage);
     }
 
-    return this.configuration;
+    return this.#configuration;
   }
 }

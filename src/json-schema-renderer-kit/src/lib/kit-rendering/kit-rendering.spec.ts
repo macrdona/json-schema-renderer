@@ -328,10 +328,10 @@ describe('KitRenderingTests', () => {
         control('read-only-table', 'items', editableTableOptions),
         control('read-only-card', 'card', {
           ...sampleCardOptions,
-          title: 'Account details',
+          title: translationKey('Account details'),
           layout: 'columns',
           columns: 3,
-          actionLabel: 'Edit',
+          actionLabel: translationKey('Edit'),
         }),
       ]),
       { ...sampleTableData, ...sampleCardData },

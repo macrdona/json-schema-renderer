@@ -10,10 +10,10 @@ const AlreadyInitializedMessage = 'Control ready tracking has already been initi
  */
 @Injectable()
 export class ControlReadyService {
-  private readonly expectedControlIds = new Set<string>();
-  private readonly readyControlIds = new Set<string>();
-  private readonly allReadySubject = new BehaviorSubject<boolean>(false);
-  private initialized = false;
+  readonly #expectedControlIds = new Set<string>();
+  readonly #readyControlIds = new Set<string>();
+  readonly #allReadySubject = new BehaviorSubject<boolean>(false);
+  #initialized = false;
 
   /**
    * Collects the control identifiers of every control element in the UI schema, including those nested in layouts.
@@ -24,15 +24,15 @@ export class ControlReadyService {
    * @throws {JsonSchemaRendererCoreError} when control ready tracking has already been initialized
    */
   initialize(uiSchema: UiSchema): void {
-    if (this.initialized) {
+    if (this.#initialized) {
       throw new JsonSchemaRendererCoreError(AlreadyInitializedMessage);
     }
 
-    this.collectControlIds(uiSchema).forEach((controlId) => {
-      this.expectedControlIds.add(controlId);
+    this.#collectControlIds(uiSchema).forEach((controlId) => {
+      this.#expectedControlIds.add(controlId);
     });
-    this.initialized = true;
-    this.allReadySubject.next(this.expectedControlIds.size === 0);
+    this.#initialized = true;
+    this.#allReadySubject.next(this.#expectedControlIds.size === 0);
   }
 
   /**
@@ -42,14 +42,14 @@ export class ControlReadyService {
    * @see whenAllReady
    */
   markReady(controlId: string): void {
-    if (!this.expectedControlIds.has(controlId) || this.readyControlIds.has(controlId)) {
+    if (!this.#expectedControlIds.has(controlId) || this.#readyControlIds.has(controlId)) {
       return;
     }
 
-    this.readyControlIds.add(controlId);
+    this.#readyControlIds.add(controlId);
 
-    if (this.readyControlIds.size === this.expectedControlIds.size) {
-      this.allReadySubject.next(true);
+    if (this.#readyControlIds.size === this.#expectedControlIds.size) {
+      this.#allReadySubject.next(true);
     }
   }
 
@@ -59,20 +59,20 @@ export class ControlReadyService {
    * @returns an observable that emits once and completes when all controls are ready
    */
   whenAllReady(): Observable<void> {
-    return this.allReadySubject.pipe(
+    return this.#allReadySubject.pipe(
       filter((isReady) => isReady),
       take(1),
       map(() => undefined),
     );
   }
 
-  private collectControlIds(uiSchema: UiSchema): string[] {
+  #collectControlIds(uiSchema: UiSchema): string[] {
     if (uiSchema.elementType === ElementType.Control) {
       return [uiSchema.controlId];
     }
 
     if (uiSchema.elementType === ElementType.Layout) {
-      return uiSchema.elements.flatMap((element) => this.collectControlIds(element));
+      return uiSchema.elements.flatMap((element) => this.#collectControlIds(element));
     }
 
     return [];

@@ -68,20 +68,20 @@ const AlreadyStartedMessage = 'View model bindings have already been started.';
  */
 @Injectable()
 export class BindingEvaluationService {
-  private readonly conditionEvaluationService = inject(ConditionEvaluationService);
-  private readonly elementChangeService = inject(ElementChangeService);
-  private readonly logger = inject(LoggerService);
-  private readonly systemConfigurationService = inject(SystemConfigurationService);
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly formService = inject(FormService, { optional: true });
-  private readonly viewDataService = inject(ViewDataService, { optional: true });
-  private readonly controlActionService = inject(ControlActionService, { optional: true });
+  readonly #conditionEvaluationService = inject(ConditionEvaluationService);
+  readonly #elementChangeService = inject(ElementChangeService);
+  readonly #logger = inject(LoggerService);
+  readonly #systemConfigurationService = inject(SystemConfigurationService);
+  readonly #destroyRef = inject(DestroyRef);
+  readonly #formService = inject(FormService, { optional: true });
+  readonly #viewDataService = inject(ViewDataService, { optional: true });
+  readonly #controlActionService = inject(ControlActionService, { optional: true });
 
-  private nextBindingId = 1;
-  private readonly initialBindings: RegisteredBinding[] = [];
-  private readonly watchBindings = new Map<string, RegisteredBinding[]>();
-  private registered = false;
-  private started = false;
+  #nextBindingId = 1;
+  readonly #initialBindings: RegisteredBinding[] = [];
+  readonly #watchBindings = new Map<string, RegisteredBinding[]>();
+  #registered = false;
+  #started = false;
 
   /**
    * Registers the bindings of the view model schema. Bindings for controls that do not exist are omitted and logged as warnings, and
@@ -94,47 +94,47 @@ export class BindingEvaluationService {
    * @throws {InvalidPropertyIdError} when a control identifier or watched field is invalid
    */
   register(schema: ViewModelSchema | undefined): void {
-    if (this.registered) {
+    if (this.#registered) {
       throw new JsonSchemaRendererCoreError(AlreadyRegisteredMessage);
     }
 
-    this.registered = true;
+    this.#registered = true;
 
     if (schema === undefined) {
       return;
     }
 
-    const isView = this.systemConfigurationService.getRenderType() === RenderType.View;
+    const isView = this.#systemConfigurationService.getRenderType() === RenderType.View;
 
     for (const control of schema.controls) {
-      if (!this.controlExists(control.controlId)) {
-        this.logger.warn(MissingControlWarning(control.controlId));
+      if (!this.#controlExists(control.controlId)) {
+        this.#logger.warn(MissingControlWarning(control.controlId));
         continue;
       }
 
       for (const binding of control.bindings) {
         if (isView && binding.type === BindingType.ControlAction) {
-          this.logger.debug(ControlActionUnsupportedForViewMessage(control.controlId));
+          this.#logger.debug(ControlActionUnsupportedForViewMessage(control.controlId));
           continue;
         }
 
         const trigger = binding.rule.trigger;
         if (isView && trigger.event === TriggerEvent.OnChange) {
-          this.logger.debug(OnChangeUnsupportedForViewMessage(control.controlId));
+          this.#logger.debug(OnChangeUnsupportedForViewMessage(control.controlId));
           continue;
         }
 
-        const registered = this.createRegisteredBinding(control.controlId, binding);
+        const registered = this.#createRegisteredBinding(control.controlId, binding);
 
         if (trigger.event === TriggerEvent.OnInit || trigger.event === TriggerEvent.Always) {
-          this.initialBindings.push(registered);
+          this.#initialBindings.push(registered);
         }
 
         if (
           !isView &&
           (trigger.event === TriggerEvent.OnChange || trigger.event === TriggerEvent.Always)
         ) {
-          this.registerWatchBindings(registered);
+          this.#registerWatchBindings(registered);
         }
       }
     }
@@ -148,33 +148,33 @@ export class BindingEvaluationService {
    * @throws {JsonSchemaRendererCoreError} when the bindings have already been started, or the system configuration has not been initialized
    */
   start(): void {
-    if (this.started) {
+    if (this.#started) {
       throw new JsonSchemaRendererCoreError(AlreadyStartedMessage);
     }
 
-    this.started = true;
-    this.startWatchers();
-    this.executeInitialBindings();
+    this.#started = true;
+    this.#startWatchers();
+    this.#executeInitialBindings();
   }
 
-  private createRegisteredBinding(controlId: string, binding: ViewModelBinding): RegisteredBinding {
+  #createRegisteredBinding(controlId: string, binding: ViewModelBinding): RegisteredBinding {
     const registered: RegisteredBinding = {
-      bindingId: this.nextBindingId,
+      bindingId: this.#nextBindingId,
       controlId,
       binding,
     };
-    this.nextBindingId += 1;
+    this.#nextBindingId += 1;
     return registered;
   }
 
-  private registerWatchBindings(registered: RegisteredBinding): void {
+  #registerWatchBindings(registered: RegisteredBinding): void {
     const trigger = registered.binding.rule.trigger;
     if (trigger.event === TriggerEvent.OnInit) {
       return;
     }
 
     if (!('watchFields' in trigger)) {
-      this.logger.warn(MissingWatchFieldsWarning(registered.controlId));
+      this.#logger.warn(MissingWatchFieldsWarning(registered.controlId));
       return;
     }
 
@@ -186,45 +186,45 @@ export class BindingEvaluationService {
         throw new JsonSchemaRendererCoreError(SelfWatchMessage(registered.controlId));
       }
 
-      if (this.formService?.hasControl(watchField) !== true) {
+      if (this.#formService?.hasControl(watchField) !== true) {
         throw new JsonSchemaRendererCoreError(MissingWatchFieldMessage(watchField));
       }
 
-      const existing = this.watchBindings.get(watchField) ?? [];
+      const existing = this.#watchBindings.get(watchField) ?? [];
       existing.push(registered);
-      this.watchBindings.set(watchField, existing);
+      this.#watchBindings.set(watchField, existing);
     }
   }
 
-  private startWatchers(): void {
-    if (this.systemConfigurationService.getRenderType() === RenderType.View) {
+  #startWatchers(): void {
+    if (this.#systemConfigurationService.getRenderType() === RenderType.View) {
       return;
     }
 
-    for (const watchField of this.watchBindings.keys()) {
-      this.formService
+    for (const watchField of this.#watchBindings.keys()) {
+      this.#formService
         ?.valueChanges(watchField)
-        .pipe(takeUntilDestroyed(this.destroyRef))
+        .pipe(takeUntilDestroyed(this.#destroyRef))
         .subscribe((value) => {
-          const bindings = this.watchBindings.get(watchField) ?? [];
+          const bindings = this.#watchBindings.get(watchField) ?? [];
           const propertyOverrides = { [watchField]: value };
           for (const registered of bindings) {
-            this.executeBinding(registered, watchField, propertyOverrides);
+            this.#executeBinding(registered, watchField, propertyOverrides);
           }
         });
     }
   }
 
-  private executeInitialBindings(): void {
-    while (this.initialBindings.length > 0) {
-      const registered = this.initialBindings.shift();
+  #executeInitialBindings(): void {
+    while (this.#initialBindings.length > 0) {
+      const registered = this.#initialBindings.shift();
       if (registered !== undefined) {
-        this.executeBinding(registered, null);
+        this.#executeBinding(registered, null);
       }
     }
   }
 
-  private executeBinding(
+  #executeBinding(
     registered: RegisteredBinding,
     watchedField: string | null,
     propertyOverrides?: Readonly<Record<string, unknown>>,
@@ -232,14 +232,14 @@ export class BindingEvaluationService {
     const correlationId = crypto.randomUUID();
 
     try {
-      const conditionMet = this.conditionEvaluationService.evaluate(
+      const conditionMet = this.#conditionEvaluationService.evaluate(
         registered.binding.rule.condition,
         correlationId,
         propertyOverrides,
       );
 
       if (registered.binding.type === BindingType.ElementChange) {
-        this.logger.debug(
+        this.#logger.debug(
           ElementChangeExecutedMessage(
             registered.controlId,
             registered.binding.change,
@@ -248,7 +248,7 @@ export class BindingEvaluationService {
           ),
           correlationId,
         );
-        this.emitElementChange(
+        this.#emitElementChange(
           registered.controlId,
           registered.bindingId,
           registered.binding,
@@ -259,7 +259,7 @@ export class BindingEvaluationService {
       }
 
       if (registered.binding.type === BindingType.ControlAction && conditionMet) {
-        this.logger.debug(
+        this.#logger.debug(
           ControlActionExecutedMessage(
             registered.controlId,
             registered.binding.action,
@@ -268,17 +268,21 @@ export class BindingEvaluationService {
           ),
           correlationId,
         );
-        this.controlActionService?.execute(registered.controlId, registered.binding, correlationId);
+        this.#controlActionService?.execute(
+          registered.controlId,
+          registered.binding,
+          correlationId,
+        );
       }
     } catch (error) {
-      this.logger.error(
+      this.#logger.error(
         BindingExecutionErrorMessage(registered.controlId, registered.bindingId, error),
         correlationId,
       );
     }
   }
 
-  private emitElementChange(
+  #emitElementChange(
     controlId: string,
     bindingId: number,
     binding: ElementChangeBinding,
@@ -286,7 +290,7 @@ export class BindingEvaluationService {
     conditionMet: boolean,
     correlationId: string,
   ): void {
-    this.elementChangeService.emit({
+    this.#elementChangeService.emit({
       controlId,
       watchedField,
       conditionMet,
@@ -297,11 +301,11 @@ export class BindingEvaluationService {
     });
   }
 
-  private controlExists(controlId: string): boolean {
-    if (this.systemConfigurationService.getRenderType() === RenderType.Form) {
-      return this.formService?.hasControl(controlId) === true;
+  #controlExists(controlId: string): boolean {
+    if (this.#systemConfigurationService.getRenderType() === RenderType.Form) {
+      return this.#formService?.hasControl(controlId) === true;
     }
 
-    return this.viewDataService?.hasProperty(controlId) === true;
+    return this.#viewDataService?.hasProperty(controlId) === true;
   }
 }

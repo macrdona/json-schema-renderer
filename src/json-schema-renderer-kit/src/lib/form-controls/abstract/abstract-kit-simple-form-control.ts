@@ -19,12 +19,12 @@ import { ControlBlurred, ControlFocused } from './kit-form-control-options';
  */
 @Directive()
 export abstract class AbstractKitSimpleFormControl extends AbstractKitFormControl {
-  private readonly isBlurred = signal(ControlBlurred);
+  readonly #isBlurred = signal(ControlBlurred);
 
   protected readonly isInvalid = computed(() => {
     this.controlSynced();
     return (
-      this.isBlurred() &&
+      this.#isBlurred() &&
       this.formDataApi.isTouched(this.controlId()) &&
       this.controlErrors().length > 0
     );
@@ -40,7 +40,7 @@ export abstract class AbstractKitSimpleFormControl extends AbstractKitFormContro
    */
   protected onFocus(): void {
     this.markControlUntouched(this.controlId());
-    this.isBlurred.set(ControlFocused);
+    this.#isBlurred.set(ControlFocused);
   }
 
   /**
@@ -50,7 +50,7 @@ export abstract class AbstractKitSimpleFormControl extends AbstractKitFormContro
    * @throws {MissingControlError} when the control identifier does not refer to a form control or form array
    */
   protected onBlur(): void {
-    this.isBlurred.set(ControlBlurred);
+    this.#isBlurred.set(ControlBlurred);
     this.markControlTouched(this.controlId());
   }
 }

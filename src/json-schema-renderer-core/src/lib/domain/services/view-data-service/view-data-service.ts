@@ -19,9 +19,9 @@ const EmptyPropertyId = '';
  */
 @Injectable()
 export class ViewDataService extends ReadonlyDataProcessingService {
-  private readonly schemaService = inject(SchemaService);
-  private readonly systemConfigurationService = inject(SystemConfigurationService);
-  private initialized = false;
+  readonly #schemaService = inject(SchemaService);
+  readonly #systemConfigurationService = inject(SystemConfigurationService);
+  #initialized = false;
 
   /**
    * Parses the view data against the data schema of the current view.
@@ -33,7 +33,7 @@ export class ViewDataService extends ReadonlyDataProcessingService {
    * @throws {JsonSchemaPropertyError} when an array schema does not declare a single items schema
    */
   initialize(data: Record<string, unknown> | null | undefined): void {
-    if (this.initialized) {
+    if (this.#initialized) {
       throw new JsonSchemaRendererCoreError(AlreadyInitializedMessage);
     }
 
@@ -42,15 +42,15 @@ export class ViewDataService extends ReadonlyDataProcessingService {
       throw new JsonSchemaParserError(ObjectParseMessage, EmptyPropertyId, JsonSchemaType.Object);
     }
 
-    this.parseData(this.getRootDataSchema(), source);
-    this.initialized = true;
+    this.parseData(this.#getRootDataSchema(), source);
+    this.#initialized = true;
   }
 
   protected override handleParseError(_propertyPath: string, error: unknown): void {
     throw error;
   }
 
-  private getRootDataSchema(): JsonSchema {
-    return this.schemaService.getDataSchema(this.systemConfigurationService.getInstanceId());
+  #getRootDataSchema(): JsonSchema {
+    return this.#schemaService.getDataSchema(this.#systemConfigurationService.getInstanceId());
   }
 }

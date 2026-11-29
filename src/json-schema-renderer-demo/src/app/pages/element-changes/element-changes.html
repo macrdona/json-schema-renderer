@@ -1,55 +1,41 @@
 <section aria-labelledby="element-changes-heading">
   <h1 id="element-changes-heading" class="h3 mb-2">{{ DemoPageTitle.ElementChanges }}</h1>
   <p class="text-body-secondary mb-3">
-    Validates hidden, disabled, loadChoices, and valueChanged element changes, including nested
-    layouts that hide when every child control is hidden. A disabled binding keeps a control
-    disabled after it is shown again. Switch between empty data and initial data. loadChoices onInit
-    reads the parent property so dependent dropdowns load options on start.
+    Hidden and disabled element changes, including nested layouts that hide when every child is
+    hidden. Prefer hidden and disabled element changes over disableControl so the state is recorded.
+    Toggle form and view, empty and filled data, and language.
   </p>
 
-  <div class="btn-group mb-3" role="group" aria-label="Form data">
-    <button
-      type="button"
-      class="btn btn-sm"
-      [class.btn-primary]="dataMode() === ElementChangesDataMode.Empty"
-      [class.btn-outline-secondary]="dataMode() !== ElementChangesDataMode.Empty"
-      [attr.aria-pressed]="dataMode() === ElementChangesDataMode.Empty"
-      data-testid="element-changes-empty"
-      (click)="setDataMode(ElementChangesDataMode.Empty)"
-    >
-      {{ ElementChangesDataModeLabel.Empty }}
-    </button>
-    <button
-      type="button"
-      class="btn btn-sm"
-      [class.btn-primary]="dataMode() === ElementChangesDataMode.Initial"
-      [class.btn-outline-secondary]="dataMode() !== ElementChangesDataMode.Initial"
-      [attr.aria-pressed]="dataMode() === ElementChangesDataMode.Initial"
-      data-testid="element-changes-initial"
-      (click)="setDataMode(ElementChangesDataMode.Initial)"
-    >
-      {{ ElementChangesDataModeLabel.Initial }}
-    </button>
-  </div>
+  <app-demo-toolbar
+    [testIdPrefix]="testIdPrefix"
+    [dataMode]="dataMode()"
+    [languageCode]="languageCode()"
+    [renderMode]="renderMode()"
+    (dataModeChange)="setDataMode($event)"
+    (languageChange)="setLanguage($event)"
+    (renderModeChange)="setRenderMode($event)"
+  />
 
   <p class="small text-body-secondary" role="status" data-testid="element-changes-ready">
-    Form state:
+    {{ renderMode() === DemoRenderMode.Form ? ReadyStateKind.Form : ReadyStateKind.View }}:
     {{ isReady() ? ReadyStateLabel.Ready : ReadyStateLabel.Loading }}
   </p>
 
-  @if (dataMode() === ElementChangesDataMode.Empty) {
-    <json-schema-form
-      [formDefinition]="formDefinition"
-      [systemConfiguration]="systemConfiguration"
-      [formData]="emptyFormData"
-      (formReady)="onFormReady()"
-    />
-  } @else {
-    <json-schema-form
-      [formDefinition]="formDefinition"
-      [systemConfiguration]="systemConfiguration"
-      [formData]="initialFormData"
-      (formReady)="onFormReady()"
-    />
+  @if (showHost()) {
+    @if (renderMode() === DemoRenderMode.Form) {
+      <json-schema-form
+        [formDefinition]="formDefinition"
+        [systemConfiguration]="systemConfiguration()"
+        [formData]="formData()"
+        (formReady)="onReady()"
+      />
+    } @else {
+      <json-schema-view
+        [viewDefinition]="viewDefinition"
+        [systemConfiguration]="systemConfiguration()"
+        [viewData]="viewData()"
+        (viewReady)="onReady()"
+      />
+    }
   }
 </section>

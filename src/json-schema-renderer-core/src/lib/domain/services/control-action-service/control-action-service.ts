@@ -18,8 +18,8 @@ const PrimitiveFormArrayWarning = (controlId: string): string =>
  */
 @Injectable()
 export class ControlActionService {
-  private readonly formService = inject(FormService);
-  private readonly logger = inject(LoggerService);
+  readonly #formService = inject(FormService);
+  readonly #logger = inject(LoggerService);
 
   /**
    * Executes the control action of a binding on a form control. The setValue and copyValue actions only support primitive values for
@@ -37,74 +37,74 @@ export class ControlActionService {
   execute(controlId: string, binding: ControlActionBinding, correlationId: string): void {
     switch (binding.action) {
       case ControlAction.ClearValue:
-        this.formService.clearValue(controlId);
+        this.#formService.clearValue(controlId);
         return;
       case ControlAction.DisableControl:
-        this.formService.disable(controlId);
+        this.#formService.disable(controlId);
         return;
       case ControlAction.EnableControl:
-        this.formService.enable(controlId);
+        this.#formService.enable(controlId);
         return;
       case ControlAction.SetValue:
-        this.setValue(controlId, binding.payload?.['value'], correlationId);
+        this.#setValue(controlId, binding.payload?.['value'], correlationId);
         return;
       case ControlAction.CopyValue:
-        this.copyValue(controlId, binding.payload?.['controlId'], correlationId);
+        this.#copyValue(controlId, binding.payload?.['controlId'], correlationId);
         return;
       default:
         throw new JsonSchemaRendererCoreError(UnsupportedActionMessage(String(binding.action)));
     }
   }
 
-  private setValue(controlId: string, value: unknown, correlationId: string): void {
+  #setValue(controlId: string, value: unknown, correlationId: string): void {
     if (value === undefined) {
       throw new JsonSchemaRendererCoreError(SetValuePayloadMessage);
     }
 
     if (Array.isArray(value)) {
-      this.setArrayValue(controlId, value, correlationId);
+      this.#setArrayValue(controlId, value, correlationId);
       return;
     }
 
-    if (!this.isPrimitive(value)) {
-      this.logger.warn(PrimitiveFormControlWarning(controlId), correlationId);
+    if (!this.#isPrimitive(value)) {
+      this.#logger.warn(PrimitiveFormControlWarning(controlId), correlationId);
       return;
     }
 
-    if (!this.formService.isFormControl(controlId)) {
-      this.logger.warn(PrimitiveFormControlWarning(controlId), correlationId);
+    if (!this.#formService.isFormControl(controlId)) {
+      this.#logger.warn(PrimitiveFormControlWarning(controlId), correlationId);
       return;
     }
 
-    this.formService.updateValue(controlId, value);
+    this.#formService.updateValue(controlId, value);
   }
 
-  private setArrayValue(controlId: string, values: unknown[], correlationId: string): void {
-    if (!values.every((entry) => this.isPrimitive(entry))) {
-      this.logger.warn(PrimitiveFormArrayWarning(controlId), correlationId);
+  #setArrayValue(controlId: string, values: unknown[], correlationId: string): void {
+    if (!values.every((entry) => this.#isPrimitive(entry))) {
+      this.#logger.warn(PrimitiveFormArrayWarning(controlId), correlationId);
       return;
     }
 
-    if (!this.formService.isFormArrayOfControls(controlId)) {
-      this.logger.warn(PrimitiveFormArrayWarning(controlId), correlationId);
+    if (!this.#formService.isFormArrayOfControls(controlId)) {
+      this.#logger.warn(PrimitiveFormArrayWarning(controlId), correlationId);
       return;
     }
 
-    this.formService.clearValue(controlId);
+    this.#formService.clearValue(controlId);
     for (const entry of values) {
-      this.formService.addArrayValue(controlId, entry);
+      this.#formService.addArrayValue(controlId, entry);
     }
   }
 
-  private copyValue(controlId: string, sourceControlId: unknown, correlationId: string): void {
+  #copyValue(controlId: string, sourceControlId: unknown, correlationId: string): void {
     if (typeof sourceControlId !== 'string' || sourceControlId.length === 0) {
       throw new JsonSchemaRendererCoreError(CopyValuePayloadMessage);
     }
 
-    this.setValue(controlId, this.formService.getValue(sourceControlId), correlationId);
+    this.#setValue(controlId, this.#formService.getValue(sourceControlId), correlationId);
   }
 
-  private isPrimitive(value: unknown): value is boolean | number | string | null {
+  #isPrimitive(value: unknown): value is boolean | number | string | null {
     return (
       value === null ||
       typeof value === 'boolean' ||

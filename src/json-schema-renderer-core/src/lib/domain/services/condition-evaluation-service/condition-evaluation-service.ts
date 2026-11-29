@@ -35,11 +35,11 @@ interface ResolvedProperty {
  */
 @Injectable()
 export class ConditionEvaluationService {
-  private readonly logger = inject(LoggerService);
-  private readonly supplementalDataService = inject(SupplementalDataService);
-  private readonly systemConfigurationService = inject(SystemConfigurationService);
-  private readonly formService = inject(FormService, { optional: true });
-  private readonly viewDataService = inject(ViewDataService, { optional: true });
+  readonly #logger = inject(LoggerService);
+  readonly #supplementalDataService = inject(SupplementalDataService);
+  readonly #systemConfigurationService = inject(SystemConfigurationService);
+  readonly #formService = inject(FormService, { optional: true });
+  readonly #viewDataService = inject(ViewDataService, { optional: true });
 
   /**
    * Evaluates a simple or compound condition. Property values are resolved from the property overrides first, then the form or view data,
@@ -58,21 +58,21 @@ export class ConditionEvaluationService {
     correlationId?: string,
     propertyOverrides?: Readonly<Record<string, unknown>>,
   ): boolean {
-    if (this.isSimpleCondition(condition)) {
-      return this.evaluateSimple(condition, correlationId, propertyOverrides);
+    if (this.#isSimpleCondition(condition)) {
+      return this.#evaluateSimple(condition, correlationId, propertyOverrides);
     }
 
-    return this.evaluateCompound(condition, correlationId, propertyOverrides);
+    return this.#evaluateCompound(condition, correlationId, propertyOverrides);
   }
 
-  private evaluateSimple(
+  #evaluateSimple(
     condition: SimpleCondition,
     correlationId?: string,
     propertyOverrides?: Readonly<Record<string, unknown>>,
   ): boolean {
-    const resolved = this.resolveProperty(condition.propertyId, propertyOverrides);
+    const resolved = this.#resolveProperty(condition.propertyId, propertyOverrides);
     if (!resolved.found) {
-      this.logger.warn(UnresolvedPropertyWarning(condition.propertyId), correlationId);
+      this.#logger.warn(UnresolvedPropertyWarning(condition.propertyId), correlationId);
       return false;
     }
 
@@ -85,7 +85,7 @@ export class ConditionEvaluationService {
       case ConditionOperator.Gte:
       case ConditionOperator.Lt:
       case ConditionOperator.Lte:
-        return this.evaluateNumeric(
+        return this.#evaluateNumeric(
           condition.propertyId,
           condition.operator,
           resolved.value,
@@ -93,14 +93,14 @@ export class ConditionEvaluationService {
           correlationId,
         );
       case ConditionOperator.Rgx:
-        return this.evaluateRegex(
+        return this.#evaluateRegex(
           condition.propertyId,
           resolved.value,
           condition.value,
           correlationId,
         );
       case ConditionOperator.In:
-        return this.evaluateMembership(
+        return this.#evaluateMembership(
           condition.propertyId,
           resolved.value,
           condition.value,
@@ -108,7 +108,7 @@ export class ConditionEvaluationService {
           correlationId,
         );
       case ConditionOperator.Nin:
-        return this.evaluateMembership(
+        return this.#evaluateMembership(
           condition.propertyId,
           resolved.value,
           condition.value,
@@ -120,7 +120,7 @@ export class ConditionEvaluationService {
     }
   }
 
-  private evaluateCompound(
+  #evaluateCompound(
     condition: CompoundCondition,
     correlationId?: string,
     propertyOverrides?: Readonly<Record<string, unknown>>,
@@ -148,7 +148,7 @@ export class ConditionEvaluationService {
     throw new JsonSchemaRendererCoreError(UnknownConditionMessage);
   }
 
-  private evaluateNumeric(
+  #evaluateNumeric(
     propertyId: string,
     operator: ConditionOperator,
     left: unknown,
@@ -156,7 +156,7 @@ export class ConditionEvaluationService {
     correlationId?: string,
   ): boolean {
     if (typeof left !== 'number' || typeof right !== 'number') {
-      this.logger.warn(UnsupportedComparisonWarning(propertyId, operator), correlationId);
+      this.#logger.warn(UnsupportedComparisonWarning(propertyId, operator), correlationId);
       return false;
     }
 
@@ -174,21 +174,21 @@ export class ConditionEvaluationService {
     }
   }
 
-  private evaluateRegex(
+  #evaluateRegex(
     propertyId: string,
     propertyValue: unknown,
     pattern: unknown,
     correlationId?: string,
   ): boolean {
     if (typeof propertyValue !== 'string' || typeof pattern !== 'string') {
-      this.logger.warn(UnsupportedRgxWarning(propertyId), correlationId);
+      this.#logger.warn(UnsupportedRgxWarning(propertyId), correlationId);
       return false;
     }
 
     try {
       return new RegExp(pattern).test(propertyValue);
     } catch {
-      this.logger.warn(InvalidRgxWarning(propertyId, pattern), correlationId);
+      this.#logger.warn(InvalidRgxWarning(propertyId, pattern), correlationId);
       return false;
     }
   }
@@ -208,26 +208,26 @@ export class ConditionEvaluationService {
    * @throws {JsonSchemaRendererCoreError} when the system configuration or the form has not been initialized
    * @throws {InvalidPropertyIdError} when the property identifier is not a valid indexed property identifier
    */
-  private evaluateMembership(
+  #evaluateMembership(
     propertyId: string,
     propertyValue: unknown,
     schemaValue: unknown,
     expectIn: boolean,
     correlationId?: string,
   ): boolean {
-    if (!this.isSupportedMembershipTarget(propertyId, propertyValue)) {
-      this.logger.warn(UnsupportedInOperatorWarning(propertyId), correlationId);
+    if (!this.#isSupportedMembershipTarget(propertyId, propertyValue)) {
+      this.#logger.warn(UnsupportedInOperatorWarning(propertyId), correlationId);
       return false;
     }
 
     const candidates = Array.isArray(schemaValue) ? schemaValue : [schemaValue];
-    if (candidates.length === 0 || !candidates.every((entry) => this.isPrimitive(entry))) {
-      this.logger.warn(UnsupportedInOperatorWarning(propertyId), correlationId);
+    if (candidates.length === 0 || !candidates.every((entry) => this.#isPrimitive(entry))) {
+      this.#logger.warn(UnsupportedInOperatorWarning(propertyId), correlationId);
       return false;
     }
 
     if (!Array.isArray(propertyValue)) {
-      this.logger.warn(UnsupportedInOperatorWarning(propertyId), correlationId);
+      this.#logger.warn(UnsupportedInOperatorWarning(propertyId), correlationId);
       return false;
     }
 
@@ -235,12 +235,12 @@ export class ConditionEvaluationService {
     return expectIn ? isMember : !isMember;
   }
 
-  private isSupportedMembershipTarget(propertyId: string, propertyValue: unknown): boolean {
-    if (this.systemConfigurationService.getRenderType() === RenderType.Form) {
-      return this.formService?.isFormArrayOfControls(propertyId) === true;
+  #isSupportedMembershipTarget(propertyId: string, propertyValue: unknown): boolean {
+    if (this.#systemConfigurationService.getRenderType() === RenderType.Form) {
+      return this.#formService?.isFormArrayOfControls(propertyId) === true;
     }
 
-    return Array.isArray(propertyValue) && propertyValue.every((entry) => this.isPrimitive(entry));
+    return Array.isArray(propertyValue) && propertyValue.every((entry) => this.#isPrimitive(entry));
   }
 
   /**
@@ -254,7 +254,7 @@ export class ConditionEvaluationService {
    * @throws {JsonSchemaRendererCoreError} when the system configuration or the form has not been initialized
    * @throws {InvalidPropertyIdError} when the property identifier is not a valid property identifier for the data it is looked up in
    */
-  private resolveProperty(
+  #resolveProperty(
     propertyId: string,
     propertyOverrides?: Readonly<Record<string, unknown>>,
   ): ResolvedProperty {
@@ -265,16 +265,16 @@ export class ConditionEvaluationService {
       return { found: true, value: propertyOverrides[propertyId] };
     }
 
-    const renderType = this.systemConfigurationService.getRenderType();
-    if (renderType === RenderType.Form && this.formService?.hasControl(propertyId) === true) {
-      return { found: true, value: this.formService.getValue(propertyId) };
+    const renderType = this.#systemConfigurationService.getRenderType();
+    if (renderType === RenderType.Form && this.#formService?.hasControl(propertyId) === true) {
+      return { found: true, value: this.#formService.getValue(propertyId) };
     }
 
-    if (renderType === RenderType.View && this.viewDataService?.hasProperty(propertyId) === true) {
-      return { found: true, value: this.viewDataService.getValue(propertyId) };
+    if (renderType === RenderType.View && this.#viewDataService?.hasProperty(propertyId) === true) {
+      return { found: true, value: this.#viewDataService.getValue(propertyId) };
     }
 
-    const supplementalValue = this.supplementalDataService.getValue(propertyId);
+    const supplementalValue = this.#supplementalDataService.getValue(propertyId);
     if (supplementalValue !== undefined) {
       return { found: true, value: supplementalValue };
     }
@@ -282,11 +282,11 @@ export class ConditionEvaluationService {
     return { found: false, value: undefined };
   }
 
-  private isSimpleCondition(condition: ViewModelCondition): condition is SimpleCondition {
+  #isSimpleCondition(condition: ViewModelCondition): condition is SimpleCondition {
     return 'propertyId' in condition && 'operator' in condition && 'value' in condition;
   }
 
-  private isPrimitive(value: unknown): value is boolean | number | string | null {
+  #isPrimitive(value: unknown): value is boolean | number | string | null {
     return (
       value === null ||
       typeof value === 'boolean' ||

@@ -5,7 +5,7 @@ import {
   ElementType,
   FormDefinition,
   JsonSchemaType,
-  TranslatableType,
+  ViewDefinition,
   TriggerEvent,
   type ControlActionBinding,
   type ElementChangeBinding,
@@ -20,12 +20,8 @@ import {
   type DataSourceOptions,
 } from '@macrdona/json-schema-renderer-kit';
 import { of } from 'rxjs';
+import { localized } from './localized';
 import { registerAsyncSources, translationKeyOptions } from './register-data-sources';
-
-const translationKey = (translation: string) => ({
-  type: TranslatableType.TranslationKey,
-  translation,
-});
 
 const ControlId = {
   HasNickname: 'hasNickname',
@@ -265,8 +261,8 @@ export const elementChangesFormDefinition: FormDefinition = {
         contentSelector: 'banner',
         options: {
           variant: BannerVariant.Info,
-          title: translationKey('Content hides with the layout'),
-          message: translationKey(
+          title: localized('Content hides with the layout'),
+          message: localized(
             'Headings, paragraphs, and banners inside a hidden layout are hidden with the layout host. They are not destroyed.',
           ),
         },
@@ -274,13 +270,13 @@ export const elementChangesFormDefinition: FormDefinition = {
       {
         elementType: ElementType.Content,
         contentSelector: 'headings',
-        options: { level: 2, text: translationKey('Hide a control') },
+        options: { level: 2, text: localized('Hide a control') },
       },
       {
         elementType: ElementType.Content,
         contentSelector: 'paragraph',
         options: {
-          text: translationKey(
+          text: localized(
             'The nickname field and the Nickname details content share a layout. When the field is hidden, that layout hides and the content goes with it.',
           ),
         },
@@ -289,7 +285,7 @@ export const elementChangesFormDefinition: FormDefinition = {
         elementType: ElementType.Control,
         controlId: ControlId.HasNickname,
         controlSelector: 'checkbox',
-        options: { label: translationKey('I have a nickname') },
+        options: { label: localized('I have a nickname') },
       },
       {
         elementType: ElementType.Layout,
@@ -298,13 +294,13 @@ export const elementChangesFormDefinition: FormDefinition = {
           {
             elementType: ElementType.Content,
             contentSelector: 'headings',
-            options: { level: 3, text: translationKey('Nickname details') },
+            options: { level: 3, text: localized('Nickname details') },
           },
           {
             elementType: ElementType.Content,
             contentSelector: 'paragraph',
             options: {
-              text: translationKey(
+              text: localized(
                 'This heading and paragraph are inside the same layout as the nickname field, so they hide with it.',
               ),
             },
@@ -313,20 +309,20 @@ export const elementChangesFormDefinition: FormDefinition = {
             elementType: ElementType.Control,
             controlId: ControlId.Nickname,
             controlSelector: 'text-input',
-            options: { label: translationKey('Nickname') },
+            options: { label: localized('Nickname') },
           },
         ],
       },
       {
         elementType: ElementType.Content,
         contentSelector: 'headings',
-        options: { level: 2, text: translationKey('Disable a control') },
+        options: { level: 2, text: localized('Disable a control') },
       },
       {
         elementType: ElementType.Content,
         contentSelector: 'paragraph',
         options: {
-          text: translationKey(
+          text: localized(
             'Lock account number to disable it with a disabled element change. Uncheck I have an account number to hide it. Show it again while it is still locked: it stays disabled, and the value is kept.',
           ),
         },
@@ -336,8 +332,8 @@ export const elementChangesFormDefinition: FormDefinition = {
         controlId: ControlId.LockAccountNumber,
         controlSelector: 'checkbox',
         options: {
-          label: translationKey('Lock account number'),
-          helpText: translationKey(
+          label: localized('Lock account number'),
+          helpText: localized(
             'A disabled element change. Showing the field again does not enable it if this is still checked.',
           ),
         },
@@ -347,8 +343,8 @@ export const elementChangesFormDefinition: FormDefinition = {
         controlId: ControlId.IncludeAccountNumber,
         controlSelector: 'checkbox',
         options: {
-          label: translationKey('I have an account number'),
-          helpText: translationKey(
+          label: localized('I have an account number'),
+          helpText: localized(
             'Hides the account number. A disabled binding with the same conditions keeps the hidden field out of submit.',
           ),
         },
@@ -360,15 +356,15 @@ export const elementChangesFormDefinition: FormDefinition = {
           {
             elementType: ElementType.Content,
             contentSelector: 'headings',
-            options: { level: 3, text: translationKey('Account number details') },
+            options: { level: 3, text: localized('Account number details') },
           },
           {
             elementType: ElementType.Control,
             controlId: ControlId.AccountNumber,
             controlSelector: 'text-input',
             options: {
-              label: translationKey('Account number'),
-              helpText: translationKey(
+              label: localized('Account number'),
+              helpText: localized(
                 'Disabled while locked. Hidden when account number is unchecked.',
               ),
             },
@@ -378,13 +374,13 @@ export const elementChangesFormDefinition: FormDefinition = {
       {
         elementType: ElementType.Content,
         contentSelector: 'headings',
-        options: { level: 2, text: translationKey('Hide a nested layout') },
+        options: { level: 2, text: localized('Hide a nested layout') },
       },
       {
         elementType: ElementType.Content,
         contentSelector: 'paragraph',
         options: {
-          text: translationKey(
+          text: localized(
             'Uncheck shipping to hide the address column, including its heading and banner. The city/postal row also hides.',
           ),
         },
@@ -393,7 +389,7 @@ export const elementChangesFormDefinition: FormDefinition = {
         elementType: ElementType.Control,
         controlId: ControlId.IncludeShipping,
         controlSelector: 'checkbox',
-        options: { label: translationKey('Add a shipping address') },
+        options: { label: localized('Add a shipping address') },
       },
       {
         elementType: ElementType.Layout,
@@ -402,15 +398,15 @@ export const elementChangesFormDefinition: FormDefinition = {
           {
             elementType: ElementType.Content,
             contentSelector: 'headings',
-            options: { level: 3, text: translationKey('Shipping address') },
+            options: { level: 3, text: localized('Shipping address') },
           },
           {
             elementType: ElementType.Content,
             contentSelector: 'banner',
             options: {
               variant: BannerVariant.Warning,
-              title: translationKey('Shipping content hides with this layout'),
-              message: translationKey(
+              title: localized('Shipping content hides with this layout'),
+              message: localized(
                 'This heading and banner sit inside the shipping layout, so they hide when every shipping control is hidden.',
               ),
             },
@@ -419,7 +415,7 @@ export const elementChangesFormDefinition: FormDefinition = {
             elementType: ElementType.Control,
             controlId: ControlId.Street,
             controlSelector: 'text-input',
-            options: { label: translationKey('Street address') },
+            options: { label: localized('Street address') },
           },
           {
             elementType: ElementType.Layout,
@@ -429,13 +425,13 @@ export const elementChangesFormDefinition: FormDefinition = {
                 elementType: ElementType.Control,
                 controlId: ControlId.ShippingCity,
                 controlSelector: 'text-input',
-                options: { label: translationKey('Shipping city') },
+                options: { label: localized('Shipping city') },
               },
               {
                 elementType: ElementType.Control,
                 controlId: ControlId.PostalCode,
                 controlSelector: 'text-input',
-                options: { label: translationKey('Postal code') },
+                options: { label: localized('Postal code') },
               },
             ],
           },
@@ -443,15 +439,15 @@ export const elementChangesFormDefinition: FormDefinition = {
             elementType: ElementType.Control,
             controlId: ControlId.IncludeDeliveryNotes,
             controlSelector: 'checkbox',
-            options: { label: translationKey('Add delivery notes') },
+            options: { label: localized('Add delivery notes') },
           },
           {
             elementType: ElementType.Control,
             controlId: ControlId.DeliveryNotes,
             controlSelector: 'text-input',
             options: {
-              label: translationKey('Delivery notes'),
-              helpText: translationKey('Hidden on its own when delivery notes are unchecked.'),
+              label: localized('Delivery notes'),
+              helpText: localized('Hidden on its own when delivery notes are unchecked.'),
             },
           },
         ],
@@ -459,13 +455,13 @@ export const elementChangesFormDefinition: FormDefinition = {
       {
         elementType: ElementType.Content,
         contentSelector: 'headings',
-        options: { level: 2, text: translationKey('Dependent dropdowns') },
+        options: { level: 2, text: localized('Dependent dropdowns') },
       },
       {
         elementType: ElementType.Content,
         contentSelector: 'paragraph',
         options: {
-          text: translationKey(
+          text: localized(
             'Country reloads region choices with valueChanged. loadChoices onInit reads the country property so region options load from initial data. Region reloads locality. Clear country to hide the region/locality layout, including its heading.',
           ),
         },
@@ -475,8 +471,8 @@ export const elementChangesFormDefinition: FormDefinition = {
         controlId: ControlId.Country,
         controlSelector: 'dropdown',
         options: {
-          label: translationKey('Country'),
-          helpText: translationKey('Changing country reloads region options and clears region.'),
+          label: localized('Country'),
+          helpText: localized('Changing country reloads region options and clears region.'),
         },
       },
       {
@@ -486,13 +482,13 @@ export const elementChangesFormDefinition: FormDefinition = {
           {
             elementType: ElementType.Content,
             contentSelector: 'headings',
-            options: { level: 3, text: translationKey('Region and locality') },
+            options: { level: 3, text: localized('Region and locality') },
           },
           {
             elementType: ElementType.Content,
             contentSelector: 'paragraph',
             options: {
-              text: translationKey(
+              text: localized(
                 'This heading and paragraph are inside the region/locality layout, so they hide with the dropdowns.',
               ),
             },
@@ -506,8 +502,8 @@ export const elementChangesFormDefinition: FormDefinition = {
                 controlId: ControlId.Region,
                 controlSelector: 'dropdown',
                 options: {
-                  label: translationKey('Region'),
-                  helpText: translationKey('Hidden until a country is selected.'),
+                  label: localized('Region'),
+                  helpText: localized('Hidden until a country is selected.'),
                   [KitFormControlOption.ChoicesSource]: ChoiceSource.Multi,
                 },
               },
@@ -516,8 +512,8 @@ export const elementChangesFormDefinition: FormDefinition = {
                 controlId: ControlId.Locality,
                 controlSelector: 'dropdown',
                 options: {
-                  label: translationKey('Locality'),
-                  helpText: translationKey('Hidden until a region is selected.'),
+                  label: localized('Locality'),
+                  helpText: localized('Hidden until a region is selected.'),
                   [KitFormControlOption.ChoicesSource]: ChoiceSource.Multi,
                 },
               },
@@ -655,4 +651,182 @@ export const elementChangesFormData: Record<string, unknown> = {
   [ControlId.Country]: ElementChangeCountry.UnitedStates,
   [ControlId.Region]: ElementChangeRegion.California,
   [ControlId.Locality]: ElementChangeLocality.LosAngeles,
+};
+
+const ViewControlId = {
+  Nickname: 'nicknameCard',
+  Account: 'accountCard',
+  Shipping: 'shippingCard',
+  Location: 'locationCard',
+} as const;
+
+const viewCardField = (propertyId: string, label: string): Record<string, unknown> => ({
+  propertyId,
+  label: localized(label),
+});
+
+export const elementChangesViewDefinition: ViewDefinition = {
+  viewDataSchema: {
+    type: JsonSchemaType.Object,
+    properties: {
+      [ControlId.HasNickname]: { type: JsonSchemaType.Boolean },
+      [ControlId.IncludeAccountNumber]: { type: JsonSchemaType.Boolean },
+      [ControlId.IncludeShipping]: { type: JsonSchemaType.Boolean },
+      [ControlId.Country]: { type: [JsonSchemaType.String, JsonSchemaType.Null] },
+      [ViewControlId.Nickname]: {
+        type: JsonSchemaType.Object,
+        properties: {
+          nickname: { type: [JsonSchemaType.String, JsonSchemaType.Null] },
+        },
+      },
+      [ViewControlId.Account]: {
+        type: JsonSchemaType.Object,
+        properties: {
+          accountNumber: { type: [JsonSchemaType.String, JsonSchemaType.Null] },
+        },
+      },
+      [ViewControlId.Shipping]: {
+        type: JsonSchemaType.Object,
+        properties: {
+          street: { type: [JsonSchemaType.String, JsonSchemaType.Null] },
+          shippingCity: { type: [JsonSchemaType.String, JsonSchemaType.Null] },
+          postalCode: { type: [JsonSchemaType.String, JsonSchemaType.Null] },
+          deliveryNotes: { type: [JsonSchemaType.String, JsonSchemaType.Null] },
+        },
+      },
+      [ViewControlId.Location]: {
+        type: JsonSchemaType.Object,
+        properties: {
+          country: { type: [JsonSchemaType.String, JsonSchemaType.Null] },
+          region: { type: [JsonSchemaType.String, JsonSchemaType.Null] },
+          locality: { type: [JsonSchemaType.String, JsonSchemaType.Null] },
+        },
+      },
+    },
+  },
+  uiSchema: {
+    elementType: ElementType.Layout,
+    layoutSelector: 'column-layout',
+    elements: [
+      {
+        elementType: ElementType.Content,
+        contentSelector: 'headings',
+        options: { level: 2, text: localized('Hidden and disabled view controls') },
+      },
+      {
+        elementType: ElementType.Content,
+        contentSelector: 'paragraph',
+        options: {
+          text: localized(
+            'View cards hide when their matching flags are false. Empty data hides nickname and shipping. Filled data shows shipping and account.',
+          ),
+        },
+      },
+      {
+        elementType: ElementType.Control,
+        controlId: ViewControlId.Nickname,
+        controlSelector: 'read-only-card',
+        options: {
+          title: localized('Nickname details'),
+          layout: 'rows',
+          fields: [viewCardField('nickname', 'Nickname')],
+        },
+      },
+      {
+        elementType: ElementType.Control,
+        controlId: ViewControlId.Account,
+        controlSelector: 'read-only-card',
+        options: {
+          title: localized('Account number details'),
+          layout: 'rows',
+          fields: [viewCardField('accountNumber', 'Account number')],
+        },
+      },
+      {
+        elementType: ElementType.Control,
+        controlId: ViewControlId.Shipping,
+        controlSelector: 'read-only-card',
+        options: {
+          title: localized('Shipping address'),
+          layout: 'rows',
+          fields: [
+            viewCardField('street', 'Street address'),
+            viewCardField('shippingCity', 'Shipping city'),
+            viewCardField('postalCode', 'Postal code'),
+            viewCardField('deliveryNotes', 'Delivery notes'),
+          ],
+        },
+      },
+      {
+        elementType: ElementType.Control,
+        controlId: ViewControlId.Location,
+        controlSelector: 'read-only-card',
+        options: {
+          title: localized('Region and locality'),
+          layout: 'rows',
+          fields: [
+            viewCardField('country', 'Country'),
+            viewCardField('region', 'Region'),
+            viewCardField('locality', 'Locality'),
+          ],
+        },
+      },
+    ],
+  },
+  viewModelSchema: {
+    controls: [
+      {
+        controlId: ViewControlId.Nickname,
+        bindings: [hiddenWhenEq(ControlId.HasNickname, false)],
+      },
+      {
+        controlId: ViewControlId.Account,
+        bindings: [hiddenWhenEq(ControlId.IncludeAccountNumber, false)],
+      },
+      {
+        controlId: ViewControlId.Shipping,
+        bindings: [hiddenWhenEq(ControlId.IncludeShipping, false)],
+      },
+      {
+        controlId: ViewControlId.Location,
+        bindings: [hiddenWhenEq(ControlId.Country, null)],
+      },
+    ],
+  },
+};
+
+export const emptyElementChangesViewData: Record<string, unknown> = {
+  [ControlId.HasNickname]: false,
+  [ControlId.IncludeAccountNumber]: true,
+  [ControlId.IncludeShipping]: false,
+  [ControlId.Country]: null,
+  [ViewControlId.Nickname]: { nickname: null },
+  [ViewControlId.Account]: { accountNumber: null },
+  [ViewControlId.Shipping]: {
+    street: null,
+    shippingCity: null,
+    postalCode: null,
+    deliveryNotes: null,
+  },
+  [ViewControlId.Location]: { country: null, region: null, locality: null },
+};
+
+export const filledElementChangesViewData: Record<string, unknown> = {
+  [ControlId.HasNickname]: false,
+  [ControlId.IncludeAccountNumber]: true,
+  [ControlId.IncludeShipping]: true,
+  [ControlId.Country]: ElementChangeCountry.UnitedStates,
+  [ViewControlId.Nickname]: { nickname: null },
+  [ViewControlId.Account]: { accountNumber: 'ACC-1001' },
+  [ViewControlId.Shipping]: {
+    street: '1 Market Street',
+    shippingCity: 'San Francisco',
+    postalCode: '94105',
+    deliveryNotes: 'Leave at the front desk.',
+  },
+  [ViewControlId.Location]: {
+    country: ElementChangeCountry.UnitedStates,
+    region: ElementChangeRegion.California,
+    locality: ElementChangeLocality.LosAngeles,
+  },
 };

@@ -1,24 +1,30 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { JsonSchemaForm } from '@macrdona/json-schema-renderer-core';
-import { DataSourceApi } from '@macrdona/json-schema-renderer-kit';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { JsonSchemaForm, JsonSchemaView } from '@macrdona/json-schema-renderer-core';
+import { DataSourceApi, LanguageCode } from '@macrdona/json-schema-renderer-kit';
 import {
+  DemoDataMode,
   DemoPageTitle,
-  ElementChangesDataMode,
-  ElementChangesDataModeLabel,
+  DemoRenderMode,
+  ReadyStateKind,
   ReadyStateLabel,
-  type ElementChangesDataModeValue,
+  type DemoDataModeValue,
+  type DemoRenderModeValue,
 } from '../../constants';
 import {
   elementChangesFormData,
   elementChangesFormDefinition,
+  elementChangesViewDefinition,
   emptyElementChangesFormData,
+  emptyElementChangesViewData,
+  filledElementChangesViewData,
   registerElementChangesDataSources,
 } from '../../schemas';
-import { demoSystemConfiguration } from '../../schemas/system-configuration';
+import { createDemoHostState, recreateHost } from '../../shared/demo-host';
+import { DemoToolbar } from '../../shared/demo-toolbar/demo-toolbar';
 
 @Component({
   selector: 'app-element-changes',
-  imports: [JsonSchemaForm],
+  imports: [JsonSchemaForm, JsonSchemaView, DemoToolbar],
   templateUrl: './element-changes.html',
   styleUrl: './element-changes.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -29,27 +35,49 @@ export class ElementChangesPage {
     registerElementChangesDataSources(inject(DataSourceApi));
   }
 
-  protected readonly DemoPageTitle = DemoPageTitle;
-  protected readonly ReadyStateLabel = ReadyStateLabel;
-  protected readonly ElementChangesDataMode = ElementChangesDataMode;
-  protected readonly ElementChangesDataModeLabel = ElementChangesDataModeLabel;
-  protected readonly formDefinition = elementChangesFormDefinition;
-  protected readonly emptyFormData = emptyElementChangesFormData;
-  protected readonly initialFormData = elementChangesFormData;
-  protected readonly systemConfiguration = demoSystemConfiguration;
-  protected readonly dataMode = signal<ElementChangesDataModeValue>(ElementChangesDataMode.Empty);
-  protected readonly isReady = signal(false);
+  readonly #host = createDemoHostState();
+  readonly #renderMode = signal<DemoRenderModeValue>(DemoRenderMode.Form);
 
-  protected setDataMode(mode: ElementChangesDataModeValue): void {
-    if (this.dataMode() === mode) {
+  protected readonly DemoPageTitle = DemoPageTitle;
+  protected readonly DemoRenderMode = DemoRenderMode;
+  protected readonly ReadyStateKind = ReadyStateKind;
+  protected readonly ReadyStateLabel = ReadyStateLabel;
+  protected readonly testIdPrefix = 'element-changes';
+  protected readonly formDefinition = elementChangesFormDefinition;
+  protected readonly viewDefinition = elementChangesViewDefinition;
+  protected readonly dataMode = this.#host.dataMode;
+  protected readonly languageCode = this.#host.languageCode;
+  protected readonly isReady = this.#host.isReady;
+  protected readonly showHost = this.#host.showHost;
+  protected readonly systemConfiguration = this.#host.systemConfiguration;
+  protected readonly renderMode = this.#renderMode;
+  protected readonly formData = computed(() =>
+    this.dataMode() === DemoDataMode.Filled ? elementChangesFormData : emptyElementChangesFormData,
+  );
+  protected readonly viewData = computed(() =>
+    this.dataMode() === DemoDataMode.Filled
+      ? filledElementChangesViewData
+      : emptyElementChangesViewData,
+  );
+
+  protected setDataMode(mode: DemoDataModeValue): void {
+    this.#host.setDataMode(mode);
+  }
+
+  protected setLanguage(languageCode: LanguageCode): void {
+    this.#host.setLanguage(languageCode);
+  }
+
+  protected setRenderMode(mode: DemoRenderModeValue): void {
+    if (this.#renderMode() === mode) {
       return;
     }
 
-    this.isReady.set(false);
-    this.dataMode.set(mode);
+    this.#renderMode.set(mode);
+    recreateHost(this.isReady, this.showHost);
   }
 
-  protected onFormReady(): void {
-    this.isReady.set(true);
+  protected onReady(): void {
+    this.#host.onReady();
   }
 }

@@ -7,7 +7,7 @@
     class="form-select"
     [class.is-invalid]="isInvalid()"
     [value]="selectedValue()"
-    [disabled]="isControlDisabled()"
+    [disabled]="isDisabled()"
     (change)="onChange($event)"
     (focus)="onFocus()"
     (blur)="onBlur()"

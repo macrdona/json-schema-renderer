@@ -62,7 +62,7 @@ export class SchemaUtils {
    * @see resolveSchema
    * @throws {JsonSchemaRefResolutionError} when the $ref is not a local definition reference, is malformed, or points to a definition that does not exist
    */
-  private resolveRef(schema: JsonSchema, ref: string, propertyId = EmptyPropertyId): JsonSchema {
+  #resolveRef(schema: JsonSchema, ref: string, propertyId = EmptyPropertyId): JsonSchema {
     if (!ref.startsWith(LOCAL_REF_PREFIX)) {
       throw new JsonSchemaRefResolutionError(UnsupportedRefMessage(ref), propertyId, ref);
     }
@@ -75,7 +75,7 @@ export class SchemaUtils {
     let current = schema;
     for (let index = 0; index < segments.length; index += 2) {
       const keyword = segments[index];
-      const definitionName = this.decodePointerSegment(segments[index + 1]!);
+      const definitionName = this.#decodePointerSegment(segments[index + 1]!);
 
       if (keyword !== DEFINITIONS_SEGMENT || definitionName.length === 0) {
         throw new JsonSchemaRefResolutionError(UnresolvedRefMessage(ref), propertyId, ref);
@@ -122,7 +122,7 @@ export class SchemaUtils {
       }
 
       visitedRefs.add(current.$ref);
-      current = this.resolveRef(rootSchema, current.$ref, propertyId);
+      current = this.#resolveRef(rootSchema, current.$ref, propertyId);
     }
 
     return current;
@@ -169,7 +169,7 @@ export class SchemaUtils {
   stripIndexSegments(propertyId: string): string {
     return propertyId
       .split(PropertyPathSeparator)
-      .filter((segment) => !this.isIndexSegment(segment))
+      .filter((segment) => !this.#isIndexSegment(segment))
       .join(PropertyPathSeparator);
   }
 
@@ -271,11 +271,11 @@ export class SchemaUtils {
     return parent;
   }
 
-  private isIndexSegment(segment: string): boolean {
+  #isIndexSegment(segment: string): boolean {
     return IndexSegmentPattern.test(segment);
   }
 
-  private decodePointerSegment(segment: string): string {
+  #decodePointerSegment(segment: string): string {
     return segment.replace(/~1/g, '/').replace(/~0/g, '~');
   }
 
@@ -296,7 +296,7 @@ export class SchemaUtils {
    * being dereferenced. The error propertyId is the data-schema property path of the $ref (for example `address.city`).
    */
   dereferenceSchema(schema: JsonSchema): JsonSchema {
-    return this.dereferenceNestedSchema(
+    return this.#dereferenceNestedSchema(
       schema,
       schema,
       EmptyPropertyId,
@@ -305,7 +305,7 @@ export class SchemaUtils {
     );
   }
 
-  private dereferenceNestedSchema(
+  #dereferenceNestedSchema(
     rootSchema: JsonSchema,
     schema: JsonSchema,
     propertyId: string,
@@ -328,41 +328,41 @@ export class SchemaUtils {
     }
 
     inProgress.add(resolved);
-    this.dereferenceNestedKeywords(rootSchema, resolved, propertyId, inProgress, completed);
+    this.#dereferenceNestedKeywords(rootSchema, resolved, propertyId, inProgress, completed);
     inProgress.delete(resolved);
     completed.add(resolved);
     return resolved;
   }
 
-  private dereferenceNestedKeywords(
+  #dereferenceNestedKeywords(
     rootSchema: JsonSchema,
     schema: JsonSchema,
     propertyId: string,
     inProgress: WeakSet<object>,
     completed: WeakSet<object>,
   ): void {
-    this.dereferencePropertyMap(rootSchema, schema.properties, propertyId, inProgress, completed);
-    this.dereferenceSchemaMap(rootSchema, schema.definitions, propertyId, inProgress, completed);
-    this.dereferenceSchemaMap(
+    this.#dereferencePropertyMap(rootSchema, schema.properties, propertyId, inProgress, completed);
+    this.#dereferenceSchemaMap(rootSchema, schema.definitions, propertyId, inProgress, completed);
+    this.#dereferenceSchemaMap(
       rootSchema,
       schema.patternProperties,
       propertyId,
       inProgress,
       completed,
     );
-    this.dereferenceDependencies(
+    this.#dereferenceDependencies(
       rootSchema,
       schema.dependencies,
       propertyId,
       inProgress,
       completed,
     );
-    this.dereferenceSchemaArray(rootSchema, schema.allOf, propertyId, inProgress, completed);
-    this.dereferenceSchemaArray(rootSchema, schema.anyOf, propertyId, inProgress, completed);
-    this.dereferenceSchemaArray(rootSchema, schema.oneOf, propertyId, inProgress, completed);
+    this.#dereferenceSchemaArray(rootSchema, schema.allOf, propertyId, inProgress, completed);
+    this.#dereferenceSchemaArray(rootSchema, schema.anyOf, propertyId, inProgress, completed);
+    this.#dereferenceSchemaArray(rootSchema, schema.oneOf, propertyId, inProgress, completed);
 
     if (schema.items !== undefined) {
-      schema.items = this.dereferenceItems(
+      schema.items = this.#dereferenceItems(
         rootSchema,
         schema.items,
         propertyId,
@@ -371,7 +371,7 @@ export class SchemaUtils {
       );
     }
     if (schema.additionalProperties !== undefined) {
-      schema.additionalProperties = this.dereferenceSchemaOrBoolean(
+      schema.additionalProperties = this.#dereferenceSchemaOrBoolean(
         rootSchema,
         schema.additionalProperties,
         propertyId,
@@ -380,7 +380,7 @@ export class SchemaUtils {
       );
     }
     if (schema.additionalItems !== undefined) {
-      schema.additionalItems = this.dereferenceSchemaOrBoolean(
+      schema.additionalItems = this.#dereferenceSchemaOrBoolean(
         rootSchema,
         schema.additionalItems,
         propertyId,
@@ -389,7 +389,7 @@ export class SchemaUtils {
       );
     }
     if (schema.not !== undefined) {
-      schema.not = this.dereferenceNestedSchema(
+      schema.not = this.#dereferenceNestedSchema(
         rootSchema,
         schema.not,
         propertyId,
@@ -398,7 +398,7 @@ export class SchemaUtils {
       );
     }
     if (schema.if !== undefined) {
-      schema.if = this.dereferenceNestedSchema(
+      schema.if = this.#dereferenceNestedSchema(
         rootSchema,
         schema.if,
         propertyId,
@@ -407,7 +407,7 @@ export class SchemaUtils {
       );
     }
     if (schema.then !== undefined) {
-      schema.then = this.dereferenceNestedSchema(
+      schema.then = this.#dereferenceNestedSchema(
         rootSchema,
         schema.then,
         propertyId,
@@ -416,7 +416,7 @@ export class SchemaUtils {
       );
     }
     if (schema.else !== undefined) {
-      schema.else = this.dereferenceNestedSchema(
+      schema.else = this.#dereferenceNestedSchema(
         rootSchema,
         schema.else,
         propertyId,
@@ -425,7 +425,7 @@ export class SchemaUtils {
       );
     }
     if (schema.contains !== undefined) {
-      schema.contains = this.dereferenceNestedSchema(
+      schema.contains = this.#dereferenceNestedSchema(
         rootSchema,
         schema.contains,
         propertyId,
@@ -434,7 +434,7 @@ export class SchemaUtils {
       );
     }
     if (schema.propertyNames !== undefined) {
-      schema.propertyNames = this.dereferenceNestedSchema(
+      schema.propertyNames = this.#dereferenceNestedSchema(
         rootSchema,
         schema.propertyNames,
         propertyId,
@@ -444,7 +444,7 @@ export class SchemaUtils {
     }
   }
 
-  private dereferencePropertyMap(
+  #dereferencePropertyMap(
     rootSchema: JsonSchema,
     schemas: Record<string, JsonSchema> | undefined,
     propertyId: string,
@@ -456,17 +456,17 @@ export class SchemaUtils {
     }
 
     for (const [key, nested] of Object.entries(schemas)) {
-      schemas[key] = this.dereferenceNestedSchema(
+      schemas[key] = this.#dereferenceNestedSchema(
         rootSchema,
         nested,
-        this.joinPropertyId(propertyId, key),
+        this.#joinPropertyId(propertyId, key),
         inProgress,
         completed,
       );
     }
   }
 
-  private dereferenceSchemaMap(
+  #dereferenceSchemaMap(
     rootSchema: JsonSchema,
     schemas: Record<string, JsonSchema> | undefined,
     propertyId: string,
@@ -478,7 +478,7 @@ export class SchemaUtils {
     }
 
     for (const [key, nested] of Object.entries(schemas)) {
-      schemas[key] = this.dereferenceNestedSchema(
+      schemas[key] = this.#dereferenceNestedSchema(
         rootSchema,
         nested,
         propertyId,
@@ -488,7 +488,7 @@ export class SchemaUtils {
     }
   }
 
-  private dereferenceSchemaArray(
+  #dereferenceSchemaArray(
     rootSchema: JsonSchema,
     schemas: readonly JsonSchema[] | undefined,
     propertyId: string,
@@ -501,7 +501,7 @@ export class SchemaUtils {
 
     const mutable = schemas as JsonSchema[];
     for (let index = 0; index < mutable.length; index++) {
-      mutable[index] = this.dereferenceNestedSchema(
+      mutable[index] = this.#dereferenceNestedSchema(
         rootSchema,
         mutable[index]!,
         propertyId,
@@ -511,7 +511,7 @@ export class SchemaUtils {
     }
   }
 
-  private dereferenceDependencies(
+  #dereferenceDependencies(
     rootSchema: JsonSchema,
     dependencies: Record<string, JsonSchema | readonly string[]> | undefined,
     propertyId: string,
@@ -523,8 +523,8 @@ export class SchemaUtils {
     }
 
     for (const [key, nested] of Object.entries(dependencies)) {
-      if (this.isDependencySchema(nested)) {
-        dependencies[key] = this.dereferenceNestedSchema(
+      if (this.#isDependencySchema(nested)) {
+        dependencies[key] = this.#dereferenceNestedSchema(
           rootSchema,
           nested,
           propertyId,
@@ -535,7 +535,7 @@ export class SchemaUtils {
     }
   }
 
-  private dereferenceItems(
+  #dereferenceItems(
     rootSchema: JsonSchema,
     items: JsonSchema | JsonSchema[],
     propertyId: string,
@@ -543,14 +543,14 @@ export class SchemaUtils {
     completed: WeakSet<object>,
   ): JsonSchema | JsonSchema[] {
     if (Array.isArray(items)) {
-      this.dereferenceSchemaArray(rootSchema, items, propertyId, inProgress, completed);
+      this.#dereferenceSchemaArray(rootSchema, items, propertyId, inProgress, completed);
       return items;
     }
 
-    return this.dereferenceNestedSchema(rootSchema, items, propertyId, inProgress, completed);
+    return this.#dereferenceNestedSchema(rootSchema, items, propertyId, inProgress, completed);
   }
 
-  private dereferenceSchemaOrBoolean(
+  #dereferenceSchemaOrBoolean(
     rootSchema: JsonSchema,
     schema: boolean | JsonSchema,
     propertyId: string,
@@ -561,10 +561,10 @@ export class SchemaUtils {
       return schema;
     }
 
-    return this.dereferenceNestedSchema(rootSchema, schema, propertyId, inProgress, completed);
+    return this.#dereferenceNestedSchema(rootSchema, schema, propertyId, inProgress, completed);
   }
 
-  private isDependencySchema(value: JsonSchema | readonly string[]): value is JsonSchema {
+  #isDependencySchema(value: JsonSchema | readonly string[]): value is JsonSchema {
     return !Array.isArray(value);
   }
 
@@ -588,7 +588,7 @@ export class SchemaUtils {
    */
   parseValue(schema: JsonSchema, value: unknown, propertyId = EmptyPropertyId): unknown {
     if (value === null) {
-      if (this.isNullable(schema)) {
+      if (this.#isNullable(schema)) {
         return null;
       }
 
@@ -599,19 +599,19 @@ export class SchemaUtils {
 
     switch (type) {
       case JsonSchemaType.String:
-        return this.parseString(value, propertyId);
+        return this.#parseString(value, propertyId);
       case JsonSchemaType.Number:
-        return this.parseNumber(value, propertyId);
+        return this.#parseNumber(value, propertyId);
       case JsonSchemaType.Integer:
-        return this.parseInteger(value, propertyId);
+        return this.#parseInteger(value, propertyId);
       case JsonSchemaType.Boolean:
-        return this.parseBoolean(value, propertyId);
+        return this.#parseBoolean(value, propertyId);
       case JsonSchemaType.Array:
-        return this.parseArray(schema, value, propertyId);
+        return this.#parseArray(schema, value, propertyId);
       case JsonSchemaType.Object:
-        return this.parseObject(schema, value, propertyId);
+        return this.#parseObject(schema, value, propertyId);
       case JsonSchemaType.Jsonb:
-        return this.parseJsonb(value, propertyId);
+        return this.#parseJsonb(value, propertyId);
       default:
         throw new JsonSchemaParserError(
           UnsupportedPropertyTypeMessage(String(type)),
@@ -621,7 +621,7 @@ export class SchemaUtils {
     }
   }
 
-  private isNullable(schema: JsonSchema): boolean {
+  #isNullable(schema: JsonSchema): boolean {
     const type = schema.type;
     if (type === undefined) {
       return false;
@@ -634,7 +634,7 @@ export class SchemaUtils {
     return type === JsonSchemaType.Null;
   }
 
-  private parseString(value: unknown, propertyId: string): string {
+  #parseString(value: unknown, propertyId: string): string {
     if (typeof value === 'string') {
       return value;
     }
@@ -646,7 +646,7 @@ export class SchemaUtils {
     throw new JsonSchemaParserError(StringParseMessage, propertyId, JsonSchemaType.String);
   }
 
-  private parseNumber(value: unknown, propertyId: string): number {
+  #parseNumber(value: unknown, propertyId: string): number {
     if (typeof value === 'number' && Number.isFinite(value)) {
       return value;
     }
@@ -661,8 +661,8 @@ export class SchemaUtils {
     throw new JsonSchemaParserError(NumberParseMessage, propertyId, JsonSchemaType.Number);
   }
 
-  private parseInteger(value: unknown, propertyId: string): number {
-    const parsed = this.parseNumber(value, propertyId);
+  #parseInteger(value: unknown, propertyId: string): number {
+    const parsed = this.#parseNumber(value, propertyId);
     if (!Number.isInteger(parsed)) {
       throw new JsonSchemaParserError(IntegerParseMessage, propertyId, JsonSchemaType.Integer);
     }
@@ -670,7 +670,7 @@ export class SchemaUtils {
     return parsed;
   }
 
-  private parseBoolean(value: unknown, propertyId: string): boolean {
+  #parseBoolean(value: unknown, propertyId: string): boolean {
     if (typeof value === 'boolean') {
       return value;
     }
@@ -697,7 +697,7 @@ export class SchemaUtils {
    * @param propertyId - the property identifier of the property schema
    * @returns the parsed array
    */
-  private parseArray(schema: JsonSchema, value: unknown, propertyId: string): unknown[] {
+  #parseArray(schema: JsonSchema, value: unknown, propertyId: string): unknown[] {
     if (!Array.isArray(value)) {
       throw new JsonSchemaParserError(ArrayParseMessage, propertyId, JsonSchemaType.Array);
     }
@@ -709,7 +709,7 @@ export class SchemaUtils {
     }
 
     return value.map((entry, index) =>
-      this.parseValue(items, entry, this.joinPropertyId(propertyId, String(index))),
+      this.parseValue(items, entry, this.#joinPropertyId(propertyId, String(index))),
     );
   }
 
@@ -721,12 +721,8 @@ export class SchemaUtils {
    * @param propertyId - the property identifier of the property schema
    * @returns the parsed object
    */
-  private parseObject(
-    schema: JsonSchema,
-    value: unknown,
-    propertyId: string,
-  ): Record<string, unknown> {
-    if (!this.isPlainObject(value)) {
+  #parseObject(schema: JsonSchema, value: unknown, propertyId: string): Record<string, unknown> {
+    if (!this.#isPlainObject(value)) {
       throw new JsonSchemaParserError(ObjectParseMessage, propertyId, JsonSchemaType.Object);
     }
 
@@ -738,7 +734,7 @@ export class SchemaUtils {
         result[key] = this.parseValue(
           propertySchema,
           value[key],
-          this.joinPropertyId(propertyId, key),
+          this.#joinPropertyId(propertyId, key),
         );
       }
     }
@@ -746,19 +742,19 @@ export class SchemaUtils {
     return result;
   }
 
-  private parseJsonb(value: unknown, propertyId: string): Record<string, unknown> {
-    if (!this.isPlainObject(value)) {
+  #parseJsonb(value: unknown, propertyId: string): Record<string, unknown> {
+    if (!this.#isPlainObject(value)) {
       throw new JsonSchemaParserError(JsonbParseMessage, propertyId, JsonSchemaType.Jsonb);
     }
 
     return value;
   }
 
-  private joinPropertyId(prefix: string, segment: string): string {
+  #joinPropertyId(prefix: string, segment: string): string {
     return prefix.length === 0 ? segment : `${prefix}${PropertyPathSeparator}${segment}`;
   }
 
-  private isPlainObject(value: unknown): value is Record<string, unknown> {
+  #isPlainObject(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
   }
 

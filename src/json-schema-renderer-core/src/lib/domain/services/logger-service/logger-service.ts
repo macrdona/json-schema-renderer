@@ -17,7 +17,7 @@ const LOG_LEVEL_PRIORITY: Record<LogLevel, number> = {
  */
 @Injectable()
 export class LoggerService {
-  private readonly systemConfigurationService = inject(SystemConfigurationService);
+  readonly #systemConfigurationService = inject(SystemConfigurationService);
 
   /**
    * Logs an error message. Error messages are always written.
@@ -27,7 +27,7 @@ export class LoggerService {
    * @throws {JsonSchemaRendererCoreError} when the system configuration has not been initialized
    */
   error(message: string, correlationId?: string): void {
-    this.log(LogLevel.Error, message, correlationId);
+    this.#log(LogLevel.Error, message, correlationId);
   }
 
   /**
@@ -38,7 +38,7 @@ export class LoggerService {
    * @throws {JsonSchemaRendererCoreError} when the system configuration has not been initialized
    */
   warn(message: string, correlationId?: string): void {
-    this.log(LogLevel.Warn, message, correlationId);
+    this.#log(LogLevel.Warn, message, correlationId);
   }
 
   /**
@@ -49,7 +49,7 @@ export class LoggerService {
    * @throws {JsonSchemaRendererCoreError} when the system configuration has not been initialized
    */
   debug(message: string, correlationId?: string): void {
-    this.log(LogLevel.Debug, message, correlationId);
+    this.#log(LogLevel.Debug, message, correlationId);
   }
 
   /**
@@ -60,11 +60,11 @@ export class LoggerService {
    * @throws {JsonSchemaRendererCoreError} when the system configuration has not been initialized
    */
   trace(message: string, correlationId?: string): void {
-    this.log(LogLevel.Trace, message, correlationId);
+    this.#log(LogLevel.Trace, message, correlationId);
   }
 
-  private log(level: LogLevel, message: string, correlationId?: string): void {
-    if (!this.shouldLog(level)) {
+  #log(level: LogLevel, message: string, correlationId?: string): void {
+    if (!this.#shouldLog(level)) {
       return;
     }
 
@@ -89,8 +89,8 @@ export class LoggerService {
     }
   }
 
-  private shouldLog(level: LogLevel): boolean {
-    const configuredLevel = this.systemConfigurationService.getLogLevel();
+  #shouldLog(level: LogLevel): boolean {
+    const configuredLevel = this.#systemConfigurationService.getLogLevel();
     return LOG_LEVEL_PRIORITY[level] <= LOG_LEVEL_PRIORITY[configuredLevel];
   }
 }

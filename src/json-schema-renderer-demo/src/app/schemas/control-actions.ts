@@ -5,16 +5,11 @@ import {
   ElementType,
   FormDefinition,
   JsonSchemaType,
-  TranslatableType,
   TriggerEvent,
 } from '@macrdona/json-schema-renderer-core';
 import { DataSourceApi } from '@macrdona/json-schema-renderer-kit';
+import { localized } from './localized';
 import { registerAsyncSources, translationKeyOptions } from './register-data-sources';
-
-const translationKey = (translation: string) => ({
-  type: TranslatableType.TranslationKey,
-  translation,
-});
 
 export const EmploymentType = {
   FullTime: 'Full time',
@@ -59,14 +54,14 @@ export const controlActionsFormDefinition: FormDefinition = {
       {
         elementType: ElementType.Content,
         contentSelector: 'headings',
-        options: { level: 2, text: translationKey('Employment and naming') },
+        options: { level: 2, text: localized('Employment and naming') },
       },
       {
         elementType: ElementType.Content,
         contentSelector: 'paragraph',
         options: {
-          text: translationKey(
-            'Exercises setValue, clearValue, copyValue, disableControl, and enableControl.',
+          text: localized(
+            'Exercises setValue, clearValue, copyValue, disableControl, and enableControl. Prefer hidden and disabled element changes to disable a control.',
           ),
         },
       },
@@ -75,8 +70,8 @@ export const controlActionsFormDefinition: FormDefinition = {
         controlId: 'status',
         controlSelector: 'text-input',
         options: {
-          label: translationKey('Status'),
-          helpText: translationKey('Set to "ready" on init via setValue.'),
+          label: localized('Status'),
+          helpText: localized('Set to "ready" on init via setValue.'),
         },
       },
       {
@@ -84,7 +79,7 @@ export const controlActionsFormDefinition: FormDefinition = {
         controlId: 'employmentType',
         controlSelector: 'radio-group',
         options: {
-          label: translationKey('Employment type'),
+          label: localized('Employment type'),
         },
       },
       {
@@ -92,29 +87,29 @@ export const controlActionsFormDefinition: FormDefinition = {
         controlId: 'hoursPerWeek',
         controlSelector: 'text-input',
         options: {
-          label: translationKey('Hours per week'),
-          helpText: translationKey('Enabled for part time; cleared and disabled otherwise.'),
+          label: localized('Hours per week'),
+          helpText: localized('Enabled for part time; cleared and disabled otherwise.'),
         },
       },
       {
         elementType: ElementType.Control,
         controlId: 'usePreferredName',
         controlSelector: 'checkbox',
-        options: { label: translationKey('Use preferred name') },
+        options: { label: localized('Use preferred name') },
       },
       {
         elementType: ElementType.Control,
         controlId: 'preferredName',
         controlSelector: 'text-input',
-        options: { label: translationKey('Preferred name') },
+        options: { label: localized('Preferred name') },
       },
       {
         elementType: ElementType.Control,
         controlId: 'displayName',
         controlSelector: 'text-input',
         options: {
-          label: translationKey('Display name'),
-          helpText: translationKey('Copied from preferred name when the checkbox is checked.'),
+          label: localized('Display name'),
+          helpText: localized('Copied from preferred name when the checkbox is checked.'),
         },
       },
     ],
@@ -230,6 +225,14 @@ export function registerControlActionsDataSources(dataSourceApi: DataSourceApi):
     employmentType: translationKeyOptions([EmploymentType.FullTime, EmploymentType.PartTime]),
   });
 }
+
+export const emptyControlActionsFormData: Record<string, unknown> = {
+  hoursPerWeek: null,
+  usePreferredName: false,
+  preferredName: null,
+  displayName: null,
+  status: null,
+};
 
 export const controlActionsFormData: Record<string, unknown> = {
   employmentType: EmploymentType.FullTime,
