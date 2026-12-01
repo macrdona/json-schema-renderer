@@ -42,9 +42,8 @@ export class ConditionEvaluationService {
   readonly #viewDataService = inject(ViewDataService, { optional: true });
 
   /**
-   * Evaluates a simple or compound condition. Property values are resolved from the property overrides first, then the form or view data,
-   * and finally the supplemental data. Conditions referencing a property that cannot be resolved, or comparing incompatible values,
-   * evaluate to false and are logged as warnings.
+   * Evaluates a simple or compound condition, resolving property values from the overrides, then the form or view data, then the supplemental data.
+   * Unresolvable properties or incompatible values evaluate to false and are logged as warnings.
    *
    * @param condition - the condition to evaluate
    * @param correlationId - an optional identifier used to correlate the log messages of the evaluation
@@ -194,10 +193,8 @@ export class ConditionEvaluationService {
   }
 
   /**
-   * Evaluates the in/nin operators by checking whether any of the condition values is an element of the property value.
-   * The property must be a form array of form controls in a form, or an array of primitive values in a view, and the condition
-   * value must be a primitive or a non-empty array of primitives. Unsupported values are logged as warnings and evaluate to false
-   * for both operators.
+   * Evaluates the in/nin operators by checking whether any condition value is an element of the property value (a form array of controls, or a primitive array in a view).
+   * Unsupported property or condition values are logged as warnings and evaluate to false for both operators.
    *
    * @param propertyId - the property identifier referenced by the condition
    * @param propertyValue - the resolved value of the property
@@ -244,9 +241,8 @@ export class ConditionEvaluationService {
   }
 
   /**
-   * Resolves the value of a property referenced by a condition. The value is looked up in the property overrides first, then in the
-   * form data (form) or view data (view), and finally in the supplemental data. A property only found in the supplemental data with
-   * an undefined value is treated as not found.
+   * Resolves a condition's property value from the overrides, then the form or view data, then the supplemental data.
+   * A property only found in the supplemental data with an undefined value is treated as not found.
    *
    * @param propertyId - the property identifier referenced by the condition
    * @param propertyOverrides - optional property values that take precedence over the form, view, and supplemental data

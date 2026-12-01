@@ -52,7 +52,7 @@ export class SchemaUtils {
   // #region Schema traversal
 
   /**
-   * Resolves a local $ref by traversing the schema's definitions. It expects the reference to use the #/definitions/ prefix.
+   * Resolves a local $ref with the #/definitions/ prefix by traversing the schema's definitions.
    * Nested definitions are supported (e.g. #/definitions/address/definitions/street).
    *
    * @param schema - the root schema as provided in the form or view definition
@@ -93,8 +93,7 @@ export class SchemaUtils {
   }
 
   /**
-   * Resolves all $ref references in a property schema, including chained references.
-   * It throws an error if a circular reference is detected. A schema without a $ref is returned as is.
+   * Resolves all $ref references in a property schema, including chained references, and returns a schema without a $ref as is.
    * Intended for {@link dereferenceSchema}; callers working from a cached data schema should not need this.
    *
    * @param rootSchema - the root schema as provided in the form or view definition
@@ -174,8 +173,8 @@ export class SchemaUtils {
   }
 
   /**
-   * Returns the items schema of an array property. Tuple items schemas are not supported.
-   * The provided schema is expected to already have $ref references resolved.
+   * Returns the items schema of an already dereferenced array property schema.
+   * Tuple items schemas are not supported.
    *
    * @param schema - the array property schema
    * @param propertyId - the property identifier of the array schema
@@ -192,13 +191,8 @@ export class SchemaUtils {
   }
 
   /**
-   * Resolves the schema of a property identified by its property path. The provided root schema is expected to already
-   * have $ref references resolved. It throws an error if the property identifier is invalid or a property schema is missing.
-   *
-   * Array index segments in the property path are ignored when traversing array items (see {@link stripIndexSegments}).
-   * When a segment traverses a schema of type 'array', its items schema is used. The schema that properties are
-   * looked up on must be of type 'object', otherwise an error is thrown.
-   * For example, "items.0.name" resolves to the "name" property of the array items schema.
+   * Resolves the schema of a property by its path in an already dereferenced root schema, traversing array items schemas along the way.
+   * Index segments are ignored (see {@link stripIndexSegments}), so "items.0.name" resolves to the "name" property of the array items schema.
    *
    * @param rootSchema - the dereferenced root schema
    * @param propertyId - the property identifier of the property schema
@@ -239,10 +233,8 @@ export class SchemaUtils {
   }
 
   /**
-   * Resolves the schema of the parent property identified by its property path. The provided root schema is expected
-   * to already have $ref references resolved. Array index segments in the property path are ignored when traversing
-   * array items. When the parent is an array, its items schema is returned. When the property is at the root level,
-   * the root schema is returned. For example, "items.0.name" resolves to the items schema of the "items" array.
+   * Resolves the parent schema of a property in an already dereferenced root schema, returning the items schema for array parents and the root schema for root-level properties.
+   * Index segments are ignored, so "items.0.name" resolves to the items schema of the "items" array.
    *
    * @param rootSchema - the dereferenced root schema
    * @param propertyId - the property identifier of the property schema
@@ -284,10 +276,8 @@ export class SchemaUtils {
   // #region Schema dereference
 
   /**
-   * Replaces every $ref in the schema tree with the referenced schema, including chained references, using {@link resolveSchema}.
-   * Nested schema keywords are walked so the result does not require further $ref resolution. The result is an acyclic tree:
-   * non-recursive reused definitions are shared by identity, and recursive definitions throw. The provided schema is mutated
-   * in place. Keywords that were absent on a node remain absent.
+   * Replaces every $ref in the schema tree, in place, with the referenced schema using {@link resolveSchema}.
+   * The result is an acyclic tree where reused definitions are shared by identity and recursive definitions throw.
    *
    * @param schema - the root schema to dereference
    * @returns the same schema instance with all $ref references inlined
@@ -573,10 +563,8 @@ export class SchemaUtils {
   // #region Value parsing
 
   /**
-   * Parses a value according to its schema definition. The provided schema is expected to already have $ref references
-   * resolved. Values are coerced where it is safe to do so (e.g. "42" to 42 for numbers, "true" to true for booleans,
-   * and numbers or booleans to strings). Arrays are parsed element by element and must contain primitive items. Objects
-   * are parsed key by key, and keys not declared in the schema are dropped.
+   * Parses a value against its already dereferenced schema, coercing where safe (e.g. "42" to 42, "true" to true, numbers or booleans to strings).
+   * Arrays are parsed per element and must hold primitives, and objects are parsed per key with undeclared keys dropped.
    *
    * @param schema - the dereferenced property schema to parse the value against
    * @param value - the value to parse

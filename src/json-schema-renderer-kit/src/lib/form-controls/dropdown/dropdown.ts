@@ -37,20 +37,16 @@ const FailedMultiDataSourceMessage = (controlId: string, error: unknown): string
  * - `label`: the translatable label of the control. Defaults to the control identifier.
  * - `helpText`: the translatable help text displayed below the control
  * - `placeholder`: the translatable label of the empty option. Defaults to "No Selection".
- * - `choicesSource`: `async` (the default) loads choices from a registered async data source; `multi` loads choices from a
- *   registered multi data source on `loadChoices` and `valueChanged`; `enum` pairs the property schema `enum` values with
- *   `enumNames` labels.
+ * - `choicesSource`: `async` (the default) loads from a registered async data source, `multi` from a registered multi data source
+ *   on `loadChoices` and `valueChanged`, and `enum` pairs the schema `enum` values with `enumNames` labels
  *
  * Element changes:
- * - `hidden`: hides the dropdown without destroying it. The value is kept.
- * - `disabled`: disables the dropdown through the form API. The control stays disabled while any disabled entry remains. Pair a
- *   disabled binding with the same trigger and conditions as a hidden binding to keep a hidden dropdown out of submit.
- * - `loadChoices`: when `choicesSource` is `multi`, loads choices from the control's multi data source using the current value of
- *   the payload `propertyId`, and clears the control value when it is not in the new choice set. Use an `onInit` trigger so
- *   dependent options load from the initial form data. A data source error is logged and does not throw.
- * - `valueChanged`: when `choicesSource` is `multi`, loads choices from the control's multi data source, using the payload `value`
- *   when provided, otherwise the watched field's current value, and clears the control value when it is not in the new choice set.
- *   A data source error is logged and does not throw.
+ * - `hidden`: hides and disables the dropdown without destroying it, keeping its value out of submit
+ * - `disabled`: disables the dropdown through the form API while any disabled entry remains
+ * - `loadChoices`: with a `multi` source, loads choices for the current value of the payload `propertyId` and clears a value not in
+ *   the new choices. Use an `onInit` trigger so dependent options load from the initial data; data source errors are logged.
+ * - `valueChanged`: with a `multi` source, loads choices for the payload `value` (or the watched field's value) and clears a value
+ *   not in the new choices. Data source errors are logged and do not throw.
  *
  * Properties:
  * - `controlSelector` (public, static): the selector used in the UI schema, `dropdown`

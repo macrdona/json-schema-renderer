@@ -75,8 +75,8 @@ export abstract class AbstractKitViewControl extends AbstractCustomViewControl {
   }
 
   /**
-   * Checks that the property schema of the control is one of the `compatibleSchemaTypes`. No check is made when no compatible types
-   * are declared. Subclasses can override this method to add further checks (e.g. on array items).
+   * Checks that the property schema type is one of the `compatibleSchemaTypes`, skipping the check when none are declared.
+   * Subclasses can override this method to add further checks (e.g. on array items).
    *
    * @param controlId - the identifier of the control
    * @throws {JsonSchemaRendererKitError} when the property schema type is not one of the compatible schema types

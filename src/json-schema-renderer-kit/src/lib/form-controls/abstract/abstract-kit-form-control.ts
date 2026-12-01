@@ -22,17 +22,10 @@ const HiddenControlSubmitWarning = (controlId: string): string =>
   `Control "${controlId}" is hidden on form submit.`;
 
 /**
- * Base class for the kit form controls. It extends the core custom form control with the shared kit behavior: the `label` and
- * `helpText` options, the identifiers used by `aria-describedby`, the disabled state, marking the control as touched on form submit,
- * and tracking element change events.
- *
- * A hidden change hides the control without destroying it and disables it through the form API so the value is kept out of submit
- * and validation. A disabled change disables the control without hiding it. Prefer hidden and disabled element changes over
- * disableControl and enableControl actions so the state is recorded and the control is disabled and enabled as expected. The
- * control is only enabled again when no hidden or disabled entries remain.
- *
- * Subclasses declare the schema types they support in `compatibleSchemaTypes`. The property schema of the control is checked against
- * them every time the UI element changes, and a {@link JsonSchemaRendererKitError} is thrown when it is not compatible.
+ * Base class for the kit form controls, adding the `label` and `helpText` options, `aria-describedby` identifiers, the disabled state, and element change tracking.
+ * Hidden changes hide and disable the control, keeping its value out of submit and validation, while disabled changes only disable it.
+ * Prefer these element changes over disableControl and enableControl actions; the control is re-enabled once no hidden or disabled entries remain.
+ * The property schema is checked against `compatibleSchemaTypes` on every UI element change, throwing a {@link JsonSchemaRendererKitError} when incompatible.
  *
  * Properties:
  * - `compatibleSchemaTypes` (protected): the schema types the control's property can have. Defaults to an empty array (no check).
@@ -142,8 +135,8 @@ export abstract class AbstractKitFormControl extends AbstractCustomFormControl {
   }
 
   /**
-   * Checks that the property schema of the control is one of the `compatibleSchemaTypes`. No check is made when no compatible types
-   * are declared. Subclasses can override this method to add further checks (e.g. on array items).
+   * Checks that the property schema type is one of the `compatibleSchemaTypes`, skipping the check when none are declared.
+   * Subclasses can override this method to add further checks (e.g. on array items).
    *
    * @param controlId - the identifier of the control
    * @throws {JsonSchemaRendererKitError} when the property schema type is not one of the compatible schema types
@@ -158,8 +151,7 @@ export abstract class AbstractKitFormControl extends AbstractCustomFormControl {
   }
 
   /**
-   * Handles a form submit event by marking the control as touched, so its validation errors are displayed. A warning is logged when
-   * the control is hidden.
+   * Marks the control as touched on form submit so its errors are displayed, logging a warning when the control is hidden.
    * Subclasses can override this method to mark nested controls as touched as well.
    *
    * @throws {MissingControlError} when the control identifier does not refer to a form control or form array

@@ -31,10 +31,8 @@ import { UiElementMap } from '../ui-element-map/ui-element-map';
 
 /**
  * Renders a read-only view from a view definition. Each instance owns its own services, so multiple views on one page never share state.
- *
- * On initialization, it validates the system configuration and schemas, parses the supplemental data and view data, registers the
- * view model bindings, and renders the UI schema. Once every control is ready, the view model bindings are started and
- * {@link viewReady} emits. Views do not support control action bindings or onChange triggers.
+ * On initialization, it validates the configuration and schemas, parses the data, and renders the UI schema.
+ * Once every control is ready, the view model bindings start and {@link viewReady} emits; control action bindings and onChange triggers are not supported.
  *
  * Inputs:
  * - `viewDefinition` (required): the view definition containing the data, UI, view model, and supplemental data schemas

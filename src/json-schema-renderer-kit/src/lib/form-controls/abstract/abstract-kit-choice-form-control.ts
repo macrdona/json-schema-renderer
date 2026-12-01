@@ -96,9 +96,8 @@ export abstract class AbstractKitChoiceFormControl extends AbstractKitSimpleForm
   }
 
   /**
-   * Loads choices from the property schema by pairing each `enum` value with the `enumNames` label at the same index. Array
-   * properties use the items schema. When the two arrays are missing or not the same length, a warning is logged and no choices
-   * are returned.
+   * Loads choices by pairing each `enum` value with the `enumNames` label at the same index, using the items schema for array properties.
+   * When the two arrays are missing or differ in length, a warning is logged and no choices are returned.
    *
    * @returns the paired choices, or an empty list when `enum` and `enumNames` cannot be paired
    * @throws {InvalidPropertyIdError} when the control identifier is invalid or does not match a property in the data schema

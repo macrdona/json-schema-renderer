@@ -45,8 +45,7 @@ const STATUS_ROLE = 'status';
  * Options:
  * - `title` (required): the translatable title of the banner
  * - `message` (required): the translatable message of the banner
- * - `variant`: one of info, warning, success, or danger. Defaults to info. Warning and danger banners are announced with the alert role,
- *   and the others with the status role.
+ * - `variant`: one of info, warning, success (default info), or danger; warning and danger use the alert role, the others the status role
  *
  * Properties:
  * - `contentSelector` (public, static): the selector used in the UI schema, `banner`
