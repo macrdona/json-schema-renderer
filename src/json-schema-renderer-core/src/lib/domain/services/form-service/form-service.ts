@@ -59,20 +59,10 @@ const PropertyPathSeparator = '.';
 const EmptyString = '';
 
 /**
- * This is a per-instance service that manages a form's controls, validation, and submission, by abstracting the underlying form implementation behind a consistent API.
- *
- * It provides data consistency by parsing data values against each property's schema when creating and updating form controls and form array elements. It is expected consumers
- * provide valid data values that conform to the property's schema definitions as the parse methods will throw exceptions for invalid data.
- *
- * All validation errors, whether by internal validators or external errors, are exposed by the {@link getErrors} method, which returns the errors for a form control or
- * a form array based on the given `controlId`. Errors of form array elements are reported on the element controls and are collected on {@link submit}.
- *
- * Architecture:
- * This service mainly deals with form controls and form arrays, not form groups. Form groups are used internally to organize controls and arrays. It is expected consumers define
- * components that `bind` to form controls or form arrays (not elements of form arrays). The UI schema does not allow indexed properties to be specified as a `controlId`
- * (see `src/json-schema-renderer-core/src/lib/domain/meta-schemas/ui-schema.meta.json`), which means by definition, it cannot target individual elements of form arrays.
- *
- * When a form control element is initialized, it validates the `controlId` is an instance of a form control or form array (via {@link hasControl}).
+ * Per-instance service that manages a form's controls, validation, and submission behind a consistent API.
+ * Values are parsed against each property's schema when controls are created or updated, so invalid data throws.
+ * Validation errors, internal or external, are exposed per control by {@link getErrors}, and form array element errors are collected on {@link submit}.
+ * Components bind to form controls or form arrays only, never to individual form array elements; form groups are internal.
  */
 @Injectable()
 export class FormService {
@@ -522,9 +512,8 @@ export class FormService {
   // #region Form building
 
   /**
-   * Initializes the form from the provided data and the root data schema. Every property in the schema gets a control:
-   * objects become form groups, arrays become form arrays, and all other types become form controls. Missing values are
-   * initialized as null (or an empty array for arrays). Validators are attached when form data validation is enabled.
+   * Initializes the form from the provided data and the root data schema, creating a form group, form array, or form control for every property.
+   * Missing values default to null (or an empty array), and validators are attached when form data validation is enabled.
    *
    * @param data - the initial form data
    * @throws {JsonSchemaRendererCoreError} when the form has already been initialized, or the schemas or system configuration have not been initialized
@@ -757,9 +746,8 @@ export class FormService {
   }
 
   /**
-   * Applies external validation errors (e.g. errors returned by a server) to the form controls identified by their control identifiers.
-   * Indexed control identifiers are supported to target form array elements. Errors with an invalid control identifier, or one that
-   * does not match a form control or form array, are omitted and logged as warnings.
+   * Applies external validation errors (e.g. from a server) to the matching controls, including form array elements via indexed identifiers.
+   * Errors with an invalid or unmatched control identifier are omitted and logged as warnings.
    *
    * @param errors - the external validation errors to apply to the form controls
    * @see getErrors

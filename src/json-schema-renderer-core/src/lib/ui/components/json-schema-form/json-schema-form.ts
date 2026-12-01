@@ -40,10 +40,8 @@ import { UiElementMap } from '../ui-element-map/ui-element-map';
 
 /**
  * Renders a form from a form definition. Each instance owns its own services, so multiple forms on one page never share state.
- *
- * On initialization, it validates the system configuration and schemas, parses the supplemental data and form data, registers the
- * view model bindings, and renders the UI schema. Once every control is ready, the view model bindings are started and
- * {@link formReady} emits. Call {@link submit} to validate the form and get its data.
+ * On initialization, it validates the configuration and schemas, parses the data, and renders the UI schema.
+ * Once every control is ready, the view model bindings start and {@link formReady} emits; call {@link submit} to validate the form and get its data.
  *
  * Inputs:
  * - `formDefinition` (required): the form definition containing the data, UI, view model, and supplemental data schemas

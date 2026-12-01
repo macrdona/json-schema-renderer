@@ -55,8 +55,8 @@ export abstract class AbstractKitLayout extends AbstractCustomLayout {
   }
 
   /**
-   * Checks whether the near child at the given index is hidden. Content children are not hidden on their own. A nested layout is
-   * hidden when every one of its hideable near children is hidden.
+   * Checks whether the near child at the given index is hidden.
+   * Content children are never hidden on their own, and a nested layout is hidden when all of its hideable near children are.
    *
    * @param index - the index of the child in the layout's elements
    * @returns whether the child is hidden
@@ -71,9 +71,8 @@ export abstract class AbstractKitLayout extends AbstractCustomLayout {
   }
 
   /**
-   * Checks whether every hideable near child of the layout is hidden. Content children are ignored, so a layout that contains
-   * content still hides when every control and nested layout is hidden. An empty layout, or a layout that contains only content, is
-   * not considered hidden.
+   * Checks whether every hideable near child (control or nested layout) of the layout is hidden, ignoring content children.
+   * An empty layout, or one that contains only content, is not considered hidden.
    *
    * @returns whether every hideable near child is hidden
    * @see isChildHidden

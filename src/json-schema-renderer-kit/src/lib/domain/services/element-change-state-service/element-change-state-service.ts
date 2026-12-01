@@ -15,8 +15,8 @@ export class ElementChangeStateService {
   readonly #changes$ = new Subject<ElementChangeState>();
 
   /**
-   * Applies an element change event to the current entries. When the condition is met, the entry for the event's `bindingId` is added
-   * or replaced. When the condition is not met, only the entry with that `bindingId` is removed.
+   * Applies an element change event to the current entries.
+   * The entry for the event's `bindingId` is added or replaced when the condition is met, and removed otherwise.
    *
    * @param entries - the current element change state entries of the control
    * @param event - the element change event to apply

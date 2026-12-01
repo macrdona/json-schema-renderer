@@ -54,10 +54,8 @@ export class SchemaService {
   readonly #validators = this.#compileValidators();
 
   /**
-   * Validates the schemas in a form or view definition and caches a frozen copy of the data schema for the instance.
-   * Every $ref in the data schema is resolved before the schema is frozen, so the cached schema is an acyclic tree that
-   * does not require further $ref resolution. Recursive definitions are rejected. The data schema and supplemental data
-   * schema must have a root of type object.
+   * Validates the schemas in a form or view definition and caches a frozen, fully dereferenced copy of the data schema for the instance.
+   * Recursive definitions are rejected, and the data and supplemental data schemas must have a root of type object.
    *
    * @param instanceId - the identifier of the form or view instance
    * @param definition - the form or view definition containing the schemas to validate

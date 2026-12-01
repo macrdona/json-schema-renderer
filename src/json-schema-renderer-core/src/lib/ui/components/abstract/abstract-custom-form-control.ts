@@ -31,16 +31,10 @@ const ControlEventHandledMessage = (controlId: string, eventType: FormControlEve
   `Control "${controlId}" handled ${eventType}.`;
 
 /**
- * Base class for custom form controls (elements that read and update a form control or form array).
- * Form controls are registered through `CUSTOM_FORM_CONTROLS_TOKENS`, and read and update their data through {@link FormDataApi}.
- *
- * By default, the control state is kept in sync with the form: `controlValue` and `controlErrors` are updated on every control event,
- * `controlSynced` is incremented after each sync, and the events are re-emitted through `controlEvents$`. Subclasses can set
- * `overrideStateManagement` to true to manage the control state themselves.
- *
- * The element options are validated against {@link optionsSchema} every time the UI element changes, and a {@link SchemaValidationError}
- * is thrown when they do not conform to it. A {@link MissingControlError} is thrown when the control identifier does not refer to a
- * form control or form array.
+ * Base class for custom form controls, registered through `CUSTOM_FORM_CONTROLS_TOKENS`, that read and update a form control or form array via {@link FormDataApi}.
+ * By default the control state is synced with the form on every control event; set `overrideStateManagement` to manage it yourself.
+ * Element options are validated against {@link optionsSchema} on every UI element change, throwing a {@link SchemaValidationError} when invalid.
+ * A {@link MissingControlError} is thrown when the control identifier does not refer to a form control or form array.
  *
  * Inputs:
  * - `uiElement` (required): the control element of the UI schema rendered by this component

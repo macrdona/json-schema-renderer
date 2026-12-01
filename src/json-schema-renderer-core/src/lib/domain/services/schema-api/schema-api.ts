@@ -24,9 +24,8 @@ export class SchemaApi {
   }
 
   /**
-   * Gets the schema of a property in the data schema. The data schema is frozen and has all $ref references resolved.
-   * Array index segments in the property identifier are ignored (e.g. "items.0.name" resolves to the "name" property
-   * of the array items schema).
+   * Gets the frozen, fully dereferenced schema of a property in the data schema.
+   * Array index segments are ignored (e.g. "items.0.name" resolves to the "name" property of the array items schema).
    *
    * @param propertyId - the property identifier
    * @returns the property schema
