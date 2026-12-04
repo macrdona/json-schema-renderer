@@ -1,6 +1,6 @@
 # @macrdona/json-schema-renderer-kit
 
-A ready-to-use component set for [`@macrdona/json-schema-renderer-core`](../json-schema-renderer-core/README.md). It provides Bootstrap 5 layouts, content blocks, form controls, view controls, and JSON Schema validators, registered with a single provider call.
+A ready-to-use component set for `@macrdona/json-schema-renderer-core`. It provides Bootstrap 5 layouts, content blocks, form controls, view controls, and JSON Schema validators, registered with a single provider call.
 
 ## Installation
 
@@ -29,7 +29,7 @@ Include the Bootstrap stylesheet, for example in `angular.json`:
 "styles": ["node_modules/bootstrap/dist/css/bootstrap.min.css", "src/styles.scss"]
 ```
 
-The components use standard Bootstrap classes, so any Bootstrap 5.3 theme applies. The repository's [design system](../../design-system/README.md) is an optional theme built for the kit.
+The components use standard Bootstrap classes, so any Bootstrap 5.3 theme applies. The repository's design system is an optional theme built for the kit.
 
 ## Example
 
