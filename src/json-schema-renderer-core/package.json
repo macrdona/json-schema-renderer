@@ -1,6 +1,28 @@
 {
   "name": "@macrdona/json-schema-renderer-core",
-  "version": "0.0.1",
+  "version": "1.0.0",
+  "description": "Rendering engine for JSON Schema forms and views in Angular.",
+  "keywords": [
+    "angular",
+    "json-schema",
+    "forms",
+    "reactive-forms",
+    "form-renderer"
+  ],
+  "license": "MIT",
+  "author": "Gabriel Cardona",
+  "homepage": "https://github.com/macrdona/json-schema-renderer/tree/main/src/json-schema-renderer-core#readme",
+  "bugs": {
+    "url": "https://github.com/macrdona/json-schema-renderer/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/macrdona/json-schema-renderer.git",
+    "directory": "src/json-schema-renderer-core"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "peerDependencies": {
     "@angular/common": "^22.2.0",
     "@angular/core": "^22.2.0",

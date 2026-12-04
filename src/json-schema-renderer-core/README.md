@@ -2,7 +2,7 @@
 
 The rendering engine for JSON Schema forms and views in Angular. It validates your schemas, builds an Angular Reactive Form from the data schema, evaluates view model rules, and renders the UI schema with the elements you register.
 
-The core ships no visual components. Register your own, or use [`@macrdona/json-schema-renderer-kit`](../json-schema-renderer-kit/README.md) for a ready-made Bootstrap set.
+The core ships no visual components. Register your own, or use `@macrdona/json-schema-renderer-kit` for a ready-made Bootstrap set.
 
 ## Installation
 
