@@ -9,7 +9,7 @@
     "build:kit": "ng build json-schema-renderer-kit --configuration development",
     "build:demo": "ng build json-schema-renderer-demo --configuration development",
     "build:libs:prod": "ng build json-schema-renderer-core --configuration production && ng build json-schema-renderer-kit --configuration production",
-    "build:prod":"ng build json-schema-renderer-core --configuration production && ng build json-schema-renderer-kit --configuration production && ng build json-schema-renderer-demo --configuration production",
+    "build:prod": "ng build json-schema-renderer-core --configuration production && ng build json-schema-renderer-kit --configuration production && ng build json-schema-renderer-demo --configuration production",
     "watch": "ng build json-schema-renderer-core --watch --configuration development",
     "start:prod": "ng serve json-schema-renderer-demo --configuration production --host 127.0.0.1 --port 4200",
     "test": "npm run test:all",
