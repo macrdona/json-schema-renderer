@@ -1,6 +1,6 @@
 {
   "name": "@macrdona/json-schema-renderer-kit",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Bootstrap 5 component set and validators for @macrdona/json-schema-renderer-core.",
   "keywords": [
     "angular",
