@@ -5,13 +5,13 @@ JSON Schema Renderer is a pair of Angular libraries that render **Forms** and **
 This repository contains two libraries:
 
 - **`json-schema-renderer-core`**: the engine. It reads the schemas, builds the Form, runs the behavior rules, and renders whatever Elements are registered. It ships no visual components of its own.
-- **`json-schema-renderer-kit`**: a ready-made set of Bootstrap Elements and validators that plug into the core.
+- **`json-schema-renderer-kit`**: validators and abstract bases for building Elements. It ships no visual components.
 
 ```mermaid
 flowchart LR
     App[Your app]
     subgraph Kit[json-schema-renderer-kit]
-        KE[Elements]
+        KA[Abstract bases]
         KV[Validators]
         KD[Data sources]
     end
@@ -22,7 +22,8 @@ flowchart LR
     end
     App -->|Definition + data| R
     App -->|registers| Kit
-    KE -->|registered in| Reg
+    KA -->|used to build| Reg
+    KA --> KD
     KV -->|registered in| Reg
     R --> Reg
     R --> VM
@@ -70,7 +71,7 @@ flowchart LR
     VM --> EC[Element Change]
 ```
 
-Each Element in the UI Schema names a **selector**, such as `text-input` or `column-layout`. The core resolves each selector against the registered Elements. A definition never references a component directly, so the component behind a selector can come from the kit or from your own library.
+Each Element in the UI Schema names a **selector**, such as `text-input` or `column-layout`. The core resolves each selector against the registered Elements. A definition never references a component directly, so the component behind a selector comes from the application that registers it.
 
 ### The render lifecycle
 
@@ -110,11 +111,11 @@ flowchart TD
     Notify --> React[Element reacts]
 ```
 
-Control Actions are handled entirely by the core: setting, clearing, or copying a value, and enabling or disabling a Control. Element Changes are delegated to the Element, which is how the kit implements behaviors such as hiding a Control or reloading a dropdown's choices.
+Control Actions are handled entirely by the core: setting, clearing, or copying a value, and enabling or disabling a Control. Element Changes are delegated to the Element, which is how a component built on the kit bases implements behaviors such as hiding a Control or reloading a choice control's options.
 
 ### Registering what gets rendered
 
-The core renders only what the application registers. Elements, validators, and translation are all provided through Angular dependency injection, and the kit registers its whole set with a single call:
+The core renders only what the application registers. Elements and translation are provided through Angular dependency injection. The kit registers its validators with a single call, and the application registers its own Elements beside them:
 
 ```ts
 providers: [
@@ -134,16 +135,17 @@ Custom Elements extend a base class from the core and declare the selector they 
 ## Where to go next
 
 - [Core README](src/json-schema-renderer-core/README.md): schema reference, public APIs, and how to build custom Elements.
-- [Kit README](src/json-schema-renderer-kit/README.md): the Element catalog, data sources, and validators.
+- [Kit README](src/json-schema-renderer-kit/README.md): validators, data sources, and the abstract bases for custom Elements.
 - [Development Setup](docs/Development%20Setup.md): setting up the development environment.
 
 ## Repository structure
 
 ```
 .
-├── design-system/                     # Bootstrap theme and guidelines used by the kit
+├── design-system/                     # Bootstrap theme and guidelines used by the demo
 ├── docs/                              # Development setup and contributor guides
 └── src/
     ├── json-schema-renderer-core/     # Core library
-    └── json-schema-renderer-kit/      # Kit library
+    ├── json-schema-renderer-kit/      # Validators and abstract bases
+    └── json-schema-renderer-demo/     # Demo application and sample Elements
 ```

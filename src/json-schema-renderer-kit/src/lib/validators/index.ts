@@ -1,4 +1,14 @@
 export { maxItemsValidator, minItemsValidator, uniqueItemsValidator } from './array-validators';
+export {
+  allowsNull,
+  formatDisplayValue,
+  getItemsSchema,
+  isEmptyValue,
+  isPlainObject,
+  isPrimitiveType,
+  isRequiredProperty,
+  primaryType,
+} from './validator-utils';
 export { constValidator, enumValidator } from './enum-const-validators';
 export { formatValidator } from './format-validator';
 export { KIT_VALIDATORS } from './kit-validators';

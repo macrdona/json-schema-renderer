@@ -9,8 +9,8 @@ const MultiAlreadyRegisteredMessage = (controlId: string): string =>
   `A multi data source is already registered for control "${controlId}".`;
 
 /**
- * Public API used by consumers of the kit library to register data sources for controls such as dropdowns, radio groups, and
- * checkbox groups. Async sources are resolved once. Multi sources are resolved once per function call.
+ * Public API used by consumers of the kit library to register data sources for choice controls. Async sources are resolved
+ * once. Multi sources are resolved once per function call.
  */
 @Injectable({ providedIn: 'root' })
 export class DataSourceApi {

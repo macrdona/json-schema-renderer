@@ -4,7 +4,7 @@ import {
   ViewDefinition,
   type UiSchema,
 } from '@macrdona/json-schema-renderer-core';
-import { BannerVariant, FieldCardLayout } from '@macrdona/json-schema-renderer-kit';
+import { BannerVariant, FieldCardLayout } from '../elements';
 import { localized, localizedTableColumn } from './localized';
 
 const cardField = (

@@ -1,5 +1,6 @@
 import { ElementType, FormDefinition, JsonSchemaType } from '@macrdona/json-schema-renderer-core';
-import { DataSourceApi, TextInputType, ValidationFormat } from '@macrdona/json-schema-renderer-kit';
+import { DataSourceApi, ValidationFormat } from '@macrdona/json-schema-renderer-kit';
+import { TextInputType } from '../elements';
 import { localized, localizedTableColumn } from './localized';
 import { registerAsyncSources, translationKeyOptions } from './register-data-sources';
 

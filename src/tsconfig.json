@@ -42,6 +42,9 @@
     },
     {
       "path": "./json-schema-renderer-demo/tsconfig.app.json"
+    },
+    {
+      "path": "./json-schema-renderer-demo/tsconfig.spec.json"
     }
   ]
 }
