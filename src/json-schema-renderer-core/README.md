@@ -1,8 +1,16 @@
 # @macrdona/json-schema-renderer-core
 
-The rendering engine for JSON Schema forms and views in Angular. It validates your schemas, builds an Angular Reactive Form from the data schema, evaluates view model rules, and renders the UI schema with the elements you register.
+The rendering engine behind JSON Schema Renderer. Give it a definition made of JSON schemas, and it builds an Angular Reactive Form, runs the behavior rules you declared, and renders the result with your own components.
 
-The core ships no visual components. Register your own. `@macrdona/json-schema-renderer-kit` supplies validators and abstract bases for building those components.
+The core ships no visual components. You decide what every layout, control, and piece of content looks like, and the core takes care of the form model, validation, and behavior. For validators and base classes that speed up building those components, add [`@macrdona/json-schema-renderer-kit`](../json-schema-renderer-kit/README.md).
+
+## What it does
+
+- **Renders Forms and Views.** `<json-schema-form>` renders an editable Form and returns its data on submit. `<json-schema-view>` renders the same layout as a read-only display.
+- **Builds the form model for you.** The data schema becomes an Angular Reactive Form, with a control for every value, nested objects and arrays included.
+- **Validates your definitions.** Schemas and element options are checked when a render starts, so a broken definition fails early with a clear error.
+- **Runs declarative behavior.** Rules in the view model schema set, clear, and copy values, enable and disable controls, and signal your components when something changes.
+- **Keeps renders independent.** Each Form and View has its own state, so several can share a page.
 
 ## Installation
 
@@ -10,32 +18,59 @@ The core ships no visual components. Register your own. `@macrdona/json-schema-r
 npm install @macrdona/json-schema-renderer-core
 ```
 
-Peer dependencies: `@angular/core`, `@angular/common`, `@angular/forms` (^22.2) and `rxjs` (^7.8).
+The core requires Angular 22.2 or later (`@angular/core`, `@angular/common`, `@angular/forms`) and `rxjs` 7.8.
 
-## Core concepts
+## Getting started
 
-| Term | Meaning |
-| --- | --- |
-| **Form** | An editable render backed by an Angular Reactive Form. Tracks changes and validates data. |
-| **View** | A read-only render. No change tracking or validation. |
-| **Data schema** | JSON Schema (Draft-07) describing the form data or view data. |
-| **UI schema** | A tree of elements describing how the data is rendered. |
-| **Element** | A node of the UI schema: a **layout** (arranges child elements), a **control** (binds to a data property), or **content** (static output). |
-| **Selector** | The name that links a UI schema element to a registered component, for example `text-input`. |
-| **View model schema** | Rules that change the render at runtime through **control actions** and **element changes**. |
-| **Supplemental data** | Read-only data, described by its own schema, that view model conditions can reference. |
-| **Property ID** | A dotted path to a data property, for example `address.street`. Array items use index segments, for example `items.0.name`. |
+### 1. Build an Element
 
-## Rendering a form
+Every selector in a definition is answered by a component you register. Here is a minimal text input:
+
+```ts
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { AbstractCustomFormControl, JsonSchema } from '@macrdona/json-schema-renderer-core';
+
+@Component({
+  selector: 'app-text-input',
+  template: `
+    <label [for]="uiElement().controlId">{{ uiElement().controlId }}</label>
+    <input
+      [id]="uiElement().controlId"
+      [value]="controlValue() ?? ''"
+      (input)="onInput($event)"
+    />
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class TextInput extends AbstractCustomFormControl {
+  static readonly controlSelector = 'text-input';
+
+  readonly optionsSchema: JsonSchema = { type: 'object' };
+
+  protected onInput(event: Event): void {
+    const controlId = this.uiElement().controlId;
+    this.formDataApi.markAsDirty(controlId);
+    this.formDataApi.updateValue(controlId, (event.target as HTMLInputElement).value);
+  }
+}
+```
+
+### 2. Register it
+
+```ts
+import { ApplicationConfig } from '@angular/core';
+import { CUSTOM_FORM_CONTROLS_TOKENS } from '@macrdona/json-schema-renderer-core';
+
+export const appConfig: ApplicationConfig = {
+  providers: [{ provide: CUSTOM_FORM_CONTROLS_TOKENS, useValue: TextInput, multi: true }],
+};
+```
+
+### 3. Render a Form
 
 ```ts
 import { Component, viewChild } from '@angular/core';
-import {
-  FormDefinition,
-  FormSubmitStatus,
-  JsonSchemaForm,
-  SystemConfiguration,
-} from '@macrdona/json-schema-renderer-core';
+import { FormDefinition, FormSubmitStatus, JsonSchemaForm } from '@macrdona/json-schema-renderer-core';
 
 @Component({
   selector: 'app-contact-form',
@@ -43,38 +78,22 @@ import {
   template: `
     <json-schema-form
       [formDefinition]="definition"
-      [systemConfiguration]="configuration"
-      [formData]="initialData"
-      (formReady)="onReady()"
+      [systemConfiguration]="{ languageCode: 'en' }"
+      [formData]="{ email: 'jane@example.com' }"
     />
+    <button type="button" (click)="submit()">Submit</button>
   `,
 })
 export class ContactForm {
   readonly form = viewChild.required(JsonSchemaForm);
 
-  readonly configuration: Partial<SystemConfiguration> = {
-    languageCode: 'en',
-    enableFormDataValidation: true,
-  };
-
-  readonly initialData = { email: 'jane@example.com' };
-
   readonly definition: FormDefinition = {
     formDataSchema: {
       type: 'object',
-      required: ['email'],
-      properties: {
-        email: { type: 'string', format: 'email' },
-      },
+      properties: { email: { type: 'string' } },
     },
-    uiSchema: {
-      elementType: 'control',
-      controlId: 'email',
-      controlSelector: 'text-input',
-    },
+    uiSchema: { elementType: 'control', controlId: 'email', controlSelector: 'text-input' },
   };
-
-  onReady(): void {}
 
   submit(): void {
     const result = this.form().submit();
@@ -87,124 +106,47 @@ export class ContactForm {
 }
 ```
 
-### `<json-schema-form>`
+`<json-schema-view>` works the same way, with a `viewDefinition` and `viewData` in place of the form inputs. It emits `viewReady` once rendered, just as a Form emits `formReady`.
 
-| Input | Type | Description |
-| --- | --- | --- |
-| `formDefinition` (required) | `FormDefinition` | The data, UI, view model, and supplemental data schemas. |
-| `systemConfiguration` (required) | `Partial<SystemConfiguration>` | See [System configuration](#system-configuration). |
-| `formData` | `Record<string, unknown> \| null` | The initial form data. |
-| `supplementalData` | `Record<string, unknown> \| null` | Read-only data referenced by view model conditions. |
-| `externalErrors` | `ExternalValidationErrors \| null` | Errors applied to controls whenever the input changes, for example errors returned by a server. |
+## Writing definitions
 
-| Output | Description |
-| --- | --- |
-| `formReady` | Emits once every control has rendered and the view model bindings have started. |
+A definition bundles up to four schemas. Each one answers a different question about the render.
 
-| Method | Description |
-| --- | --- |
-| `submit(): FormSubmitResult` | Validates every control and returns `{ status: 'VALID', data }` or `{ status: 'INVALID', errors }`. |
+### The data schema: what is the data?
 
-Inputs other than `externalErrors` are read once on initialization. To render a new definition, recreate the component.
+A standard [JSON Schema Draft-07](https://json-schema.org/draft-07/json-schema-release-notes) object schema. The core supports types (including nullable types such as `["string", "null"]`), `required`, nested `properties` and `items`, `$ref` with `definitions`, and the standard validation keywords. `enum` values can be paired with human-readable `enumNames`.
 
-### `<json-schema-view>`
+### The UI schema: how is it laid out?
 
-Renders the same UI schema in read-only mode.
-
-```html
-<json-schema-view
-  [viewDefinition]="definition"
-  [systemConfiguration]="{ languageCode: 'en' }"
-  [viewData]="data"
-  (viewReady)="onReady()"
-/>
-```
-
-| Input | Type | Description |
-| --- | --- | --- |
-| `viewDefinition` (required) | `ViewDefinition` | Same shape as `FormDefinition`, with `viewDataSchema` in place of `formDataSchema`. |
-| `systemConfiguration` (required) | `Partial<SystemConfiguration>` | See [System configuration](#system-configuration). |
-| `viewData` | `Record<string, unknown> \| null` | The data to display. |
-| `supplementalData` | `Record<string, unknown> \| null` | Read-only data referenced by view model conditions. |
-
-Views support element change bindings with `onInit` and `always` triggers. Control actions and `onChange` triggers are form-only.
-
-## System configuration
-
-| Property | Type | Default | Description |
-| --- | --- | --- | --- |
-| `languageCode` (required) | `string` | | Language used to resolve translatable labels, for example `en` or `es`. |
-| `logLevel` | `'Error' \| 'Warn' \| 'Debug' \| 'Trace'` | `'Warn'` | Minimum level written by the logger. |
-| `enableFormDataValidation` | `boolean` | `false` | Attaches the registered validators to every control. |
-| `enableFormDataCleanup` | `boolean` | `true` | Removes `null`, `undefined`, and empty strings from the submitted data. |
-
-## Form definition
+A tree of Elements with a single root. **Layouts** arrange child Elements, **Controls** bind to a property ID, and **Content** renders static information. Each Element names the selector of the component that renders it, and can pass `options` that the component validates against its own schema.
 
 ```ts
-interface FormDefinition {
-  formDataSchema: JsonSchema;
-  uiSchema: UiSchema;
-  viewModelSchema?: ViewModelSchema;
-  supplementalDataSchema?: JsonSchema;
+uiSchema: {
+  elementType: 'layout',
+  layoutSelector: 'column-layout',
+  elements: [
+    { elementType: 'content', contentSelector: 'headings' },
+    { elementType: 'control', controlId: 'email', controlSelector: 'text-input' },
+    { elementType: 'control', controlId: 'phone', controlSelector: 'text-input' },
+  ],
 }
 ```
 
-Every schema is validated on initialization. An invalid schema throws a `SchemaValidationError`.
+### The view model schema: how does it behave?
 
-### Data schema
+Optional rules attached to Controls. Each rule has a **trigger** that decides when it is evaluated (`onInit`, `onChange` of watched fields, or `always`) and a **condition** that decides whether it applies. Conditions compare a property against a value using operators such as `eq`, `gt`, `rgx`, and `in`, and can be combined with `allOf`, `anyOf`, and `not`.
 
-A JSON Schema Draft-07 object schema. Supported features include `type` (including type arrays such as `["string", "null"]`), `required`, `properties`, `items`, `$ref` with `definitions`, and the standard validation keywords. `enum` values can be paired with `enumNames` labels.
+A rule produces one of two things:
 
-Each primitive property and each array becomes a control. Object properties group their nested properties and are addressed with dotted property IDs.
-
-### UI schema
-
-The UI schema is a single root element. Layouts nest further elements.
+- A **control action**, carried out by the core: set, clear, or copy a value, or enable or disable the control.
+- An **element change**, a named signal such as `hidden` delivered to the component, which decides how to respond. The core defines no change names; your components, or the kit base classes, do.
 
 ```ts
-type UiSchema = LayoutElement | ControlElement | ContentElement;
-
-interface LayoutElement {
-  elementType: 'layout';
-  layoutSelector: string;
-  elements: UiSchema[];
-  options?: Record<string, unknown>;
-}
-
-interface ControlElement {
-  elementType: 'control';
-  controlId: string; // property ID in the data schema
-  controlSelector: string;
-  options?: Record<string, unknown>;
-}
-
-interface ContentElement {
-  elementType: 'content';
-  contentSelector: string;
-  options?: Record<string, unknown>;
-}
-```
-
-`options` are defined by each registered element and validated against that element's `optionsSchema`.
-
-### View model schema
-
-The view model attaches bindings to controls. Each binding runs a rule: a **trigger** decides when the rule is evaluated, and a **condition** decides whether it applies.
-
-```ts
-const viewModelSchema: ViewModelSchema = {
+viewModelSchema: {
   controls: [
     {
       controlId: 'region',
       bindings: [
-        {
-          type: 'elementChange',
-          change: 'hidden',
-          rule: {
-            trigger: { event: 'always', watchFields: ['country'] },
-            condition: { propertyId: 'country', operator: 'eq', value: null },
-          },
-        },
         {
           type: 'controlAction',
           action: 'clearValue',
@@ -216,196 +158,48 @@ const viewModelSchema: ViewModelSchema = {
       ],
     },
   ],
-};
-```
-
-**Triggers**
-
-| Event | Evaluated |
-| --- | --- |
-| `onInit` | Once, after every control is ready. |
-| `onChange` | Whenever a field in `watchFields` changes. Forms only. |
-| `always` | Once on init and whenever a field in `watchFields` changes. |
-
-**Conditions**
-
-A simple condition compares a property to a value:
-
-```ts
-{ propertyId: 'age', operator: 'gte', value: 18 }
-```
-
-| Operator | Meaning |
-| --- | --- |
-| `eq`, `ne` | Equal, not equal. |
-| `gt`, `gte`, `lt`, `lte` | Numeric comparison. |
-| `rgx` | The string value matches the regular expression in `value`. |
-| `in`, `nin` | The array of primitives contains any, or none, of the values in `value` (a primitive or an array of primitives). |
-
-Conditions combine with `{ allOf: [...] }`, `{ anyOf: [...] }`, and `{ not: ... }`. Use `{ const: true }` for a rule that always applies.
-
-A `propertyId` is resolved from the form or view data first, then from the supplemental data.
-
-**Control actions** (forms only) run when the condition is met:
-
-| Action | Payload | Effect |
-| --- | --- | --- |
-| `setValue` | `{ value }` | Sets the control value. |
-| `clearValue` | | Clears the control value. |
-| `copyValue` | `{ controlId }` | Copies the value of another control. |
-| `disableControl` | | Disables the control. |
-| `enableControl` | | Enables the control. |
-
-**Element changes** are named signals delivered to the bound element on every evaluation, with `conditionMet` set to `true` or `false`. The element decides how to respond. The core defines no change names; element libraries do. For example, the kit handles `hidden`, `disabled`, `loadChoices`, and `valueChanged`.
-
-## Custom elements
-
-Every element rendered by the core is a component you register. Extend the matching base class, declare a static selector, and provide the component through its injection token.
-
-| Element | Base class | Static selector | Token |
-| --- | --- | --- | --- |
-| Layout | `AbstractCustomLayout` | `layoutSelector` | `CUSTOM_LAYOUTS_TOKENS` |
-| Content | `AbstractCustomContent` | `contentSelector` | `CUSTOM_CONTENTS_TOKENS` |
-| Form control | `AbstractCustomFormControl` | `controlSelector` | `CUSTOM_FORM_CONTROLS_TOKENS` |
-| View control | `AbstractCustomViewControl` | `controlSelector` | `CUSTOM_VIEW_CONTROLS_TOKENS` |
-
-```ts
-import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
-import { AbstractCustomFormControl, JsonSchema } from '@macrdona/json-schema-renderer-core';
-
-@Component({
-  selector: 'app-rating',
-  template: `
-    @for (star of stars(); track star) {
-      <button type="button" [attr.aria-pressed]="controlValue() === star" (click)="select(star)">
-        {{ star }}
-      </button>
-    }
-  `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
-})
-export class Rating extends AbstractCustomFormControl {
-  static readonly controlSelector = 'rating';
-
-  readonly optionsSchema: JsonSchema = {
-    type: 'object',
-    properties: { max: { type: 'integer', minimum: 1 } },
-  };
-
-  protected readonly stars = computed(() => {
-    const max = (this.uiElement().options?.['max'] as number | undefined) ?? 5;
-    return Array.from({ length: max }, (_, index) => index + 1);
-  });
-
-  protected select(value: number): void {
-    const controlId = this.uiElement().controlId;
-    this.formDataApi.markAsDirty(controlId);
-    this.formDataApi.updateValue(controlId, value);
-  }
 }
 ```
 
-```ts
-providers: [{ provide: CUSTOM_FORM_CONTROLS_TOKENS, useValue: Rating, multi: true }];
-```
+### Supplemental data: what else do the rules need?
 
-- Form controls expose `controlValue`, `controlErrors`, and `controlEvents$`, kept in sync with the form. Set `overrideStateManagement` to `true` to manage state yourself.
-- Form and view controls mark themselves ready in `ngAfterViewInit`. If you override it, call `super.ngAfterViewInit()` or the ready event never emits.
-- Use the `translate` pipe (`TranslatePipe`) to display translatable options: `{{ label | translate: languageCode() }}`.
+Read-only data, described by its own schema, that rule conditions can reference without it becoming part of the Form. Pass it through the `supplementalData` input.
 
-## Public APIs
+## Building elements
 
-Inside a custom element, or any component rendered within a form or view, inject these services to interact with the current instance.
+There are four kinds of Element. Each extends a base class from the core, declares a static selector, and is registered through its own injection token:
 
-| Service | Scope | Purpose |
+| Element | Base class | Token |
 | --- | --- | --- |
-| `FormDataApi` | Form | Read and update values, array items, status, and errors. Subscribe to control events. |
-| `ViewDataApi` | View | Read view data values. |
-| `SchemaApi` | Form, view | Read the data schema and property schemas. Validate element options. |
-| `ElementChangeApi` | Form, view | Observe element change events. |
-| `ControlReadyApi` | Form, view | Mark a control as ready. |
-| `SystemConfigurationApi` | Form, view | Read the instance ID, language code, and log level. |
-| `LoggerApi` | Form, view | Log at the configured level. |
-| `SchemaUtils` | Root | Resolve, dereference, and parse values against schemas. |
+| Layout | `AbstractCustomLayout` | `CUSTOM_LAYOUTS_TOKENS` |
+| Content | `AbstractCustomContent` | `CUSTOM_CONTENTS_TOKENS` |
+| Form control | `AbstractCustomFormControl` | `CUSTOM_FORM_CONTROLS_TOKENS` |
+| View control | `AbstractCustomViewControl` | `CUSTOM_VIEW_CONTROLS_TOKENS` |
 
-Each form and view provides its own instances, so several renders on one page never share state.
+The base classes keep each component in sync with the Form. A form control can read its value, errors, and events as signals and observables, and update the Form through the injected APIs. Inside any Element you can inject `FormDataApi` or `ViewDataApi` to read and change data, `SchemaApi` to inspect the schema, `ElementChangeApi` to observe element changes, and `SystemConfigurationApi` and `LoggerApi` for the current configuration and logging.
+
+The [kit base classes](../json-schema-renderer-kit/README.md#building-elements-with-the-kit) build on these with labels, help text, accessibility attributes, and hidden and disabled handling, and the [demo application](../json-schema-renderer-demo/src/app/elements) has complete examples of every kind.
 
 ## Validation
 
-Validators run only when `enableFormDataValidation` is `true`. Register them through `CUSTOM_VALIDATORS_TOKENS`. Every validator is attached to every control and decides from the property schema whether it applies.
+Validation is opt-in. Set `enableFormDataValidation: true` in the system configuration and register validators through `CUSTOM_VALIDATORS_TOKENS`. Each validator decides from the property schema whether it applies. The kit registers validators for every standard JSON Schema keyword, and you can add your own beside them.
 
-```ts
-import {
-  CUSTOM_VALIDATORS_TOKENS,
-  CustomValidationError,
-  CustomValidatorToken,
-} from '@macrdona/json-schema-renderer-core';
-
-const noWhitespace: CustomValidatorToken = {
-  validatorName: 'noWhitespace',
-  func: ({ schema }) => (value) =>
-    schema.type === 'string' && typeof value === 'string' && /\s/.test(value)
-      ? new CustomValidationError('noWhitespace', {
-          type: 'TranslationKey',
-          translation: 'errors.noWhitespace',
-        })
-      : null,
-};
-
-providers: [{ provide: CUSTOM_VALIDATORS_TOKENS, useValue: noWhitespace, multi: true }];
-```
-
-Server-side errors are applied through the `externalErrors` input:
-
-```ts
-externalErrors = signal<ExternalValidationErrors | null>({
-  errors: [
-    {
-      controlId: 'email',
-      error: new CustomValidationError('taken', {
-        type: 'TranslationKey',
-        translation: 'errors.emailTaken',
-      }),
-    },
-  ],
-});
-```
+Errors from outside the Form, such as a server response, can be applied to controls through the `externalErrors` input.
 
 ## Localization
 
-Labels and messages are `Translatable` values:
+Every label and message is a `Translatable`: either a translation key resolved by your translation library, or an object holding the text for each language. The configured `languageCode` picks the language. To connect a translation library, provide your own `TranslationService`.
 
-```ts
-// Resolved by the translation service, for example through a translation library.
-{ type: 'TranslationKey', translation: 'profile.name' }
+## Configuration
 
-// Resolved from the entry matching the configured language code.
-{ type: 'TranslationObject', translation: { en: 'Name', es: 'Nombre' } }
-```
-
-The default `TranslationService` returns translation keys unchanged. To integrate a translation library, provide your own implementation:
-
-```ts
-@Injectable({ providedIn: 'root' })
-export class AppTranslationService extends TranslationService {
-  resolve(translatable: Translatable, languageCode: string): string {
-    // resolve with your translation library
-  }
-}
-
-providers: [{ provide: TranslationService, useExisting: AppTranslationService }];
-```
+The `systemConfiguration` input sets the language code (required), the log level, whether validation runs, and whether empty values are removed from the submitted data.
 
 ## Errors
 
-All library errors extend `JsonSchemaRendererCoreError` and their messages are prefixed with `[json-schema-renderer]`.
+Errors thrown by the core extend `JsonSchemaRendererCoreError`, and their messages start with `[json-schema-renderer]`. Most are raised when a render starts, for example when a schema or an Element's options are invalid, or when a Control references a property that does not exist.
 
-| Error | Thrown when |
-| --- | --- |
-| `SchemaValidationError` | A schema, or an element's options, does not conform to its meta-schema. |
-| `JsonSchemaParserError` | Initial data cannot be parsed against the data schema. |
-| `JsonSchemaPropertyError` | A property cannot be resolved in the schema. |
-| `JsonSchemaRefResolutionError` | A `$ref` cannot be resolved. |
-| `JsonSchemaTypeError` | A property has an unsupported or incompatible type. |
-| `InvalidPropertyIdError` | A property ID is not a valid dotted path. |
-| `MissingControlError` | A control element references a property that is not a form control. |
+## Learn more
+
+- [Project overview](../../README.md): how the libraries fit together.
+- [Kit README](../json-schema-renderer-kit/README.md): validators, choice data sources, and the kit base classes.
+- [Demo application](../json-schema-renderer-demo): a working setup with sample Elements.
