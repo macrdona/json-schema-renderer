@@ -21,7 +21,14 @@ if (!kit.peerDependencies || !(CORE_PACKAGE_NAME in kit.peerDependencies)) {
   throw new Error(`${LOG_PREFIX} Kit has no ${CORE_PACKAGE_NAME} peer dependency to sync.`);
 }
 
-const expectedRange = `^${core.version}`;
+const [major] = core.version.split('.');
+if (!/^\d+$/.test(major)) {
+  throw new Error(`${LOG_PREFIX} Core version ${core.version} has no numeric major.`);
+}
+
+// Stay on the core major (^2.0.0 for every 2.x). A narrower range drops versions the
+// current kit major already accepts, which is a breaking change for kit consumers.
+const expectedRange = `^${major}.0.0`;
 const currentRange = kit.peerDependencies[CORE_PACKAGE_NAME];
 
 if (currentRange === expectedRange) {

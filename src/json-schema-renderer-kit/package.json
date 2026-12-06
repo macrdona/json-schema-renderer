@@ -1,6 +1,6 @@
 {
   "name": "@macrdona/json-schema-renderer-kit",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "Validators and abstract component bases for @macrdona/json-schema-renderer-core.",
   "keywords": [
     "angular",
