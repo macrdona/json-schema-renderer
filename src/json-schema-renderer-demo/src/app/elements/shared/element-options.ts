@@ -1,24 +1,20 @@
 import {
   JsonSchemaType,
-  TranslatableType,
   type JsonSchema,
   type Translatable,
-  type TranslationKey,
-  type TranslationObject,
 } from '@macrdona/json-schema-renderer-core';
 import {
   ChoiceOptionSchema,
-  JsonSchemaRendererKitError,
   TranslatableOptionSchema,
+  readChoiceArray,
+  readOptionalTranslatable,
   type ElementOptions,
   type KitChoice,
 } from '@macrdona/json-schema-renderer-kit';
+import { JsonSchemaRendererDemoError } from '../../errors/json-schema-renderer-demo-error';
 import { FieldCardSpan, type FieldCardSpan as FieldCardSpanValue } from './card-fields';
 
 const MIN_TRANSLATION_LENGTH = 1;
-const TypeProperty = 'type';
-const TranslationProperty = 'translation';
-const ValueProperty = 'value';
 const LabelProperty = 'label';
 const PropertyIdProperty = 'propertyId';
 const ChoicesProperty = 'choices';
@@ -26,6 +22,7 @@ const MonospaceProperty = 'monospace';
 const MultilineProperty = 'multiline';
 const SpanProperty = 'span';
 const CardFieldSpans: readonly FieldCardSpanValue[] = Object.values(FieldCardSpan);
+const UnreadableChoices: readonly KitChoice[] = [];
 
 export const TableColumnOptionSchema: JsonSchema = {
   type: JsonSchemaType.Object,
@@ -93,7 +90,7 @@ export function readTableColumnOptions(
   for (const entry of value) {
     const column = readTableColumnOption(entry);
     if (column === undefined) {
-      throw new JsonSchemaRendererKitError(invalidTableColumnMessage(entry));
+      throw new JsonSchemaRendererDemoError(invalidTableColumnMessage(entry));
     }
 
     columns.push(column);
@@ -115,7 +112,7 @@ export function readCardFieldOptions(
   for (const entry of value) {
     const field = readCardFieldOption(entry);
     if (field === undefined) {
-      throw new JsonSchemaRendererKitError(invalidCardFieldMessage(entry));
+      throw new JsonSchemaRendererDemoError(invalidCardFieldMessage(entry));
     }
 
     fields.push(field);
@@ -159,8 +156,8 @@ function readTableColumnOption(value: unknown): TableColumnOption | undefined {
 
   const record = value as Record<string, unknown>;
   const propertyId = record[PropertyIdProperty];
-  const label = record[LabelProperty];
-  if (typeof propertyId !== 'string' || propertyId.length === 0 || !isTranslatable(label)) {
+  const label = readOptionalTranslatable({ [LabelProperty]: record[LabelProperty] }, LabelProperty);
+  if (typeof propertyId !== 'string' || propertyId.length === 0 || label === undefined) {
     return undefined;
   }
 
@@ -169,18 +166,9 @@ function readTableColumnOption(value: unknown): TableColumnOption | undefined {
     return { propertyId, label };
   }
 
-  if (!Array.isArray(choicesValue) || choicesValue.length === 0) {
+  const choices = readColumnChoices(choicesValue);
+  if (choices === undefined) {
     return undefined;
-  }
-
-  const choices: KitChoice[] = [];
-  for (const entry of choicesValue) {
-    const choice = readChoice(entry);
-    if (choice === undefined) {
-      return undefined;
-    }
-
-    choices.push(choice);
   }
 
   return { propertyId, label, choices };
@@ -193,8 +181,8 @@ function readCardFieldOption(value: unknown): CardFieldOption | undefined {
 
   const record = value as Record<string, unknown>;
   const propertyId = record[PropertyIdProperty];
-  const label = record[LabelProperty];
-  if (typeof propertyId !== 'string' || propertyId.length === 0 || !isTranslatable(label)) {
+  const label = readOptionalTranslatable({ [LabelProperty]: record[LabelProperty] }, LabelProperty);
+  if (typeof propertyId !== 'string' || propertyId.length === 0 || label === undefined) {
     return undefined;
   }
 
@@ -222,53 +210,11 @@ function readCardFieldOption(value: unknown): CardFieldOption | undefined {
   };
 }
 
-function readChoice(value: unknown): KitChoice | undefined {
-  if (typeof value !== 'object' || value === null) {
+function readColumnChoices(value: unknown): readonly KitChoice[] | undefined {
+  if (!Array.isArray(value) || value.length === 0) {
     return undefined;
   }
 
-  const record = value as Record<string, unknown>;
-  const choiceValue = record[ValueProperty];
-  const label = record[LabelProperty];
-  if (typeof choiceValue !== 'string' || !isTranslatable(label)) {
-    return undefined;
-  }
-
-  return { value: choiceValue, label };
-}
-
-function isTranslatable(value: unknown): value is Translatable {
-  return isTranslationKey(value) || isTranslationObject(value);
-}
-
-function isTranslationKey(value: unknown): value is TranslationKey {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-
-  const record = value as Record<string, unknown>;
-  return (
-    record[TypeProperty] === TranslatableType.TranslationKey &&
-    typeof record[TranslationProperty] === 'string'
-  );
-}
-
-function isTranslationObject(value: unknown): value is TranslationObject {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-
-  const record = value as Record<string, unknown>;
-  if (record[TypeProperty] !== TranslatableType.TranslationObject) {
-    return false;
-  }
-
-  const translation = record[TranslationProperty];
-  if (typeof translation !== 'object' || translation === null || Array.isArray(translation)) {
-    return false;
-  }
-
-  return Object.values(translation as Record<string, unknown>).every(
-    (entry) => typeof entry === 'string',
-  );
+  const choices = readChoiceArray({ [ChoicesProperty]: value }, ChoicesProperty, UnreadableChoices);
+  return choices === UnreadableChoices ? undefined : choices;
 }

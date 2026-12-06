@@ -15,6 +15,7 @@ import {
 import { Subject } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
 import { ElementChange, JsonSchemaRendererKitError } from '@macrdona/json-schema-renderer-kit';
+import { JsonSchemaRendererDemoError } from '../../../errors/json-schema-renderer-demo-error';
 import { FieldCardLayout, ReadOnlyCard } from './read-only-card';
 
 describe('ReadOnlyCardTests', () => {
@@ -326,7 +327,7 @@ describe('ReadOnlyCardTests', () => {
         render({
           fields: [],
         }),
-      ).toThrow(JsonSchemaRendererKitError);
+      ).toThrow(JsonSchemaRendererDemoError);
     });
 
     it('should throw when a field is not defined on the object schema', () => {
@@ -334,7 +335,7 @@ describe('ReadOnlyCardTests', () => {
         render({
           fields: [cardField('missing', 'Missing')],
         }),
-      ).toThrow(JsonSchemaRendererKitError);
+      ).toThrow(JsonSchemaRendererDemoError);
     });
   });
 
@@ -365,7 +366,7 @@ describe('ReadOnlyCardTests', () => {
         render({
           fields: [cardField('accountId', 'Account ID'), cardField('tags', 'Tags')],
         }),
-      ).toThrow(JsonSchemaRendererKitError);
+      ).toThrow(JsonSchemaRendererDemoError);
     });
   });
 

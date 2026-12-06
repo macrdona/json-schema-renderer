@@ -21,9 +21,9 @@ import { type Mocked, vi } from 'vitest';
 import {
   ChoiceSource,
   DataSourceApi,
-  JsonSchemaRendererKitError,
   KitFormControlOption,
 } from '@macrdona/json-schema-renderer-kit';
+import { JsonSchemaRendererDemoError } from '../../../errors/json-schema-renderer-demo-error';
 import { CheckboxGroup } from './checkbox-group';
 
 describe('CheckboxGroupTests', () => {
@@ -192,13 +192,13 @@ describe('CheckboxGroupTests', () => {
         items: { type: JsonSchemaType.Boolean },
       });
 
-      expect(() => render()).toThrow(JsonSchemaRendererKitError);
+      expect(() => render()).toThrow(JsonSchemaRendererDemoError);
     });
 
     it('should throw when array items are missing', () => {
       schemaApi.getPropertySchema.mockReturnValue({ type: JsonSchemaType.Array });
 
-      expect(() => render()).toThrow(JsonSchemaRendererKitError);
+      expect(() => render()).toThrow(JsonSchemaRendererDemoError);
     });
   });
 

@@ -1,9 +1,6 @@
 import { JsonSchema, JsonSchemaType, type Translatable } from '@macrdona/json-schema-renderer-core';
-import {
-  JsonSchemaRendererKitError,
-  isPrimitiveType,
-  primaryType,
-} from '@macrdona/json-schema-renderer-kit';
+import { JsonSchemaRendererDemoError } from '../../errors/json-schema-renderer-demo-error';
+import { isPrimitiveType, primaryType } from './schema-values';
 import type { CardFieldOption } from './element-options';
 
 export const FieldCardSpan = {
@@ -56,7 +53,7 @@ export function resolveObjectProperties(
  * @param schema - the dereferenced object property schema
  * @param controlSelector - the control selector used in error messages
  * @param propertyIds - the field property identifiers to validate
- * @throws {JsonSchemaRendererKitError} when a listed field exists but is not a primitive type
+ * @throws {JsonSchemaRendererDemoError} when a listed field exists but is not a primitive type
  */
 export function assertCardFieldsSchema(
   schema: JsonSchema,
@@ -72,7 +69,7 @@ export function assertCardFieldsSchema(
 
     const propertyType = primaryType(propertySchema);
     if (propertyType === null || !isPrimitiveType(propertyType)) {
-      throw new JsonSchemaRendererKitError(
+      throw new JsonSchemaRendererDemoError(
         UnsupportedFieldMessage(
           controlSelector,
           propertyId,
@@ -90,7 +87,7 @@ export function assertCardFieldsSchema(
  * @param fieldDefinitions - the field definitions from the UI schema options
  * @param controlSelector - the control selector used in error messages
  * @returns the resolved card fields
- * @throws {JsonSchemaRendererKitError} when the schema has no properties, no fields are defined, or a field is missing
+ * @throws {JsonSchemaRendererDemoError} when the schema has no properties, no fields are defined, or a field is missing
  */
 export function requireCardFields(
   schema: JsonSchema,
@@ -99,17 +96,17 @@ export function requireCardFields(
 ): readonly CardField[] {
   const properties = resolveObjectProperties(schema);
   if (properties === undefined || Object.keys(properties).length === 0) {
-    throw new JsonSchemaRendererKitError(`${controlSelector} ${EmptySchemaFieldsMessage}`);
+    throw new JsonSchemaRendererDemoError(`${controlSelector} ${EmptySchemaFieldsMessage}`);
   }
 
   if (fieldDefinitions.length === 0) {
-    throw new JsonSchemaRendererKitError(`${controlSelector} ${EmptyOptionFieldsMessage}`);
+    throw new JsonSchemaRendererDemoError(`${controlSelector} ${EmptyOptionFieldsMessage}`);
   }
 
   return fieldDefinitions.map((definition) => {
     const propertySchema = properties[definition.propertyId];
     if (propertySchema === undefined) {
-      throw new JsonSchemaRendererKitError(
+      throw new JsonSchemaRendererDemoError(
         UnknownFieldMessage(controlSelector, definition.propertyId),
       );
     }

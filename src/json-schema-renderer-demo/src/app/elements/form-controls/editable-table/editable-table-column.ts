@@ -4,16 +4,15 @@ import {
   TranslatableType,
   type Translatable,
 } from '@macrdona/json-schema-renderer-core';
+import { ValidationFormat, type KitChoice } from '@macrdona/json-schema-renderer-kit';
+import { JsonSchemaRendererDemoError } from '../../../errors/json-schema-renderer-demo-error';
+import { TableColumnAlign, requireTableColumns, type TableColumnOption } from '../../shared';
 import {
-  JsonSchemaRendererKitError,
-  ValidationFormat,
   allowsNull,
   getItemsSchema,
   isPrimitiveType,
   primaryType,
-  type KitChoice,
-} from '@macrdona/json-schema-renderer-kit';
-import { TableColumnAlign, requireTableColumns, type TableColumnOption } from '../../shared';
+} from '../../shared/schema-values';
 import { TextInputType } from '../text-input/text-input-type';
 
 export const EditableTableColumnKind = {
@@ -59,7 +58,7 @@ const SelectRequiresChoicesMessage = (propertyId: string): string =>
  * @param schema - the dereferenced array property schema
  * @param columnDefinitions - the column definitions from the UI schema options
  * @returns the resolved editable table columns
- * @throws {JsonSchemaRendererKitError} when a column is missing, is not a primitive type, or has invalid select choices
+ * @throws {JsonSchemaRendererDemoError} when a column is missing, is not a primitive type, or has invalid select choices
  */
 export function resolveEditableTableColumns(
   schema: JsonSchema,
@@ -100,7 +99,7 @@ function toColumn(
 ): EditableTableColumn {
   const type = primaryType(schema);
   if (type === null || !isPrimitiveType(type)) {
-    throw new JsonSchemaRendererKitError(
+    throw new JsonSchemaRendererDemoError(
       UnsupportedColumnMessage(propertyId, type === null ? String(schema.type) : type),
     );
   }
@@ -155,11 +154,11 @@ function resolveSelectChoices(
 ): readonly KitChoice[] | undefined {
   if (choices !== undefined) {
     if (type !== JsonSchemaType.String) {
-      throw new JsonSchemaRendererKitError(SelectRequiresStringMessage(propertyId));
+      throw new JsonSchemaRendererDemoError(SelectRequiresStringMessage(propertyId));
     }
 
     if (choices.length === 0) {
-      throw new JsonSchemaRendererKitError(SelectRequiresChoicesMessage(propertyId));
+      throw new JsonSchemaRendererDemoError(SelectRequiresChoicesMessage(propertyId));
     }
 
     return choices;

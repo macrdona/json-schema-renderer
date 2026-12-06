@@ -1,5 +1,6 @@
 import { JsonSchemaType, SchemaUtils, TranslatableType } from '@macrdona/json-schema-renderer-core';
-import { JsonSchemaRendererKitError, ValidationFormat } from '@macrdona/json-schema-renderer-kit';
+import { ValidationFormat } from '@macrdona/json-schema-renderer-kit';
+import { JsonSchemaRendererDemoError } from '../../../errors/json-schema-renderer-demo-error';
 import { TableColumnAlign } from '../../shared';
 import { TextInputType } from '../text-input/text-input-type';
 import {
@@ -285,11 +286,11 @@ describe('EditableTableColumnTests', () => {
     ])('should reject $type columns', ({ propertyId, type }) => {
       expect(() =>
         resolveEditableTableColumns(schema, [{ propertyId, label: translationKey(propertyId) }]),
-      ).toThrow(JsonSchemaRendererKitError);
+      ).toThrow(JsonSchemaRendererDemoError);
       expect(() =>
         resolveEditableTableColumns(schema, [{ propertyId, label: translationKey(propertyId) }]),
       ).toThrow(
-        `[json-schema-renderer-kit] editable-table column "${propertyId}" has unsupported type "${type}". Only string, number, integer, and boolean columns are supported.`,
+        `[json-schema-renderer-demo] editable-table column "${propertyId}" has unsupported type "${type}". Only string, number, integer, and boolean columns are supported.`,
       );
     });
   });
@@ -352,7 +353,7 @@ describe('EditableTableColumnTests', () => {
   });
 
   describe('unsupported column errors', () => {
-    it('should throw JsonSchemaRendererKitError for unsupported types', () => {
+    it('should throw JsonSchemaRendererDemoError for unsupported types', () => {
       const unsupportedSchema = {
         type: JsonSchemaType.Array,
         items: {
@@ -367,13 +368,13 @@ describe('EditableTableColumnTests', () => {
         resolveEditableTableColumns(unsupportedSchema, [
           { propertyId: 'tags', label: translationKey('Tags') },
         ]),
-      ).toThrow(JsonSchemaRendererKitError);
+      ).toThrow(JsonSchemaRendererDemoError);
       expect(() =>
         resolveEditableTableColumns(unsupportedSchema, [
           { propertyId: 'tags', label: translationKey('Tags') },
         ]),
       ).toThrow(
-        '[json-schema-renderer-kit] editable-table column "tags" has unsupported type "array". Only string, number, integer, and boolean columns are supported.',
+        '[json-schema-renderer-demo] editable-table column "tags" has unsupported type "array". Only string, number, integer, and boolean columns are supported.',
       );
     });
   });

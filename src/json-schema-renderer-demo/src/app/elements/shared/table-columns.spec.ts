@@ -1,5 +1,5 @@
 import { JsonSchemaType, SchemaUtils, TranslatableType } from '@macrdona/json-schema-renderer-core';
-import { JsonSchemaRendererKitError } from '@macrdona/json-schema-renderer-kit';
+import { JsonSchemaRendererDemoError } from '../../errors/json-schema-renderer-demo-error';
 import {
   assertTableItemsSchema,
   requireTableColumns,
@@ -158,20 +158,20 @@ describe('TableColumnsTests', () => {
     it('should throw when the schema defines no columns', () => {
       expect(() =>
         requireTableColumns({ type: JsonSchemaType.Array }, [], 'read-only-table'),
-      ).toThrow(JsonSchemaRendererKitError);
+      ).toThrow(JsonSchemaRendererDemoError);
       expect(() =>
         requireTableColumns({ type: JsonSchemaType.Array }, [], 'read-only-table'),
       ).toThrow(
-        '[json-schema-renderer-kit] read-only-table requires at least one column defined on the array item properties in the schema.',
+        '[json-schema-renderer-demo] read-only-table requires at least one column defined on the array item properties in the schema.',
       );
     });
 
     it('should throw when UI options define no columns', () => {
       expect(() => requireTableColumns(schema, [], 'editable-table')).toThrow(
-        JsonSchemaRendererKitError,
+        JsonSchemaRendererDemoError,
       );
       expect(() => requireTableColumns(schema, [], 'editable-table')).toThrow(
-        '[json-schema-renderer-kit] editable-table requires at least one column defined in the UI schema options.',
+        '[json-schema-renderer-demo] editable-table requires at least one column defined in the UI schema options.',
       );
     });
 
@@ -182,7 +182,7 @@ describe('TableColumnsTests', () => {
           [{ propertyId: 'missing', label: translationKey('Missing') }],
           'editable-table',
         ),
-      ).toThrow(JsonSchemaRendererKitError);
+      ).toThrow(JsonSchemaRendererDemoError);
       expect(() =>
         requireTableColumns(
           schema,
@@ -190,7 +190,7 @@ describe('TableColumnsTests', () => {
           'editable-table',
         ),
       ).toThrow(
-        '[json-schema-renderer-kit] editable-table column "missing" is not defined on the array item properties in the schema.',
+        '[json-schema-renderer-demo] editable-table column "missing" is not defined on the array item properties in the schema.',
       );
     });
   });
@@ -222,10 +222,10 @@ describe('TableColumnsTests', () => {
       };
 
       expect(() => assertTableItemsSchema(schema, controlId, controlSelector)).toThrow(
-        JsonSchemaRendererKitError,
+        JsonSchemaRendererDemoError,
       );
       expect(() => assertTableItemsSchema(schema, controlId, controlSelector)).toThrow(
-        `[json-schema-renderer-kit] Control "${controlId}" array items have schema type "${JsonSchemaType.String}" which is incompatible with [${JsonSchemaType.Object}].`,
+        `[json-schema-renderer-demo] Control "${controlId}" array items have schema type "${JsonSchemaType.String}" which is incompatible with [${JsonSchemaType.Object}].`,
       );
     });
 
@@ -237,7 +237,7 @@ describe('TableColumnsTests', () => {
       };
 
       expect(() => assertTableItemsSchema(schema, controlId, controlSelector)).toThrow(
-        `[json-schema-renderer-kit] Control "${controlId}" array items have schema type "${String(itemType)}" which is incompatible with [${JsonSchemaType.Object}].`,
+        `[json-schema-renderer-demo] Control "${controlId}" array items have schema type "${String(itemType)}" which is incompatible with [${JsonSchemaType.Object}].`,
       );
     });
 
@@ -253,10 +253,10 @@ describe('TableColumnsTests', () => {
       };
 
       expect(() => assertTableItemsSchema(schema, controlId, controlSelector)).toThrow(
-        JsonSchemaRendererKitError,
+        JsonSchemaRendererDemoError,
       );
       expect(() => assertTableItemsSchema(schema, controlId, controlSelector)).toThrow(
-        '[json-schema-renderer-kit] editable-table column "tags" has unsupported type "array". Only string, number, integer, and boolean columns are supported.',
+        '[json-schema-renderer-demo] editable-table column "tags" has unsupported type "array". Only string, number, integer, and boolean columns are supported.',
       );
     });
 

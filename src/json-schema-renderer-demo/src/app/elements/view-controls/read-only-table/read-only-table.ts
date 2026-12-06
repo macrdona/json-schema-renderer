@@ -2,10 +2,9 @@ import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
 import { JsonSchemaType, TranslatePipe } from '@macrdona/json-schema-renderer-core';
 import {
   AbstractKitViewControl,
-  formatDisplayValue,
-  isPlainObject,
   readOptionalTranslatable,
 } from '@macrdona/json-schema-renderer-kit';
+import { formatDisplayValue, isPlainObject } from '../../shared/schema-values';
 import {
   TableColumnAlign,
   assertTableItemsSchema,
@@ -37,7 +36,7 @@ type RowView = {
  * - `columns` (required): the columns of the table, each with a `propertyId`, a translatable `label`, and optional `choices`
  * - `caption`: the translatable caption of the table
  *
- * A {@link JsonSchemaRendererKitError} is thrown when the items schema or a column definition is not supported.
+ * A {@link JsonSchemaRendererDemoError} is thrown when the items schema or a column definition is not supported.
  *
  * Properties:
  * - `controlSelector` (public, static): the selector used in the UI schema, `read-only-table`

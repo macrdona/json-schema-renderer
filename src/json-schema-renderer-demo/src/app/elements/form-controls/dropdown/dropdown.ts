@@ -14,9 +14,9 @@ import {
   ElementChangePayloadKey,
   KitFormControlOption,
   TranslatableOptionSchema,
-  isRequiredProperty,
   readTranslatable,
 } from '@macrdona/json-schema-renderer-kit';
+import { isRequiredProperty } from '../../shared/schema-values';
 
 const EmptyString = '';
 const DefaultNoSelectionLabel = 'No Selection';

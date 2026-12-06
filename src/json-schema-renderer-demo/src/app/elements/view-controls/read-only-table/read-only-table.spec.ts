@@ -14,6 +14,7 @@ import {
 import { Subject } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
 import { JsonSchemaRendererKitError } from '@macrdona/json-schema-renderer-kit';
+import { JsonSchemaRendererDemoError } from '../../../errors/json-schema-renderer-demo-error';
 import { ReadOnlyTable } from './read-only-table';
 
 const itemsPropertySchema = {
@@ -251,7 +252,7 @@ describe('ReadOnlyTableTests', () => {
             items: { type: JsonSchemaType.Object },
           },
         }),
-      ).toThrow(JsonSchemaRendererKitError);
+      ).toThrow(JsonSchemaRendererDemoError);
       expect(() =>
         render({
           schema: {
@@ -260,14 +261,14 @@ describe('ReadOnlyTableTests', () => {
           },
         }),
       ).toThrow(
-        '[json-schema-renderer-kit] read-only-table requires at least one column defined on the array item properties in the schema.',
+        '[json-schema-renderer-demo] read-only-table requires at least one column defined on the array item properties in the schema.',
       );
     });
 
     it('should throw when UI options define no columns', () => {
-      expect(() => render({ options: { columns: [] } })).toThrow(JsonSchemaRendererKitError);
+      expect(() => render({ options: { columns: [] } })).toThrow(JsonSchemaRendererDemoError);
       expect(() => render({ options: { columns: [] } })).toThrow(
-        '[json-schema-renderer-kit] read-only-table requires at least one column defined in the UI schema options.',
+        '[json-schema-renderer-demo] read-only-table requires at least one column defined in the UI schema options.',
       );
     });
 
@@ -278,7 +279,7 @@ describe('ReadOnlyTableTests', () => {
             columns: [tableColumn('item', 'Item'), { propertyId: 'qty', label: 'Qty' }],
           },
         }),
-      ).toThrow(JsonSchemaRendererKitError);
+      ).toThrow(JsonSchemaRendererDemoError);
       expect(() =>
         render({
           options: {
@@ -286,7 +287,7 @@ describe('ReadOnlyTableTests', () => {
           },
         }),
       ).toThrow(
-        '[json-schema-renderer-kit] Invalid table column definition for "qty": label must be a Translatable.',
+        '[json-schema-renderer-demo] Invalid table column definition for "qty": label must be a Translatable.',
       );
     });
   });
@@ -315,7 +316,7 @@ describe('ReadOnlyTableTests', () => {
             items: { type: JsonSchemaType.String },
           },
         }),
-      ).toThrow(JsonSchemaRendererKitError);
+      ).toThrow(JsonSchemaRendererDemoError);
     });
 
     it('should throw when a column has an unsupported type', () => {
@@ -335,7 +336,7 @@ describe('ReadOnlyTableTests', () => {
             columns: [tableColumn('item', 'Item'), tableColumn('tags', 'Tags')],
           },
         }),
-      ).toThrow(JsonSchemaRendererKitError);
+      ).toThrow(JsonSchemaRendererDemoError);
     });
   });
 });

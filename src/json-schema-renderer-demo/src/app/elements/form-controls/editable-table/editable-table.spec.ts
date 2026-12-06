@@ -19,7 +19,8 @@ import {
 } from '@macrdona/json-schema-renderer-core';
 import { Subject } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
-import { ElementChange, JsonSchemaRendererKitError } from '@macrdona/json-schema-renderer-kit';
+import { ElementChange } from '@macrdona/json-schema-renderer-kit';
+import { JsonSchemaRendererDemoError } from '../../../errors/json-schema-renderer-demo-error';
 import { EditableTable } from './editable-table';
 
 const itemsPropertySchema = {
@@ -283,14 +284,14 @@ describe('EditableTableTests', () => {
         items: { type: JsonSchemaType.String },
       });
 
-      expect(() => render()).toThrow(JsonSchemaRendererKitError);
+      expect(() => render()).toThrow(JsonSchemaRendererDemoError);
     });
 
     it('should throw when array items are missing', () => {
       schemaApi.getPropertySchema.mockReturnValue({ type: JsonSchemaType.Array });
       schemaApi.getDataSchema.mockReturnValue({ type: JsonSchemaType.Array });
 
-      expect(() => render()).toThrow(JsonSchemaRendererKitError);
+      expect(() => render()).toThrow(JsonSchemaRendererDemoError);
     });
 
     it('should throw when an object property has an unsupported type', () => {
@@ -313,7 +314,7 @@ describe('EditableTableTests', () => {
             columns: [tableColumn('item', 'Item'), tableColumn('tags', 'Tags')],
           },
         }),
-      ).toThrow(JsonSchemaRendererKitError);
+      ).toThrow(JsonSchemaRendererDemoError);
     });
 
     it('should accept schemas with unsupported properties that are not displayed', () => {
@@ -367,16 +368,16 @@ describe('EditableTableTests', () => {
     schemaApi.getPropertySchema.mockReturnValue(emptyColumnsSchema);
     schemaApi.getDataSchema.mockReturnValue(emptyColumnsSchema);
 
-    expect(() => render()).toThrow(JsonSchemaRendererKitError);
+    expect(() => render()).toThrow(JsonSchemaRendererDemoError);
     expect(() => render()).toThrow(
-      '[json-schema-renderer-kit] editable-table requires at least one column defined on the array item properties in the schema.',
+      '[json-schema-renderer-demo] editable-table requires at least one column defined on the array item properties in the schema.',
     );
   });
 
   it('should throw when UI options define no columns', () => {
-    expect(() => render({ options: { columns: [] } })).toThrow(JsonSchemaRendererKitError);
+    expect(() => render({ options: { columns: [] } })).toThrow(JsonSchemaRendererDemoError);
     expect(() => render({ options: { columns: [] } })).toThrow(
-      '[json-schema-renderer-kit] editable-table requires at least one column defined in the UI schema options.',
+      '[json-schema-renderer-demo] editable-table requires at least one column defined in the UI schema options.',
     );
   });
 

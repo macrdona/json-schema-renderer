@@ -1,5 +1,5 @@
 import { JsonSchemaType, TranslatableType } from '@macrdona/json-schema-renderer-core';
-import { JsonSchemaRendererKitError } from '@macrdona/json-schema-renderer-kit';
+import { JsonSchemaRendererDemoError } from '../../errors/json-schema-renderer-demo-error';
 import { assertCardFieldsSchema, requireCardFields, resolveObjectProperties } from './card-fields';
 import type { CardFieldOption } from './element-options';
 
@@ -74,7 +74,7 @@ describe('CardFieldsTests', () => {
           [field('name', 'Name')],
           'read-only-card',
         ),
-      ).toThrow(JsonSchemaRendererKitError);
+      ).toThrow(JsonSchemaRendererDemoError);
       expect(() =>
         requireCardFields(
           { type: JsonSchemaType.String },
@@ -82,20 +82,20 @@ describe('CardFieldsTests', () => {
           'read-only-card',
         ),
       ).toThrow(
-        '[json-schema-renderer-kit] read-only-card requires at least one field defined on the object properties in the schema.',
+        '[json-schema-renderer-demo] read-only-card requires at least one field defined on the object properties in the schema.',
       );
     });
 
     it('should throw when option fields are empty', () => {
       expect(() => requireCardFields(schema, [], 'read-only-card')).toThrow(
-        JsonSchemaRendererKitError,
+        JsonSchemaRendererDemoError,
       );
     });
 
     it('should throw when a field is missing from the schema', () => {
       expect(() =>
         requireCardFields(schema, [field('missing', 'Missing')], 'read-only-card'),
-      ).toThrow(JsonSchemaRendererKitError);
+      ).toThrow(JsonSchemaRendererDemoError);
     });
   });
 
@@ -121,10 +121,10 @@ describe('CardFieldsTests', () => {
       };
 
       expect(() => assertCardFieldsSchema(schema, 'read-only-card', ['tags'])).toThrow(
-        JsonSchemaRendererKitError,
+        JsonSchemaRendererDemoError,
       );
       expect(() => assertCardFieldsSchema(schema, 'read-only-card', ['tags'])).toThrow(
-        '[json-schema-renderer-kit] read-only-card field "tags" has unsupported type "array". Only string, number, integer, and boolean fields are supported.',
+        '[json-schema-renderer-demo] read-only-card field "tags" has unsupported type "array". Only string, number, integer, and boolean fields are supported.',
       );
     });
 

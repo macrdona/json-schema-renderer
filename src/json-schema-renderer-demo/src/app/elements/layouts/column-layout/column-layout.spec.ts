@@ -1,25 +1,45 @@
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { ChangeDetectionStrategy, Component, NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
+  ControlReadyApi,
+  ElementChangeApi,
+  ElementChangeEvent,
   ElementType,
+  FormDataApi,
+  JsonSchema,
+  JsonSchemaType,
   LayoutElement,
+  LoggerApi,
   SchemaApi,
   SystemConfigurationApi,
   UiElementMap,
   UiSchema,
 } from '@macrdona/json-schema-renderer-core';
+import { Subject } from 'rxjs';
 import { type Mocked, vi } from 'vitest';
-import { ElementChange } from '@macrdona/json-schema-renderer-kit';
-import { ElementChangeStateService } from '../../../../../../json-schema-renderer-kit/src/lib/domain/services';
+import { AbstractKitFormControl, ElementChange } from '@macrdona/json-schema-renderer-kit';
 import { ColumnLayout } from './column-layout';
 
 const InstanceId = 'instance-1';
+
+@Component({
+  selector: 'test-hidden-control',
+  template: '',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class HiddenControl extends AbstractKitFormControl {
+  readonly optionsSchema: JsonSchema = {
+    type: JsonSchemaType.Object,
+    properties: {},
+  };
+}
 
 describe('ColumnLayoutTests', () => {
   let fixture: ComponentFixture<ColumnLayout>;
   let schemaApi: Mocked<SchemaApi>;
   let systemConfigurationApi: Mocked<SystemConfigurationApi>;
-  let elementChangeStateService: ElementChangeStateService;
+  let elementChanges$: Subject<ElementChangeEvent>;
+  let hiddenControls: Map<string, ComponentFixture<HiddenControl>>;
 
   const paragraph = (text: string): UiSchema => ({
     elementType: ElementType.Content,
@@ -33,14 +53,35 @@ describe('ColumnLayoutTests', () => {
     controlSelector: 'text-input',
   });
 
+  const emitChange = (elementId: string, conditionMet: boolean, bindingId = 1): void => {
+    let control = hiddenControls.get(elementId);
+    if (control === undefined) {
+      control = TestBed.createComponent(HiddenControl);
+      control.componentRef.setInput('uiElement', {
+        elementType: ElementType.Control,
+        controlId: elementId,
+        controlSelector: 'text-input',
+      });
+      control.detectChanges();
+      hiddenControls.set(elementId, control);
+    }
+
+    elementChanges$.next({
+      controlId: elementId,
+      watchedField: null,
+      conditionMet,
+      change: ElementChange.Hidden,
+      correlationId: 'corr-1',
+      bindingId,
+    });
+  };
+
   const emitHidden = (elementId: string, bindingId = 1): void => {
-    elementChangeStateService.emit(InstanceId, elementId, [
-      { bindingId, change: ElementChange.Hidden },
-    ]);
+    emitChange(elementId, true, bindingId);
   };
 
   const emitShown = (elementId: string): void => {
-    elementChangeStateService.emit(InstanceId, elementId, []);
+    emitChange(elementId, false);
   };
 
   const render = (options?: Record<string, unknown>, elements: UiSchema[] = []): void => {
@@ -69,26 +110,51 @@ describe('ColumnLayoutTests', () => {
   beforeEach(async () => {
     schemaApi = {
       validateElementOptions: vi.fn(),
+      getPropertySchema: vi.fn().mockReturnValue({ type: JsonSchemaType.String }),
     } as unknown as Mocked<SchemaApi>;
     systemConfigurationApi = {
       getInstanceId: vi.fn().mockReturnValue(InstanceId),
       getLanguageCode: vi.fn().mockReturnValue('en'),
     } as unknown as Mocked<SystemConfigurationApi>;
+    elementChanges$ = new Subject<ElementChangeEvent>();
+    hiddenControls = new Map();
 
     TestBed.overrideComponent(ColumnLayout, {
       remove: { imports: [UiElementMap] },
       add: { schemas: [NO_ERRORS_SCHEMA] },
     });
     await TestBed.configureTestingModule({
-      imports: [ColumnLayout],
+      imports: [ColumnLayout, HiddenControl],
       schemas: [NO_ERRORS_SCHEMA],
       providers: [
         { provide: SchemaApi, useValue: schemaApi },
         { provide: SystemConfigurationApi, useValue: systemConfigurationApi },
+        { provide: ControlReadyApi, useValue: { markReady: vi.fn() } },
+        {
+          provide: ElementChangeApi,
+          useValue: { changes: vi.fn().mockReturnValue(elementChanges$) },
+        },
+        {
+          provide: FormDataApi,
+          useValue: {
+            hasControl: vi.fn().mockReturnValue(true),
+            getValue: vi.fn().mockReturnValue(null),
+            getErrors: vi.fn().mockReturnValue([]),
+            isTouched: vi.fn().mockReturnValue(false),
+            isDisabled: vi.fn().mockReturnValue(false),
+            events: vi.fn().mockReturnValue(new Subject()),
+            disable: vi.fn(),
+            enable: vi.fn(),
+            markAsTouched: vi.fn(),
+            markAsUntouched: vi.fn(),
+          },
+        },
+        {
+          provide: LoggerApi,
+          useValue: { debug: vi.fn(), error: vi.fn(), warn: vi.fn(), trace: vi.fn() },
+        },
       ],
     }).compileComponents();
-
-    elementChangeStateService = TestBed.inject(ElementChangeStateService);
   });
 
   it('should render a flex column container with the default gap', () => {

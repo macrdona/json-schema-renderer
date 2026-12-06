@@ -1,5 +1,5 @@
 import { TranslatableType } from '@macrdona/json-schema-renderer-core';
-import { JsonSchemaRendererKitError } from '@macrdona/json-schema-renderer-kit';
+import { JsonSchemaRendererDemoError } from '../../errors/json-schema-renderer-demo-error';
 import { readTableColumnOptions } from './element-options';
 
 describe('ElementOptionsTests', () => {
@@ -45,7 +45,7 @@ describe('ElementOptionsTests', () => {
           },
           'columns',
         ),
-      ).toThrow(JsonSchemaRendererKitError);
+      ).toThrow(JsonSchemaRendererDemoError);
       expect(() =>
         readTableColumnOptions(
           {
@@ -54,16 +54,16 @@ describe('ElementOptionsTests', () => {
           'columns',
         ),
       ).toThrow(
-        '[json-schema-renderer-kit] Invalid table column definition for "qty": label must be a Translatable.',
+        '[json-schema-renderer-demo] Invalid table column definition for "qty": label must be a Translatable.',
       );
     });
 
     it('should throw when a column entry is not an object', () => {
       expect(() => readTableColumnOptions({ columns: ['name'] }, 'columns')).toThrow(
-        JsonSchemaRendererKitError,
+        JsonSchemaRendererDemoError,
       );
       expect(() => readTableColumnOptions({ columns: ['name'] }, 'columns')).toThrow(
-        '[json-schema-renderer-kit] Invalid table column definition: expected an object with propertyId and label.',
+        '[json-schema-renderer-demo] Invalid table column definition: expected an object with propertyId and label.',
       );
     });
 
@@ -75,7 +75,7 @@ describe('ElementOptionsTests', () => {
           },
           'columns',
         ),
-      ).toThrow(JsonSchemaRendererKitError);
+      ).toThrow(JsonSchemaRendererDemoError);
       expect(() =>
         readTableColumnOptions(
           {
@@ -84,7 +84,7 @@ describe('ElementOptionsTests', () => {
           'columns',
         ),
       ).toThrow(
-        '[json-schema-renderer-kit] Invalid table column definition: propertyId must be a non-empty string and label must be a Translatable.',
+        '[json-schema-renderer-demo] Invalid table column definition: propertyId must be a non-empty string and label must be a Translatable.',
       );
     });
   });

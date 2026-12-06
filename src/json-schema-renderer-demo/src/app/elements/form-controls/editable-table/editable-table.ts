@@ -7,8 +7,6 @@ import {
 import {
   AbstractKitFormControl,
   KitFormControlOption,
-  formatDisplayValue,
-  isPlainObject,
   readOptionalTranslatable,
   readTranslatable,
 } from '@macrdona/json-schema-renderer-kit';
@@ -18,6 +16,7 @@ import {
   readTableColumnOptions,
   tableOptionsSchema,
 } from '../../shared';
+import { formatDisplayValue, isPlainObject } from '../../shared/schema-values';
 import {
   CheckboxColumnWidth,
   createEmptyRow,
@@ -73,7 +72,7 @@ type RowView = {
  * - `caption`: the translatable caption of the table
  * - `addRowLabel`: the translatable label of the add row button. Defaults to "Add row".
  *
- * A {@link JsonSchemaRendererKitError} is thrown when the items schema or a column definition is not supported.
+ * A {@link JsonSchemaRendererDemoError} is thrown when the items schema or a column definition is not supported.
  *
  * Properties:
  * - `controlSelector` (public, static): the selector used in the UI schema, `editable-table`

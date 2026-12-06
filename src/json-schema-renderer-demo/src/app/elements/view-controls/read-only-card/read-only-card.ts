@@ -8,12 +8,12 @@ import {
 import {
   AbstractKitViewControl,
   TranslatableOptionSchema,
-  isEmptyValue,
   readEnum,
   readInteger,
   readOptionalString,
   readOptionalTranslatable,
 } from '@macrdona/json-schema-renderer-kit';
+import { isEmptyValue } from '../../shared/schema-values';
 import {
   CardFieldOptionSchema,
   FieldCardSpan,
@@ -84,7 +84,7 @@ type FieldCardFieldView = {
  * - `actionLabel`: the translatable label of the action link displayed in the card header
  * - `actionHref`: the URL of the action link. Defaults to "#".
  *
- * A {@link JsonSchemaRendererKitError} is thrown when a field does not match a property of the object schema.
+ * A {@link JsonSchemaRendererDemoError} is thrown when a field does not match a property of the object schema.
  *
  * Properties:
  * - `controlSelector` (public, static): the selector used in the UI schema, `read-only-card`

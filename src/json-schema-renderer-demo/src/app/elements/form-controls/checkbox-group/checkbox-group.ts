@@ -3,12 +3,11 @@ import { JsonSchema, JsonSchemaType, TranslatePipe } from '@macrdona/json-schema
 import {
   AbstractKitChoiceFormControl,
   CHOICE_SOURCES,
-  JsonSchemaRendererKitError,
   KitFormControlOption,
   TranslatableOptionSchema,
-  getItemsSchema,
-  primaryType,
 } from '@macrdona/json-schema-renderer-kit';
+import { JsonSchemaRendererDemoError } from '../../../errors/json-schema-renderer-demo-error';
+import { getItemsSchema, primaryType } from '../../shared/schema-values';
 
 const CompatibleItemSchemaTypes = [JsonSchemaType.String] as const;
 const MissingItemsTypeLabel = 'unknown';
@@ -90,7 +89,7 @@ export class CheckboxGroup extends AbstractKitChoiceFormControl {
       !(CompatibleItemSchemaTypes as readonly JsonSchemaType[]).includes(itemType)
     ) {
       const typeLabel = itemType ?? (items === null ? MissingItemsTypeLabel : String(items.type));
-      throw new JsonSchemaRendererKitError(
+      throw new JsonSchemaRendererDemoError(
         IncompatibleItemsSchemaTypeMessage(controlId, typeLabel),
       );
     }

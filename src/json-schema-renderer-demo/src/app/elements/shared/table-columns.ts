@@ -1,10 +1,6 @@
 import { JsonSchema, JsonSchemaType, type Translatable } from '@macrdona/json-schema-renderer-core';
-import {
-  JsonSchemaRendererKitError,
-  getItemsSchema,
-  isPrimitiveType,
-  primaryType,
-} from '@macrdona/json-schema-renderer-kit';
+import { JsonSchemaRendererDemoError } from '../../errors/json-schema-renderer-demo-error';
+import { getItemsSchema, isPrimitiveType, primaryType } from './schema-values';
 import type { TableColumnOption } from './element-options';
 
 export const TableColumnAlign = {
@@ -62,7 +58,7 @@ export function resolveItemProperties(
  * @param controlId - the control identifier used in error messages
  * @param controlSelector - the control selector used in error messages
  * @param propertyIds - the column property identifiers to validate; defaults to every item property
- * @throws {JsonSchemaRendererKitError} when items are not objects, or a listed column is not a primitive type
+ * @throws {JsonSchemaRendererDemoError} when items are not objects, or a listed column is not a primitive type
  */
 export function assertTableItemsSchema(
   schema: JsonSchema,
@@ -78,7 +74,7 @@ export function assertTableItemsSchema(
     !(CompatibleItemSchemaTypes as readonly JsonSchemaType[]).includes(itemType)
   ) {
     const typeLabel = itemType ?? (items === null ? MissingItemsTypeLabel : String(items.type));
-    throw new JsonSchemaRendererKitError(IncompatibleItemsSchemaTypeMessage(controlId, typeLabel));
+    throw new JsonSchemaRendererDemoError(IncompatibleItemsSchemaTypeMessage(controlId, typeLabel));
   }
 
   const properties = items.properties ?? {};
@@ -91,7 +87,7 @@ export function assertTableItemsSchema(
 
     const propertyType = primaryType(propertySchema);
     if (propertyType === null || !isPrimitiveType(propertyType)) {
-      throw new JsonSchemaRendererKitError(
+      throw new JsonSchemaRendererDemoError(
         UnsupportedColumnMessage(
           controlSelector,
           propertyId,
@@ -109,7 +105,7 @@ export function assertTableItemsSchema(
  * @param columnDefinitions - the column definitions from the UI schema options
  * @param controlSelector - the control selector used in error messages
  * @returns the resolved table columns
- * @throws {JsonSchemaRendererKitError} when the schema has no item properties, no columns are defined, or a column is missing
+ * @throws {JsonSchemaRendererDemoError} when the schema has no item properties, no columns are defined, or a column is missing
  */
 export function requireTableColumns(
   schema: JsonSchema,
@@ -118,17 +114,17 @@ export function requireTableColumns(
 ): readonly TableColumn[] {
   const properties = resolveItemProperties(schema);
   if (properties === undefined || Object.keys(properties).length === 0) {
-    throw new JsonSchemaRendererKitError(`${controlSelector} ${EmptySchemaColumnsMessage}`);
+    throw new JsonSchemaRendererDemoError(`${controlSelector} ${EmptySchemaColumnsMessage}`);
   }
 
   if (columnDefinitions.length === 0) {
-    throw new JsonSchemaRendererKitError(`${controlSelector} ${EmptyOptionColumnsMessage}`);
+    throw new JsonSchemaRendererDemoError(`${controlSelector} ${EmptyOptionColumnsMessage}`);
   }
 
   return columnDefinitions.map((definition) => {
     const propertySchema = properties[definition.propertyId];
     if (propertySchema === undefined) {
-      throw new JsonSchemaRendererKitError(
+      throw new JsonSchemaRendererDemoError(
         UnknownColumnMessage(controlSelector, definition.propertyId),
       );
     }
