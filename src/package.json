@@ -19,7 +19,7 @@
     "test:all": "npm run test:core && npm run test:kit && npm run test:demo",
     "test:core:coverage": "ng test json-schema-renderer-core --configuration=coverage --watch=false",
     "test:kit:coverage": "ng test json-schema-renderer-kit --configuration=coverage --watch=false",
-    "test:coverage": "npm run test:core:coverage",
+    "test:coverage": "npm run test:core:coverage && npm run test:kit:coverage",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "format:check": "prettier --check .",
