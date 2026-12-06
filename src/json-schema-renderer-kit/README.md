@@ -17,7 +17,7 @@ The kit has no visual components either. You still design every Element. The kit
 npm install @macrdona/json-schema-renderer-core @macrdona/json-schema-renderer-kit
 ```
 
-The kit requires Angular 22.2 or later and `@macrdona/json-schema-renderer-core`.
+The kit requires Angular 22.2 or later and `@macrdona/json-schema-renderer-core` 2.x.
 
 ## Getting started
 
