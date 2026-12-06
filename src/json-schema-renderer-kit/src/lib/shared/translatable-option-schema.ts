@@ -3,10 +3,8 @@ import {
   TranslatableType,
   type JsonSchema,
 } from '@macrdona/json-schema-renderer-core';
-import { FieldCardSpan } from './card-fields';
 
 const MIN_TRANSLATION_LENGTH = 1;
-const FIELD_CARD_SPANS = Object.values(FieldCardSpan);
 
 export const TranslatableOptionSchema: JsonSchema = {
   type: JsonSchemaType.Object,
@@ -52,45 +50,6 @@ export const ChoiceOptionSchema: JsonSchema = {
   properties: {
     value: {
       type: JsonSchemaType.String,
-    },
-    label: TranslatableOptionSchema,
-  },
-};
-
-export const TableColumnOptionSchema: JsonSchema = {
-  type: JsonSchemaType.Object,
-  required: ['propertyId', 'label'],
-  properties: {
-    propertyId: {
-      type: JsonSchemaType.String,
-      minLength: MIN_TRANSLATION_LENGTH,
-    },
-    choices: {
-      type: JsonSchemaType.Array,
-      minItems: MIN_TRANSLATION_LENGTH,
-      items: ChoiceOptionSchema,
-    },
-    label: TranslatableOptionSchema,
-  },
-};
-
-export const CardFieldOptionSchema: JsonSchema = {
-  type: JsonSchemaType.Object,
-  required: ['propertyId', 'label'],
-  properties: {
-    propertyId: {
-      type: JsonSchemaType.String,
-      minLength: MIN_TRANSLATION_LENGTH,
-    },
-    monospace: {
-      type: JsonSchemaType.Boolean,
-    },
-    multiline: {
-      type: JsonSchemaType.Boolean,
-    },
-    span: {
-      type: JsonSchemaType.String,
-      enum: [...FIELD_CARD_SPANS],
     },
     label: TranslatableOptionSchema,
   },

@@ -2,31 +2,100 @@
 
 JSON Schema Renderer is a pair of Angular libraries that render **Forms** and **Views** from JSON. Instead of writing a component per screen, you describe the data, the layout, and the behavior as schemas. The renderer turns them into a working Angular Reactive Form or a read-only display.
 
-This repository contains two libraries:
+## Why JSON Schema Renderer
 
-- **`json-schema-renderer-core`**: the engine. It reads the schemas, builds the Form, runs the behavior rules, and renders whatever Elements are registered. It ships no visual components of its own.
-- **`json-schema-renderer-kit`**: a ready-made set of Bootstrap Elements and validators that plug into the core.
+Applications with many forms tend to repeat the same work on every screen: wiring inputs to a form model, adding validation, showing and hiding fields, and loading dropdown options. JSON Schema Renderer moves that work into data.
+
+- **Screens become definitions.** A form is a JSON object that can be stored, versioned, or served from a backend, so new screens do not need new components.
+- **Your components, your design system.** The renderer ships no visual components. It renders the components you register, so every form looks like the rest of your application.
+- **Behavior without glue code.** Rules such as "hide this field until a country is selected" or "clear this value when another one changes" are declared in the definition and evaluated for you.
+- **Built on Angular.** Forms are standard Angular Reactive Forms, and components are standalone Angular components using signals.
+
+## Packages
+
+| Package | What it is |
+| --- | --- |
+| [`@macrdona/json-schema-renderer-core`](src/json-schema-renderer-core/README.md) | The engine. It validates the schemas, builds the Form, runs the behavior rules, and renders the Elements you register. |
+| [`@macrdona/json-schema-renderer-kit`](src/json-schema-renderer-kit/README.md) | An optional companion. It adds the standard JSON Schema validators and base classes that make building accessible Elements quicker. |
 
 ```mermaid
 flowchart LR
-    App[Your app]
+    subgraph App[Your app]
+        AE[Your Elements]
+    end
     subgraph Kit[json-schema-renderer-kit]
-        KE[Elements]
+        KA[Base classes]
         KV[Validators]
         KD[Data sources]
     end
     subgraph Core[json-schema-renderer-core]
         R[Form / View]
-        Reg[Element registry]
+        Reg[Registry]
         VM[VM engine]
     end
     App -->|Definition + data| R
-    App -->|registers| Kit
-    KE -->|registered in| Reg
+    AE -->|extend| KA
+    KA --> KD
+    AE -->|registered in| Reg
     KV -->|registered in| Reg
     R --> Reg
     R --> VM
 ```
+
+## A quick look
+
+A Form Definition describes what the data is, how it is laid out, and how it behaves:
+
+```ts
+const definition: FormDefinition = {
+  formDataSchema: {
+    type: 'object',
+    required: ['country'],
+    properties: {
+      country: { type: 'string', enum: ['US', 'CA'], enumNames: ['United States', 'Canada'] },
+      region: { type: 'string' },
+    },
+  },
+  uiSchema: {
+    elementType: 'layout',
+    layoutSelector: 'column-layout',
+    elements: [
+      {
+        elementType: 'control',
+        controlId: 'country',
+        controlSelector: 'dropdown',
+        options: { choicesSource: 'enum' },
+      },
+      { elementType: 'control', controlId: 'region', controlSelector: 'text-input' },
+    ],
+  },
+  viewModelSchema: {
+    controls: [
+      {
+        controlId: 'region',
+        bindings: [
+          {
+            type: 'elementChange',
+            change: 'hidden',
+            rule: {
+              trigger: { event: 'always', watchFields: ['country'] },
+              condition: { propertyId: 'country', operator: 'eq', value: null },
+            },
+          },
+        ],
+      },
+    ],
+  },
+};
+```
+
+The application hands it to the renderer:
+
+```html
+<json-schema-form [formDefinition]="definition" [systemConfiguration]="{ languageCode: 'en' }" />
+```
+
+`column-layout`, `dropdown`, and `text-input` are selectors. They name components your application registers, and `options` are whatever those components accept, so the same definition can render with any design system.
 
 ## Domain definitions
 
@@ -70,7 +139,7 @@ flowchart LR
     VM --> EC[Element Change]
 ```
 
-Each Element in the UI Schema names a **selector**, such as `text-input` or `column-layout`. The core resolves each selector against the registered Elements. A definition never references a component directly, so the component behind a selector can come from the kit or from your own library.
+Each Element in the UI Schema names a **selector**. The core resolves each selector against the registered Elements. A definition never references a component directly, so the component behind a selector is always the one your application chose.
 
 ### The render lifecycle
 
@@ -110,40 +179,43 @@ flowchart TD
     Notify --> React[Element reacts]
 ```
 
-Control Actions are handled entirely by the core: setting, clearing, or copying a value, and enabling or disabling a Control. Element Changes are delegated to the Element, which is how the kit implements behaviors such as hiding a Control or reloading a dropdown's choices.
+Control Actions are handled entirely by the core: setting, clearing, or copying a value, and enabling or disabling a Control. Element Changes are delegated to the Element, which is how an Element implements behaviors such as hiding itself or reloading its options.
 
 ### Registering what gets rendered
 
-The core renders only what the application registers. Elements, validators, and translation are all provided through Angular dependency injection, and the kit registers its whole set with a single call:
+The core renders only what the application registers. Elements, validators, and translation are all provided through Angular dependency injection, alongside the rest of your application's providers. Elements can extend the core base classes directly, or the kit base classes to get labels, accessibility attributes, and hidden and disabled handling built in.
 
-```ts
-providers: [
-  ...provideJsonSchemaRendererKit(),
+## Getting started
 
-  { provide: CUSTOM_LAYOUTS_TOKENS, useValue: MyLayout, multi: true },
-  { provide: CUSTOM_CONTENTS_TOKENS, useValue: MyContent, multi: true },
-  { provide: CUSTOM_FORM_CONTROLS_TOKENS, useValue: MyFormControl, multi: true },
-  { provide: CUSTOM_VIEW_CONTROLS_TOKENS, useValue: MyViewControl, multi: true },
-  { provide: CUSTOM_VALIDATORS_TOKENS, useValue: myValidator, multi: true },
-  { provide: TranslationService, useClass: MyTranslationService },
-];
-```
+1. Install the core, and optionally the kit:
 
-Custom Elements extend a base class from the core and declare the selector they answer to.
+   ```bash
+   npm install @macrdona/json-schema-renderer-core @macrdona/json-schema-renderer-kit
+   ```
+
+2. Build and register the Elements your definitions use. The [core README](src/json-schema-renderer-core/README.md#building-elements) walks through a first Element.
+3. Render a definition with `<json-schema-form>` or `<json-schema-view>`.
+
+The [demo application](src/json-schema-renderer-demo) shows a complete setup, with sample Elements for common layouts, content, and controls built on the kit.
 
 ## Where to go next
 
-- [Core README](src/json-schema-renderer-core/README.md): schema reference, public APIs, and how to build custom Elements.
-- [Kit README](src/json-schema-renderer-kit/README.md): the Element catalog, data sources, and validators.
-- [Development Setup](docs/Development%20Setup.md): setting up the development environment.
+- [Core README](src/json-schema-renderer-core/README.md): rendering Forms and Views, writing definitions, and building Elements.
+- [Kit README](src/json-schema-renderer-kit/README.md): validators, choice data sources, and the kit base classes.
+- [Development Setup](docs/Development%20Setup.md): setting up the development environment to contribute.
 
 ## Repository structure
 
 ```
 .
-├── design-system/                     # Bootstrap theme and guidelines used by the kit
+├── design-system/                     # Bootstrap theme and guidelines used by the demo
 ├── docs/                              # Development setup and contributor guides
 └── src/
     ├── json-schema-renderer-core/     # Core library
-    └── json-schema-renderer-kit/      # Kit library
+    ├── json-schema-renderer-kit/      # Kit library
+    └── json-schema-renderer-demo/     # Demo application and sample Elements
 ```
+
+## License
+
+[MIT](LICENSE)

@@ -1,18 +1,27 @@
 # @macrdona/json-schema-renderer-kit
 
-A ready-to-use component set for `@macrdona/json-schema-renderer-core`. It provides Bootstrap 5 layouts, content blocks, form controls, view controls, and JSON Schema validators, registered with a single provider call.
+A companion to [`@macrdona/json-schema-renderer-core`](../json-schema-renderer-core/README.md) that handles the work most applications would otherwise repeat. It validates Form Data against the standard JSON Schema keywords, and gives you base classes for building Elements that are accessible and behave consistently.
+
+The kit has no visual components either. You still design every Element. The kit supplies the plumbing underneath, so each component only has to decide how it looks.
+
+## What's included
+
+- **Validators** for every standard JSON Schema keyword, registered with a single provider call, with error messages in English and Spanish.
+- **Base classes** for layouts, form controls, and view controls. They handle labels, help text, `aria-describedby` wiring, error display timing, hidden and disabled states, and checks that a control is bound to a property of the right type.
+- **Choice data sources**, a way to supply the options of dropdowns, radio groups, and similar controls from the schema, from a fixed list, or from a function that reloads when another field changes.
+- **Option helpers** that read and validate the `options` passed to an Element in the UI Schema.
 
 ## Installation
 
 ```bash
-npm install @macrdona/json-schema-renderer-core @macrdona/json-schema-renderer-kit bootstrap
+npm install @macrdona/json-schema-renderer-core @macrdona/json-schema-renderer-kit
 ```
 
-Peer dependencies: `@angular/core`, `@angular/common`, `@angular/forms` (^22.2), `@macrdona/json-schema-renderer-core`, and `bootstrap` (^5.3.8).
+The kit requires Angular 22.2 or later and `@macrdona/json-schema-renderer-core`.
 
-## Setup
+## Getting started
 
-Register the kit in your application providers:
+Add the kit's validators to your application providers, next to the Elements you register:
 
 ```ts
 import { ApplicationConfig } from '@angular/core';
@@ -23,129 +32,99 @@ export const appConfig: ApplicationConfig = {
 };
 ```
 
-Include the Bootstrap stylesheet, for example in `angular.json`:
+Then turn validation on for the Forms that need it with `enableFormDataValidation: true` in the system configuration.
 
-```json
-"styles": ["node_modules/bootstrap/dist/css/bootstrap.min.css", "src/styles.scss"]
-```
+## Validation
 
-The components use standard Bootstrap classes, so any Bootstrap 5.3 theme applies. The repository's design system is an optional theme built for the kit.
+Once registered, the validators enforce what the data schema already says. `required`, `type`, `enum`, and `const` apply to every property. Strings are checked against `minLength`, `maxLength`, `pattern`, and `format` (`email`, `url`, `phone`, and `us-phone`). Numbers are checked against `minimum`, `maximum`, their exclusive variants, and `multipleOf`. Arrays are checked against `minItems`, `maxItems`, and `uniqueItems`.
 
-## Example
+Each error is named after the keyword that failed, so your Elements can display or style errors consistently. If you only need some of the validators, each one is exported individually and can be registered on its own.
+
+## Building elements with the kit
+
+Extending a kit base class instead of a core one gives a component the behavior users expect from a form, without writing it each time:
+
+- **`AbstractKitSimpleFormControl (extends AbstractKitFormControl)`** for controls bound to a single input, such as a text field or checkbox. It shows validation errors only after the user leaves the field.
+- **`AbstractKitChoiceFormControl (extends AbstractKitFormControl)`** for controls that offer a list of options, such as a dropdown or radio group. It loads the options from a choice data source.
+- **`AbstractKitFormControl`** for controls that manage their own value.
+- **`AbstractKitLayout`** for layouts. A layout hides itself when every control inside it is hidden.
+- **`AbstractKitViewControl`** for read-only controls inside a View.
+
+Here is a star rating built on the kit. The label, help text, disabled state, and `aria-describedby` all come from the base class:
 
 ```ts
-const definition: FormDefinition = {
-  formDataSchema: {
-    type: 'object',
-    required: ['name', 'plan'],
+import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import { JsonSchema, JsonSchemaType, TranslatePipe } from '@macrdona/json-schema-renderer-core';
+import {
+  AbstractKitSimpleFormControl,
+  TranslatableOptionSchema,
+  readInteger,
+} from '@macrdona/json-schema-renderer-kit';
+
+@Component({
+  selector: 'app-rating',
+  imports: [TranslatePipe],
+  template: `
+    <fieldset [attr.aria-describedby]="describedBy()">
+      <legend>{{ label() | translate: languageCode() }}</legend>
+      @for (star of stars(); track star) {
+        <button
+          type="button"
+          [disabled]="isDisabled()"
+          [attr.aria-pressed]="controlValue() === star"
+          (blur)="onBlur()"
+          (click)="select(star)"
+        >
+          {{ star }}
+        </button>
+      }
+      @if (helpText(); as help) {
+        <p [id]="helpId()">{{ help | translate: languageCode() }}</p>
+      }
+    </fieldset>
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[hidden]': 'isHidden()' },
+})
+export class Rating extends AbstractKitSimpleFormControl {
+  static readonly controlSelector = 'rating';
+
+  protected override readonly compatibleSchemaTypes = [JsonSchemaType.Integer];
+
+  readonly optionsSchema: JsonSchema = {
+    type: JsonSchemaType.Object,
     properties: {
-      name: { type: 'string', minLength: 2 },
-      plan: { type: 'string', enum: ['starter', 'growth'], enumNames: ['Starter', 'Growth'] },
-      newsletter: { type: 'boolean' },
+      label: TranslatableOptionSchema,
+      helpText: TranslatableOptionSchema,
+      max: { type: JsonSchemaType.Integer, minimum: 1 },
     },
-  },
-  uiSchema: {
-    elementType: 'layout',
-    layoutSelector: 'column-layout',
-    elements: [
-      {
-        elementType: 'content',
-        contentSelector: 'headings',
-        options: { level: 2, text: { type: 'TranslationObject', translation: { en: 'Sign up' } } },
-      },
-      {
-        elementType: 'control',
-        controlId: 'name',
-        controlSelector: 'text-input',
-        options: { label: { type: 'TranslationObject', translation: { en: 'Full name' } } },
-      },
-      {
-        elementType: 'control',
-        controlId: 'plan',
-        controlSelector: 'radio-group',
-        options: {
-          label: { type: 'TranslationObject', translation: { en: 'Plan' } },
-          choicesSource: 'enum',
-        },
-      },
-      {
-        elementType: 'control',
-        controlId: 'newsletter',
-        controlSelector: 'checkbox',
-        options: { label: { type: 'TranslationObject', translation: { en: 'Email me updates' } } },
-      },
-    ],
-  },
-};
+  };
+
+  protected readonly stars = computed(() => {
+    const max = readInteger(this.uiElement().options, 'max', 5);
+    return Array.from({ length: max }, (_, index) => index + 1);
+  });
+
+  protected select(value: number): void {
+    this.formDataApi.markAsDirty(this.controlId());
+    this.formDataApi.updateValue(this.controlId(), value);
+  }
+}
 ```
 
-```html
-<json-schema-form
-  [formDefinition]="definition"
-  [systemConfiguration]="{ languageCode: 'en', enableFormDataValidation: true }"
-/>
-```
+Register it like any other Element, through the core's [injection tokens](../json-schema-renderer-core/README.md#building-elements). The base classes track whether an Element is hidden, and you choose how to apply it, as the `host` binding above does.
 
-## Elements
-
-Options marked _translatable_ accept a core `Translatable` value (`TranslationKey` or `TranslationObject`).
-
-### Layouts
-
-| Selector | Description | Options |
-| --- | --- | --- |
-| `column-layout` | Stacks child elements vertically. | `gap`: spacing from 0 to 5. Default 3. |
-| `row-layout` | Places child elements side by side in a responsive row. | `gutter`: spacing from 0 to 5. Default 3. |
-
-Kit layouts follow the `hidden` state of their children: a layout hides itself when every child control or nested layout is hidden.
-
-### Content
-
-| Selector | Description | Options |
-| --- | --- | --- |
-| `headings` | A heading. | `text` (required, translatable), `level`: 1 to 6. Default 2. |
-| `paragraph` | A paragraph of text. | `text` (required, translatable). |
-| `bullet-list` | An unordered list. | `items` (required): one or more translatable items. |
-| `banner` | A highlighted message with an icon. | `title` and `message` (required, translatable), `variant`: `info`, `warning`, `success`, or `danger`. Default `info`. |
-| `status-icon` | A status icon with a short message. | `kind`: `info`, `warning`, `success`, or `error`. Default `info`. `message` (translatable). |
-
-### Form controls
-
-Every form control accepts `label` (translatable, defaults to the control ID) and `helpText` (translatable).
-
-| Selector | Schema type | Additional options |
-| --- | --- | --- |
-| `text-input` | `string`, `number`, `integer` | `placeholder` (translatable), `type`: `text`, `number`, `email`, `tel`, or `url`. Default `text`. |
-| `checkbox` | `boolean` | |
-| `radio-group` | `string` | `choicesSource`: `async` or `enum`. Default `async`. |
-| `checkbox-group` | `array` of `string` | `choicesSource`: `async` or `enum`. Default `async`. |
-| `dropdown` | `string` | `placeholder` (translatable, the empty option label), `choicesSource`: `async`, `multi`, or `enum`. Default `async`. |
-| `editable-table` | `array` of objects with primitive properties | `columns` (required): `{ propertyId, label, choices? }[]`. `caption` and `addRowLabel` (translatable). |
-
-Editable table cells use an input that matches the column's schema type: text, number, checkbox, or a select when `choices` is set.
-
-### View controls
-
-Use these inside `<json-schema-view>`.
-
-| Selector | Schema type | Options |
-| --- | --- | --- |
-| `read-only-card` | `object` | `fields` (required): `{ propertyId, label, monospace?, multiline?, span? }[]`, where `span` is `'2'` or `'all'`. `title` (translatable), `layout`: `columns` or `rows`, `columns`: 1 to 4, `actionLabel` (translatable), `actionHref`. |
-| `read-only-table` | `array` of objects with primitive properties | `columns` (required): `{ propertyId, label, choices? }[]`. `caption` (translatable). |
-
-A `JsonSchemaRendererKitError` is thrown when a control is bound to a property whose schema type it does not support.
+The [demo application](../json-schema-renderer-demo/src/app/elements) contains a full set of Elements built this way, including layouts, content, inputs, choice controls, tables, and read-only cards. They make a good starting point for your own.
 
 ## Choices and data sources
 
-Radio groups, checkbox groups, and dropdowns load their choices from one source, selected by the `choicesSource` option:
+Choice controls get their options from one of three sources, chosen per control with the `choicesSource` option in the UI Schema:
 
-| Source | Choices come from |
-| --- | --- |
-| `enum` | The property schema `enum` values, labeled by `enumNames` at the same index. |
-| `async` | An observable registered once for the control. |
-| `multi` | A function registered for the control, called with a parameter (typically another field's value) each time choices reload. Dropdown only. |
+- **`enum`** uses the property's `enum` values, labeled by its `enumNames`.
+- **`async`** uses an observable you register once for the control, for example a list fetched from an API.
+- **`multi`** uses a function you register for the control. It is called again whenever the options need to change, typically with the value of another field, as with a region list that depends on the selected country.
 
-Register data sources with `DataSourceApi` before the form renders. Option maps are keyed by value, with a `Translatable` label.
+Data sources are registered through `DataSourceApi` before the Form renders:
 
 ```ts
 import { Component, inject } from '@angular/core';
@@ -179,22 +158,18 @@ export class AddressForm {
 }
 ```
 
-`DataSourceApi` is provided in the root injector, and each control ID can have one source of each kind.
-
-When new choices no longer include the current value, the value is cleared.
+The base class loads `enum` and `async` options by itself. With `multi`, the reload is triggered by the view model, so the control listens for the `loadChoices` and `valueChanged` element changes described below and asks the data source for new options. The demo's [dropdown](../json-schema-renderer-demo/src/app/elements/form-controls/dropdown/dropdown.ts) shows how. When reloaded options no longer include the current value, the value is cleared.
 
 ## Element changes
 
-Kit elements respond to these view model element changes. Use the `ElementChange` constants to reference them.
+The kit gives meaning to four element changes, which you attach to controls in the view model schema:
 
-| Change | Supported by | Effect |
-| --- | --- | --- |
-| `hidden` | Form controls, view controls | Hides the element while the condition is met, without destroying it. Hidden form controls are also disabled, so their values are excluded from validation and submit. |
-| `disabled` | Form controls | Disables the control while the condition is met. |
-| `loadChoices` | Dropdown (`multi`) | Loads choices using the current value of the payload `propertyId`. Pair with an `onInit` trigger to load from initial data. |
-| `valueChanged` | Dropdown (`multi`) | Loads choices using the payload `value`, or the watched field's current value. |
+- **`hidden`** hides an Element without destroying it. A hidden form control is also disabled, so its value is left out of validation and submit.
+- **`disabled`** disables a form control.
+- **`loadChoices`** asks a `multi` choice control to load its options using the value of another field. Pair it with an `onInit` trigger to load options for the initial data.
+- **`valueChanged`** asks a `multi` choice control to reload its options when a watched field changes.
 
-A control stays disabled while any `hidden` or `disabled` change is active. Prefer these changes over the core `disableControl` and `enableControl` actions so the state stays consistent.
+The base classes handle `hidden` and `disabled` for you. Prefer them over the core's `disableControl` and `enableControl` actions, so a control stays disabled for as long as any rule says it should.
 
 ```ts
 viewModelSchema: {
@@ -224,30 +199,7 @@ viewModelSchema: {
 }
 ```
 
-## Validators
+## Learn more
 
-`provideJsonSchemaRendererKit()` registers validators for the standard JSON Schema keywords. They run when the system configuration sets `enableFormDataValidation: true`.
-
-| Group | Keywords |
-| --- | --- |
-| General | `type`, `required`, `enum`, `const` |
-| String | `minLength`, `maxLength`, `pattern`, `format` |
-| Number | `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf` |
-| Array | `minItems`, `maxItems`, `uniqueItems` |
-
-Supported `format` values: `email`, `url`, `phone`, and `us-phone`.
-
-Error messages are provided in English (`en`) and Spanish (`es`). The error `type` matches the keyword, available as `ValidationErrorType`. Each validator is also exported individually (for example `requiredValidator`) for use in a custom provider set.
-
-## Building on the kit
-
-To create elements that share the kit's behavior (labels, help text, `aria-describedby`, hidden and disabled handling, schema type checks), extend the kit base classes instead of the core ones:
-
-| Base class | Use for |
-| --- | --- |
-| `AbstractKitSimpleFormControl` | Form controls bound to a single value. |
-| `AbstractKitChoiceFormControl` | Form controls with `enum`, `async`, or `multi` choices. |
-| `AbstractKitFormControl` | Form controls with custom value handling, such as tables. |
-| `AbstractKitLayout` | Layouts that hide with their children. |
-
-Register custom elements through the core injection tokens, alongside the kit providers. See [Custom elements](../json-schema-renderer-core/README.md#custom-elements) in the core README.
+- [Project overview](../../README.md): how the libraries fit together.
+- [Core README](../json-schema-renderer-core/README.md): rendering Forms and Views, writing definitions, and building Elements.

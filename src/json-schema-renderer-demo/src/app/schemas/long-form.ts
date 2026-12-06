@@ -8,6 +8,11 @@ import {
   type UiSchema,
 } from '@macrdona/json-schema-renderer-core';
 import {
+  ValidationFormat,
+  type DataSourceApi,
+  type DataSourceOptions,
+} from '@macrdona/json-schema-renderer-kit';
+import {
   Checkbox,
   CheckboxGroup,
   ColumnLayout,
@@ -19,10 +24,7 @@ import {
   RowLayout,
   TextInput,
   TextInputType,
-  ValidationFormat,
-  type DataSourceApi,
-  type DataSourceOptions,
-} from '@macrdona/json-schema-renderer-kit';
+} from '../elements';
 import { ComplexFormChoice } from './complex-form';
 import { localized, localizedTableColumn } from './localized';
 import { registerAsyncSources, translationKeyOptions } from './register-data-sources';

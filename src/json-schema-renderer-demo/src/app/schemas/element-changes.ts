@@ -11,7 +11,6 @@ import {
   type ElementChangeBinding,
 } from '@macrdona/json-schema-renderer-core';
 import {
-  BannerVariant,
   ChoiceSource,
   DataSourceApi,
   ElementChange,
@@ -19,6 +18,7 @@ import {
   KitFormControlOption,
   type DataSourceOptions,
 } from '@macrdona/json-schema-renderer-kit';
+import { BannerVariant } from '../elements';
 import { of } from 'rxjs';
 import { localized } from './localized';
 import { registerAsyncSources, translationKeyOptions } from './register-data-sources';
