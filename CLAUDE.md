@@ -150,22 +150,6 @@ lib/
 
 Unit tests use **Vitest** through Angular's `@angular/build:unit-test` builder, with **jsdom** as the DOM environment and Angular's `TestBed` for dependency injection.
 
-```bash
-npm run test:core
-```
-
-```bash
-npm run test:core:coverage
-```
-
-### CI pipeline
-
-Runs on every push to `main` and every pull request, each job gated on the previous one:
-
-1. **Format check**: `npm run format:check`
-2. **Test**: `npm run build:core`, then `npm run test:core`
-3. **Coverage**: `npm run test:core:coverage`, uploads the report as an artifact
-
 ### Test rules
 
 - Test only **public** methods. Private methods are covered through the public methods that call them.
@@ -177,6 +161,7 @@ Runs on every push to `main` and every pull request, each job gated on the previ
 - Mock dependencies as `Mocked<T>` objects built from `vi.fn()`, and provide them with `{ provide: Service, useValue: mock }`.
 - Use `test.each` for data-driven cases.
 - Use `fakeAsync` / `tick` for timers, delays, and debounces.
+- Every logical flow (i.e. if/else statements, switches... and other conditional logic) should have tests.
 
 ### Test class structure
 
