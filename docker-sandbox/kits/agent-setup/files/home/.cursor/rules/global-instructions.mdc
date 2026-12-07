@@ -1,9 +1,0 @@
----
-name: global-instructions
-description: General rules for agent
-alwaysApply: true
----
-
-# Repository Understanding Guidelines
-
-- When working on a repository and need to gather some information, be sure to leverage the `codebase-memory-mcp` tool which can provide better context about the code found in the repository.

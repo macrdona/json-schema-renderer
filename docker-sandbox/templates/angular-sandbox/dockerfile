@@ -38,13 +38,6 @@ RUN unset NPM_CONFIG_PREFIX \
  && npm cache clean --force \
  && node -v && npm -v && NG_CLI_ANALYTICS=false ng version
 
-# --- INSTALL codebase-memory: binary + auto-index config -----------------------
-# Installs to ~/.local/bin; config lands in ~/.config, both baked into the image.
-RUN curl -fsSL https://raw.githubusercontent.com/DeusData/codebase-memory-mcp/main/install.sh -o /tmp/cmm-install.sh \
- && bash /tmp/cmm-install.sh --skip-config \
- && rm -f /tmp/cmm-install.sh \
- && /home/agent/.local/bin/codebase-memory-mcp config set auto_index true
-
 # --- EXPOSE binaries for non-bash contexts ------
 USER root
 RUN NODE_BIN="$(ls -d /home/agent/.nvm/versions/node/v${NODE_MAJOR}.*/bin | tail -n1)" \
@@ -60,7 +53,6 @@ RUN unset NPM_CONFIG_PREFIX \
  && npm cache clean --force \
  && rm -rf /var/lib/apt/lists/*
 
-# --- shell wiring (was setup.install in the nvm-node and codebase-memory kits) --
 # /etc/sandbox-persistent.sh is sourced by every bash shell in the sandbox.
 # `test -f` fails the build if the base image doesn't ship it, rather than
 # silently creating a file nothing reads.
